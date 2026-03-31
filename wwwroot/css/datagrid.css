@@ -1,0 +1,294 @@
+﻿/* ===== Grid & Header Styles ===== */
+.e-grid {
+    border-style: none solid solid;
+    border-width: 1px;
+    border-radius: 1px;
+    display: block;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-size: 14px;
+    height: auto;
+    position: relative;
+}
+
+    .e-grid .e-headercell {
+        color: green;
+        font-weight: bold;
+        border-bottom: 2px solid #ddd;
+        text-align: center;
+        background-color: #f2f3f4;
+        font-size: 20px !important;
+        height: 55px !important; /* header row height */
+        line-height: 53px; /* vertically center text */
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+
+    .e-grid .e-rowcell {
+        border-style: solid;
+        border-width: 1px 0 0;
+        display: table-cell;
+        font-size: 16px;
+        line-height: 22px;
+        padding: 6px 8px;
+        overflow: hidden;
+        vertical-align: middle;
+        white-space: nowrap;
+        width: auto;
+        color: #212529;
+    }
+
+    .e-grid.e-horizontallines .e-rowcell {
+        border-width: 1px 0 0;
+    }
+
+    .e-grid td.e-active,
+    .e-grid td.e-active .e-icon-rowdragicon::before {
+        color: #212529;
+        font-weight: 400;
+    }
+
+    .e-grid.e-responsive .e-rowcell,
+    .e-grid.e-responsive .e-headercelldiv {
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .e-grid .e-rowcell,
+    .e-grid .e-groupcaption,
+    .e-grid .e-indentcell,
+    .e-grid .e-recordplusexpand,
+    .e-grid .e-recordpluscollapse,
+    .e-grid .e-rowdragdropcell,
+    .e-grid .e-detailrowcollapse,
+    .e-grid .e-detailrowexpand,
+    .e-grid .e-detailindentcell,
+    .e-grid .e-detailcell,
+    .e-grid .e-emptyrow.e-show-added-row .e-lastrowcell {
+        border-color: #dee2e6;
+    }
+
+    .e-grid .e-rowcell,
+    .e-grid .e-gridcontent,
+    .e-grid .e-gridheader,
+    .e-grid .e-headercontent,
+    .e-grid .e-groupdroparea,
+    .e-grid .e-gridfooter,
+    .e-grid .e-summarycontent {
+        overflow: hidden;
+        vertical-align: middle;
+    }
+
+    .e-grid th.e-detailcell td.e-rowcell.e-leftalign,
+    .e-grid td.e-rowcell.e-leftalign,
+    .e-grid th.e-headercell.e-leftalign .e-headercelldiv,
+    .e-grid th.e-headercell.e-leftalign .e-stackedheadercelldiv,
+    .e-grid td.e-summarycell.e-leftalign,
+    .e-grid .e-masked-cell.e-rowcell.e-leftalign {
+        text-align: left;
+    }
+
+/* ===== TreeGrid Customizations ===== */
+.e-treegrid .e-rowcell:not(.e-gridclip) .e-treecolumn-container span.e-treecell {
+    display: contents;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.e-treegrid .e-treecolumn-container span {
+    display: inline-block;
+    vertical-align: text-bottom;
+}
+
+.e-treegrid .e-treecell {
+    display: table-cell;
+    line-height: 19px;
+}
+
+/* ===== Table & Layout ===== */
+.e-grid .e-table {
+    border-collapse: separate;
+    table-layout: fixed;
+    width: 100%;
+}
+
+tbody, td, tfoot, th, thead, tr {
+    border-color: inherit;
+    border-style: solid;
+    border-width: 0;
+}
+
+td {
+    display: table-cell;
+    vertical-align: inherit;
+    unicode-bidi: isolate;
+}
+
+table {
+    caption-side: bottom;
+    border-collapse: collapse;
+}
+
+/* ===== Shared Control Styling ===== */
+.e-grid [class^=e-], .e-grid-popup [class^=e-],
+.e-control, .e-control [class^=e-], .e-control [class*=" e-"],
+*, ::after, ::before {
+    box-sizing: border-box;
+}
+
+.e-control, .e-css, .e-error {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-size: 12px;
+    font-weight: 400;
+}
+
+/* ===== Splitter Styling ===== */
+.e-splitter.e-splitter-horizontal .e-pane,
+.e-splitter.e-splitter-vertical .e-pane {
+    color: #212529;
+    flex: 1 1 auto;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-size: 14px;
+    font-weight: 400;
+}
+
+/* ===== Base Body & HTML ===== */
+body, html {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+body {
+    margin: 0;
+    font-family: var(--bs-body-font-family);
+    font-size: var(--bs-body-font-size);
+    font-weight: var(--bs-body-font-weight);
+    line-height: var(--bs-body-line-height);
+    color: var(--bs-body-color);
+    text-align: var(--bs-body-text-align);
+    background-color: var(--bs-body-bg);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.e-gantt .e-gantt-chart .e-task-table {
+    overflow: hidden;
+    border-collapse: separate;
+    position: absolute;
+}
+
+.e-gantt .e-gantt-chart .e-zero-spacing {
+    border-spacing: 0;
+}
+
+table {
+    caption-side: bottom;
+    border-collapse: collapse;
+}
+
+user agent stylesheet
+table {
+    border-collapse: separate;
+    text-indent: initial;
+    border-spacing: 2px;
+}
+
+.e-gantt .e-gantt-chart .e-chart-rows-container {
+    line-height: initial;
+    position: relative;
+    overflow: hidden;
+}
+
+.e-gantt .e-gantt-chart .e-chart-scroll-container, .e-gantt .e-gantt-chart .e-chart-rows-container {
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
+.e-splitter.e-splitter-horizontal .e-pane, .e-splitter.e-splitter-vertical .e-pane {
+    color: #212529;
+}
+
+.e-splitter.e-splitter-horizontal .e-pane, .e-splitter.e-splitter-vertical .e-pane {
+    -ms-flex: 1 1 auto;
+    flex: 1 1 auto;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.e-control, .e-css, .e-error {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-size: 12px;
+    font-weight: 400;
+}
+
+html, body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+body {
+    margin: 0;
+    font-family: var(--bs-body-font-family);
+    font-size: var(--bs-body-font-size);
+    font-weight: var(--bs-body-font-weight);
+    line-height: var(--bs-body-line-height);
+    color: var(--bs-body-color);
+    text-align: var(--bs-body-text-align);
+    background-color: var(--bs-body-bg);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+
+/* ===== Bootstrap Variables ===== */
+:root {
+    --bs-blue: #0d6efd;
+    --bs-indigo: #6610f2;
+    --bs-purple: #6f42c1;
+    --bs-pink: #d63384;
+    --bs-red: #dc3545;
+    --bs-orange: #fd7e14;
+    --bs-yellow: #ffc107;
+    --bs-green: #198754;
+    --bs-teal: #20c997;
+    --bs-cyan: #0dcaf0;
+    --bs-white: #fff;
+    --bs-gray: #6c757d;
+    --bs-gray-dark: #343a40;
+    --bs-gray-100: #f8f9fa;
+    --bs-gray-200: #e9ecef;
+    --bs-gray-300: #dee2e6;
+    --bs-gray-400: #ced4da;
+    --bs-gray-500: #adb5bd;
+    --bs-gray-600: #6c757d;
+    --bs-gray-700: #495057;
+    --bs-gray-800: #343a40;
+    --bs-gray-900: #212529;
+    --bs-primary: #0d6efd;
+    --bs-secondary: #6c757d;
+    --bs-success: #198754;
+    --bs-info: #0dcaf0;
+    --bs-warning: #ffc107;
+    --bs-danger: #dc3545;
+    --bs-light: #f8f9fa;
+    --bs-dark: #212529;
+    --bs-primary-rgb: 13, 110, 253;
+    --bs-secondary-rgb: 108, 117, 125;
+    --bs-success-rgb: 25, 135, 84;
+    --bs-info-rgb: 13, 202, 240;
+    --bs-warning-rgb: 255, 193, 7;
+    --bs-danger-rgb: 220, 53, 69;
+    --bs-light-rgb: 248, 249, 250;
+    --bs-dark-rgb: 33, 37, 41;
+    --bs-white-rgb: 255, 255, 255;
+    --bs-black-rgb: 0, 0, 0;
+    --bs-body-rgb: 33, 37, 41;
+    --bs-font-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --bs-font-monospace: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --bs-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0));
+    --bs-body-font-family: var(--bs-font-sans-serif);
+    --bs-body-font-size: 1rem;
+    --bs-body-font-weight: 400;
+    --bs-body-line-height: 1.5;
+    --bs-body-color: #212529;
+    --bs-body-bg: #fff;
+}

@@ -1,0 +1,68 @@
+﻿.calendar {
+    height: 30px; /* Set a smaller height */
+    padding: 0; /* Remove any extra padding */
+    max-width: 300px;
+    width: 300px;
+    margin-right: 60px; /* Add space to the right of the calendar */
+}
+
+.custom-calendar .e-date-icon,
+.custom-calendar .e-range-icon,
+.custom-calendar .e-calendar {
+    font-size: 12px !important; /* Adjust as needed */
+}
+
+    .custom-calendar .e-calendar .e-header .e-header-text {
+        font-size: 12px !important; /* Adjust as needed */
+    }
+
+    .custom-calendar .e-calendar .e-day {
+        font-size: 12px !important; /* Adjust as needed */
+    }
+
+        .custom-calendar .e-calendar .e-day.e-today {
+            font-size: 12px !important; /* Adjust as needed */
+        }
+
+.custom-calendar-border .e-calendar {
+    border: 2px solid #218838 !important; /* Adjust border width and color as needed */
+    border-radius: 1px !important; /* Optional: to add rounded corners */
+}
+
+.custom-calendar-border .e-date-icon,
+.custom-calendar-border .e-range-icon {
+    border: 1px solid #218838 !important; /* Optional: border for icons */
+    border-radius: 50% !important; /* Optional: to make icon borders circular */
+}
+
+/* Customize the Apply button */
+.e-control.e-btn.e-apply {
+    background-color: #4CAF50 !important; /* Custom background color */
+    color: white !important; /* Custom text color */
+    border-radius: 5px !important; /* Rounded corners */
+    border: none !important; /* Remove default border */
+    font-size: 12px !important; /* Custom font size */
+    cursor: pointer !important; /* Pointer cursor on hover */
+    width: 75px !important;
+}
+
+/* Customize the Cancel button */
+.e-control.e-btn.e-cancel {
+    background-color: #f44336 !important; /* Custom background color */
+    color: white !important; /* Custom text color */
+    border-radius: 5px !important; /* Rounded corners */
+    border: none !important; /* Remove default border */
+    font-size: 12px !important; /* Custom font size */
+    cursor: pointer !important; /* Pointer cursor on hover */
+    width: 75px !important;
+}
+
+/* Optional: Add hover effects for Apply button */
+.e-control.e-btn.e-apply:hover {
+    background-color: #45a049 !important; /* Darker background on hover */
+}
+
+/* Optional: Add hover effects for Cancel button */
+.e-control.e-btn.e-cancel:hover {
+    background-color: #e73530 !important; /* Darker background on hover */
+}

@@ -1,0 +1,25 @@
+﻿/* Style the tab headers */
+.custom-tabs .e-tab-header {
+    background-color: #f5f5f5;
+    border-bottom: 2px solid #ccc;
+}
+
+    /* Style individual tab items */
+    .custom-tabs .e-tab-header .e-tab-text {
+        font-weight: bold;
+        color: #333;
+    }
+
+    /* Style the active tab */
+    .custom-tabs .e-tab-header .e-active .e-tab-text {
+        color: #007bff;
+    }
+
+/* Style the tab content */
+.custom-tabs .e-content {
+    padding: 20px;
+    background-color: #fff;
+    border: 1px solid #ccc;
+    border-top: none;
+}
+

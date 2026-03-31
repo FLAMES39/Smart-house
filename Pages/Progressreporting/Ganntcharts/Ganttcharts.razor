@@ -1,0 +1,243 @@
+﻿ @page "/Ganttcharts"
+@using Dapper
+@using Dynamic
+@using MySql.Data.MySqlClient
+@using Syncfusion.Blazor.Gantt
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.TreeGrid
+@using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using MudBlazor
+@using Syncfusion.Blazor
+@using Syncfusion.Blazor.Layouts
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.Cards
+@using Syncfusion.Blazor.Lists
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.RichTextEditor
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.DataForm
+@using System.ComponentModel.DataAnnotations
+@using Syncfusion.Blazor.Inputs
+@using Microsoft.AspNetCore.Components
+@inject NavigationManager NavigationManager
+
+<div class="control-section" CellSpacing="@Spacing" CellAspectRatio="@Ratio">
+<MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-2" Class="fixed-tabs">	
+	<MudTabPanel Text="Multi Task View" Class="custom-tab-text">
+		<MudText>
+			<div class="col-lg-12 control-section">
+				<div class="content-wrapper">
+					<div class="row">
+						<SfGantt ShowOverallocation="true" ProjectStartDate="@ProjectStart" ProjectEndDate="@ProjectEnd" TreeColumnIndex="1" RowHeight="38" DataSource="@TaskCollection2" Height="450px" Width="100%" ViewType="ViewType.ResourceView" CollapseAllParentTasks=false
+								 Toolbar="@(new List<Object>() { "Add", "Cancel", "Update" , "Delete", "Edit", "CollapseAll", "ExpandAll", "Search" })" AllowResizing="true">
+							<GanttTaskFields Id="Id" Name="Name" StartDate="StartDate" EndDate="EndDate" Duration="Duration" Progress="Progress"
+											 ParentID="ParentId" Work="Work" Dependency="Predecessor">
+								>
+							</GanttTaskFields>
+							<GanttResource DataSource="ResourceCollection2" Id="Id" Name="Name" MaxUnits="MaxUnit" Group="Group" TValue="MultiTaskbarData.TaskInfoModel2" TResources="MultiTaskbarData.ResourceInfoModel2"></GanttResource>
+							<GanttAssignmentFields DataSource="AssignmentCollection2" PrimaryKey="Id" TaskID="TaskId" ResourceID="ResourceId" Units="Unit" TValue="MultiTaskbarData.TaskInfoModel2" TAssignment="MultiTaskbarData.AssignmentModel2"></GanttAssignmentFields>
+							<GanttLabelSettings TaskLabel="Name" TValue="MultiTaskbarData.TaskInfoModel2"></GanttLabelSettings>
+							<GanttEditSettings AllowAdding="false" AllowDeleting="false" AllowEditing="false" AllowTaskbarEditing="false" ></GanttEditSettings>
+							<GanttTaskbarSettings EnableMultiTaskbar="false" AllowTaskbarDragAndDrop="false"></GanttTaskbarSettings>
+							<GanttColumns>
+								<GanttColumn Field="Id" HeaderText="ID"></GanttColumn>
+								<GanttColumn Field="Name" HeaderText="Name" Width="250"></GanttColumn>
+								<GanttColumn Field="Work" HeaderText="Work (Hours)"></GanttColumn>
+								<GanttColumn Field="Progress" HeaderText="Progress(%)"></GanttColumn>
+								<GanttColumn Field="StartDate" HeaderText="Start Date"></GanttColumn>
+								<GanttColumn Field="EndDate" HeaderText="End Date"></GanttColumn>
+							</GanttColumns>
+							<GanttSplitterSettings Position="99%"></GanttSplitterSettings>
+						</SfGantt>
+					</div>
+				</div>
+			</div>
+		</MudText>
+	</MudTabPanel>
+	<MudTabPanel Text="Multi Resource View" Class="custom-tab-text">
+		<MudText>
+			<div class="col-lg-12 control-section">
+				<div class="content-wrapper">
+					<div class="row">
+						<SfGantt DataSource="@TaskCollection3" Height="450px" Width="100%" TreeColumnIndex="1" ProjectStartDate="@ProjectStart" ProjectEndDate="@ProjectEnd" WorkUnit="WorkUnit.Hour"
+								 Toolbar="@(new List<string>(){ "Add", "Edit", "Update", "Delete", "Cancel", "ExpandAll", "CollapseAll", "Search"})" AllowResizing="true">
+							<GanttTaskFields Id="Id" Name="Name" StartDate="StartDate" EndDate="EndDate" Duration="Duration" Progress="Progress"
+											 ParentID="ParentId" Work="Work" TaskType="TaskType">
+							</GanttTaskFields>
+							<GanttResource DataSource="ResourceCollection3" Id="Id" Name="Name" MaxUnits="MaxUnit" TValue="MultiResourcebarData.TaskInfoModel3" TResources="MultiResourcebarData.ResourceInfoModel3"></GanttResource>
+							<GanttAssignmentFields DataSource="AssignmentCollection3" PrimaryKey="PrimaryId" TaskID="TaskId" ResourceID="ResourceId" Units="Unit" TValue="MultiResourcebarData.TaskInfoModel3" TAssignment="MultiResourcebarData.AssignmentModel3"></GanttAssignmentFields>
+							<GanttLabelSettings RightLabel="Resources" TValue="MultiResourcebarData.TaskInfoModel3"></GanttLabelSettings>
+							<GanttEditSettings AllowAdding="false" AllowEditing="false" AllowDeleting="false" AllowTaskbarEditing="false"
+											   ShowDeleteConfirmDialog="false"></GanttEditSettings>
+							<GanttColumns>
+								<GanttColumn Field="Id" HeaderText="ID"></GanttColumn>
+								<GanttColumn Field="Name" HeaderText="Event Name" Width="250px"></GanttColumn>
+								<GanttResourceColumn HeaderText="Event Resources"></GanttResourceColumn>
+								<GanttColumn Field="Work" HeaderText="Work (Hours)"></GanttColumn>
+								<GanttColumn Field="Duration" HeaderText="Duration (Days)"></GanttColumn>
+								<GanttColumn Field="TaskType" HeaderText="Task Type"></GanttColumn>
+								<GanttColumn Field="StartDate" HeaderText="Start Date"></GanttColumn>
+								<GanttColumn Field="EndDate" HeaderText="End Date"></GanttColumn>
+							</GanttColumns>
+							<GanttSplitterSettings Position="99%"> </GanttSplitterSettings>
+						</SfGantt>
+					</div>
+				</div>
+			</div>
+		</MudText>
+	</MudTabPanel>
+</MudTabs>
+</div>
+
+<div class="col-lg-4 control-section">
+	<SfToast @ref="ToastObj" ID="toast_type">
+		<ToastPosition X="@ToastPosition"></ToastPosition>
+	</SfToast>
+</div>
+
+
+@code {
+	SfToast ToastObj;
+	private double[] Spacing = new double[] { 15, 15 };
+	private double Ratio = 160 / 100;
+	string media = "someValue"; // Declare 'media' variable  
+	private string ToastPosition = "Right";
+	SfGantt<DynamicDictionary> GanttChart;
+	public List<object> Toolbaritems { get; set; }
+	private SmartHouse.Pages.PublicClass.PublicClass publicClassInstance = new();
+	DateTime ProjectStart;
+	DateTime ProjectEnd;
+	private List<MultiTaskbarData.TaskInfoModel2> TaskCollection2 { get; set; }
+	private List<MultiTaskbarData.ResourceInfoModel2> ResourceCollection2 { get; set; }
+	private bool taskbarUpdate = true;
+	private static List<MultiTaskbarData.AssignmentModel2> AssignmentCollection2 { get; set; }
+	private List<MultiResourcebarData.TaskInfoModel3> TaskCollection3 { get; set; }
+	private List<MultiResourcebarData.ResourceInfoModel3> ResourceCollection3 { get; set; }
+	private static List<MultiResourcebarData.AssignmentModel3> AssignmentCollection3 { get; set; }
+
+
+	private List<ToastModel> Toast = new List<ToastModel>
+	{
+		new ToastModel{ Title = "Warning!", Content="To proceed, select a task not a resource", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+		new ToastModel{ Title = "Warning!", Content="Select a task to allocate", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+		new ToastModel{ Title = "Success!", Content="Submitted successfully.", CssClass="e-toast-success", Icon="e-success toast-icons" },
+		new ToastModel{ Title = "Error!", Content="Start Date cannot be later than End Date", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+		new ToastModel{ Title = "Information!", Content="...............", CssClass="e-toast-info", Icon="e-info toast-icons" }
+	}; 
+
+	protected override void OnInitialized()
+	{
+	ProjectStart = publicClassInstance.GetProjectStart();
+	ProjectEnd = publicClassInstance.GetProjectEnd();
+	TaskCollection2 = MultiTaskbarData.GetTaskCollection2();
+	ResourceCollection2 = MultiTaskbarData.GetResources2;
+	AssignmentCollection2 = MultiTaskbarData.GetAssignmentCollection2();
+	TaskCollection3 = MultiResourcebarData.GetTaskCollection3();
+	ResourceCollection3 = MultiResourcebarData.GetResources3;
+	AssignmentCollection3 = MultiResourcebarData.GetAssignmentCollection3();
+	}
+}
+<style>
+	.form-placeholder {
+		border-radius: 1px; /* Rounded corners */
+		padding: 1px; /* Padding inside the placeholder */
+		background-color: #f9f9f9; /* Light background color */
+		/ max-width: 600px; /* Optional: Limit the width */
+		max-height: 210px; /* Limit the height of the placeholder */
+		overflow-y: auto; /* Add vertical scrollbar when content overflows */
+		margin: 1px auto; /* Center the placeholder */
+	}
+
+
+	.showhide {
+		font-size: 15px;
+		font-weight: 400;
+		margin-bottom: 1px;
+		padding: 10px;
+	}
+
+	.e-switch-control {
+		display: flex;
+		align-items: center;
+	}
+
+	.fixed-tabs {
+		position: fixed;
+		top: 60px; /* Adjust this value to match the height of your top bar */
+		left: 250px; /* Adjust this value to match the width of your sidebar */
+		right: 0;
+		bottom: 0;
+		z-index: 1000; /* Ensure it stays above other content but below the sidebar and top bar */
+		background-color: white;
+		border-bottom: 1px solid #ccc;
+		padding: 10px;
+	}
+
+	.right-group {
+    display: flex;
+    gap: 10px;
+    flex-direction: row; /* Arrange items in one row */
+    align-items: center; /* Align items vertically centered */
+}
+
+
+	.custom-tab-text {
+		font-size: 0.875rem; /* Smaller font size */
+		padding: 4px; /* Reduce padding */
+		text-transform: none;
+	}
+
+	/* Additional CSS for sidebar and top bar to ensure they appear above the tabs */
+	.top-bar {
+		z-index: 1100; /* Ensure top bar stays above the tabs */
+	}
+
+	.side-bar {
+		z-index: 1100; /* Ensure sidebar stays above the tabs */
+	}
+
+	/* Optional: Adjust the content below the tabs to avoid overlapping */
+	.content {
+		margin-top: 100px; /* Adjust to match the combined height of the top bar and tabs */
+	}
+
+	/* Tab Hover State */
+	.mud-tab:hover {
+		color: #007bff; /* Change text color to blue on hover */
+		cursor: pointer; /* Change cursor to pointer */
+	}
+
+	/* Active Tab State */
+	.mud-tab.mud-tab-active {
+		color: #007bff; /* White text color for active tab */
+		border-bottom: 2px solid #0056b3; /* Add a border to the bottom of the active tab */
+	}
+
+	/* Optional: Adding smooth transition */
+	.mud-tab {
+		transition: background-color 0.3s, color 0.3s;
+	}
+
+	@media (max-width: 768px) {
+    .flex-container {
+        flex-direction: column; /* Stack items vertically on smaller screens */
+    }
+
+	.flex-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    flex-wrap: wrap; /* Allow wrapping for mobile */
+}
+
+	@@font-face {
+		font-family: 'Toast_icons';
+		src: url(data:application/x-font-ttf;charset=utf-8;base64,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) format('truetype');
+		font-weight: normal;
+		font-style: normal;
+	}
+</style>

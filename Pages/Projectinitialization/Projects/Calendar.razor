@@ -1,0 +1,33 @@
+﻿@page "/Calendar"
+@using Syncfusion.Blazor.Calendars
+
+<div class="calendar-grid">
+    @foreach (var month in Months)
+    {
+        <div class="calendar-month">
+            <SfCalendar TValue="DateTime?"
+                        CssClass="e-calendar-month"
+                        Value="@(new DateTime(DateTime.Now.Year, month.Month, 1))" />
+            <p>@month.ToString("MMMM")</p>
+        </div>
+    }
+</div>
+
+@code {
+    private List<DateTime> Months { get; } = Enumerable.Range(1, 12)
+        .Select(month => new DateTime(DateTime.Now.Year, month, 1))
+        .ToList();
+}
+
+<style>
+    .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+    }
+
+    .calendar-month {
+        border: 1px solid #ddd;
+        padding: 10px;
+    }
+</style>

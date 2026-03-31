@@ -1,0 +1,70 @@
+﻿@page "/Updatesandlogs"
+@using Syncfusion.Blazor.Charts
+@using Dapper
+@using Dynamic
+@using MySql.Data.MySqlClient
+@using SmartHouse.Pages.PublicClass
+@using Syncfusion.Blazor.Gantt
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Kanban.Internal
+@using Syncfusion.Blazor.TreeGrid
+@using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using MudBlazor
+@using Syncfusion.Blazor
+@using Syncfusion.Blazor.Layouts
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.Cards
+@using Syncfusion.Blazor.Lists
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.RichTextEditor
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.DataForm
+@using System.ComponentModel.DataAnnotations
+@using Syncfusion.Blazor.Inputs
+@using Microsoft.AspNetCore.Components
+@using SmartHouse.Pages.Progresstracking.TaskStatus
+
+<SfChart Title="Project Progress Over Time">
+    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.DateTime"
+                       Title="Date" LabelFormat="dd MMM" IntervalType="IntervalType.Days">
+    </ChartPrimaryXAxis>
+
+    <ChartPrimaryYAxis Title="Progress (%)" Minimum="0" Maximum="100">
+    </ChartPrimaryYAxis>
+
+    <ChartSeriesCollection>
+        <ChartSeries DataSource="@ProgressData"
+                     XName="Date"
+                     YName="Progress"
+                     Type="ChartSeriesType.Line"
+                     Name="Milestone Progress"
+                     Width="2">
+            <ChartMarker Visible="true" Width="10" Height="10" />
+        </ChartSeries>
+    </ChartSeriesCollection>
+
+    <ChartTooltipSettings Enable="true" Format="${point.x} : ${point.y}%" />
+</SfChart>
+
+@code {
+    public class MilestoneProgress
+    {
+        public DateTime Date { get; set; }
+        public double Progress { get; set; }
+    }
+
+    private List<MilestoneProgress> ProgressData = new()
+    {
+        new MilestoneProgress { Date = DateTime.Today.AddDays(-7), Progress = 10 },
+        new MilestoneProgress { Date = DateTime.Today.AddDays(-5), Progress = 25 },
+        new MilestoneProgress { Date = DateTime.Today.AddDays(-3), Progress = 40 },
+        new MilestoneProgress { Date = DateTime.Today.AddDays(-1), Progress = 60 },
+        new MilestoneProgress { Date = DateTime.Today, Progress = 75 },
+        new MilestoneProgress { Date = DateTime.Today.AddDays(2), Progress = 90 },
+        new MilestoneProgress { Date = DateTime.Today.AddDays(4), Progress = 100 }
+    };
+}
+

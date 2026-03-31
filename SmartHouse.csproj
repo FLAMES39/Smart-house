@@ -1,0 +1,45 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Pages\Projectinitialization\Projects\ProjectService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    <PackageReference Include="bootstrap" Version="5.3.8" />
+    <PackageReference Include="BootstrapBlazor" Version="9.11.0" />
+    <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="DynamicDictionary" Version="1.1.6" />
+    <PackageReference Include="MudBlazor" Version="8.13.0" />
+    <PackageReference Include="MySql.Data" Version="9.4.0" />
+    <PackageReference Include="MySqlConnector" Version="2.5.0" />
+    <PackageReference Include="popper.js" Version="1.16.1" />
+    <PackageReference Include="Syncfusion.Blazor.Calendars" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Cards" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Charts" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.DataForm" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.DropDowns" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Gantt" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Grid" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Inputs" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Kanban" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Layouts" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Navigations" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Notifications" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Popups" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.ProgressBar" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Schedule" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Themes" Version="31.1.22" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Pages\Taskbreakdown\" />
+  </ItemGroup>
+
+</Project>

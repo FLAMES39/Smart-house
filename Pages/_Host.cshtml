@@ -1,0 +1,14 @@
+﻿@page "/"
+@namespace SmartHouse.Pages
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    Layout = "_Layout";
+}
+
+<component type="typeof(App)" render-mode="ServerPrerendered"/>
+
+<script>
+    window.getViewportHeight = () => {
+        return window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight;
+    };
+</script>

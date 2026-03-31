@@ -1,0 +1,146 @@
+﻿/* Reduce input height */
+.form-control {
+    height: 30px; /* Compact height */
+    font-size: 0.875rem;
+    padding: 5px;
+}
+
+.form-horizontal .form-group {
+    margin-left: 1px;
+    margin-right: 1px;
+    margin-bottom: 1px;
+}
+
+
+/* Add spacing between rows */
+.form-group.row {
+    margin-bottom: 15px; /* Adjust spacing between rows */
+}
+
+/* Add spacing between inputs and labels */
+label {
+    margin-bottom: 5px; /* Space between label and input */
+    display: block; /* Ensure the label is above the input */
+    font-size: 0.775rem;
+}
+
+
+.custom-dialog .dialog-button-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 12%; /* Adjusts the container height for proper vertical alignment */
+    gap: 15px; /* Space between buttons */
+    margin-top: 20px; /* Adjust spacing from content */
+}
+
+/* Style for the Dialog footer */
+.custom-dialog .e-dialog-footer {
+    display: flex !important;
+    justify-content: flex-end !important;
+    gap: 10px !important;
+}
+
+.custom-disabled {
+    background-color: #e9ecef !important;
+    color: #8c8e91;
+    cursor: not-allowed;
+}
+
+/* Style for the Save button */
+.custom-dialog .e-primary {
+    background-color: #17a00e; /* Blue background for Save button */
+    color: white; /* White text color */
+    border-radius: 5px; /* Rounded corners */
+    border: none; /* Remove border */
+    padding: 5px 10px; /* Smaller padding */
+    font-size: 12px; /* Smaller font size */
+    height: auto; /* Adjust height to fit content */
+    width: 10%;
+}
+
+
+    /* Hover effect for the Save button */
+    .custom-dialog .e-primary:hover {
+        background-color: green; /* Darker blue on hover */
+        cursor: pointer;
+    }
+
+/* Style for the Cancel button */
+.custom-dialog .e-primary2 {
+    background-color: #f41127; /* Light gray background for Cancel button */
+    color: #f9f9f9; /* Dark text color */
+    border-radius: 5px; /* Rounded corners */
+    border: none; /* Remove border */
+    padding: 5px 10px; /* Smaller padding */
+    font-size: 12px; /* Smaller font size */
+    height: auto;
+    width: 10%
+}
+
+    /* Hover effect for the Cancel button */
+    .custom-dialog .e-primary2:hover {
+        background-color: red; /* Darker gray on hover */
+        cursor: pointer;
+    }
+/* Custom CSS for the SfDialog */
+.custom-dialog {
+    /* background-color: #f9f9f9; /* Light background */
+    border-radius: 1px; /* Rounded corners */
+    padding: 20px;
+}
+
+    /* Custom CSS for the dialog header */
+    .custom-dialog .e-dlg-header-content {
+        font-weight: bold;
+        font-size: 0.2em;
+        color: #333;
+    }
+
+    /* Custom CSS for dialog footer buttons */
+    .custom-dialog .e-footer-content .e-btn {
+        margin: 5px;
+    }
+
+/* Custom styles for the entire SfTab component */
+.syncfusion-custom-tabs {
+    border: none !important;
+}
+
+    /* Style for the tab headers */
+    .syncfusion-custom-tabs .e-tab-header {
+        color: white; /* White text for headers */
+        font-weight: bold;
+        border: none !important;
+    }
+
+        /* Style for individual tab headers */
+        .syncfusion-custom-tabs .e-tab-header .e-tab-text {
+            padding: 10px 15px; /* Adjust spacing around tab text */
+            cursor: pointer;
+            border: none !important;
+        }
+
+        /* Highlight the active tab */
+        .syncfusion-custom-tabs .e-tab-header .e-item.e-active {
+            color: #007bff; /* White text color for active tab */
+            border: none !important;
+            border-bottom: 2px solid #0056b3; /* Add a border to the bottom of the active tab */
+        }
+
+        /* Add hover effect to inactive tabs */
+        .syncfusion-custom-tabs .e-tab-header .e-item:hover {
+            color: #007bff; /* White text color for active tab */
+            border: none !important;
+            border-bottom: 2px solid #0056b3; /* Add a border to the bottom of the active tab */
+        }
+
+    /* Style for the content area of the tabs */
+    .syncfusion-custom-tabs .e-content {
+        padding: 5px; /* Add spacing within the content area */
+        background-color: #fff; /* White background for the content */
+        border: none !important;
+        color: #333; /* Darker text color for better readability */
+        font-size: 12px; /* Adjust font size */
+    }
+

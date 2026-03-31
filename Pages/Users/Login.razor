@@ -1,0 +1,46 @@
+﻿@page "/"
+@layout LoginLayout
+
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Buttons
+@using SmartHouse.Pages.Users
+@using MudBlazor.Services
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Cards
+@using Syncfusion.Blazor.Layouts
+@using System.ComponentModel.DataAnnotations
+@using SmartHouse.Pages.LoginShared
+
+@inject NavigationManager Navigation
+
+<SfCard CssClass="modern-login-card">
+    <SfCardHeader CssClass="card-header">
+        <img src="images/smarthouse3.png" alt="Logo" class="logo-image" />
+        <h3 class="card-title">Login</h3>
+    </SfCardHeader>
+    <SfCardContent>
+        <EditForm Model="@UserInfo" OnValidSubmit="HandleValidSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="input-group">
+                <SfTextBox Placeholder="Enter username or email Address" @bind-Value="UserInfo.Username" CssClass="e-outline modern-input"></SfTextBox>
+            </div>
+            <div class="input-group">
+                <SfTextBox Placeholder="Enter password" Type="InputType.Password" @bind-Value="UserInfo.Password" CssClass="e-outline modern-input"></SfTextBox>
+            </div>
+            <SfButton CssClass="e-primary modern-button" IsPrimary="true" Type="Submit">Login</SfButton>
+        </EditForm>
+    </SfCardContent>
+</SfCard>
+
+
+
+
+
+@if (loginFailed)
+{
+    <div class="error-message">
+        Invalid username or password.
+    </div>
+}

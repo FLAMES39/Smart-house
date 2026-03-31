@@ -1,0 +1,1925 @@
+﻿@page "/Taskstatus"
+@using Dapper
+@using Dynamic
+@using MySql.Data.MySqlClient
+@using SmartHouse.Pages.PublicClass
+@using Syncfusion.Blazor.Gantt
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Kanban.Internal
+@using Syncfusion.Blazor.TreeGrid
+@using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using MudBlazor
+@using Syncfusion.Blazor
+@using Syncfusion.Blazor.Layouts
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.Cards
+@using Syncfusion.Blazor.Lists
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.RichTextEditor
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.DataForm
+@using System.ComponentModel.DataAnnotations
+@using Syncfusion.Blazor.Inputs
+@using Microsoft.AspNetCore.Components
+@using SmartHouse.Pages.Progresstracking.TaskStatus
+@using Syncfusion.Blazor.Kanban
+
+
+
+@inject NavigationManager NavigationManager
+@inject Taskstatusrepository taskstsrepository
+@inject IJSRuntime JS
+
+<div class="control-section" CellSpacing="@Spacing" CellAspectRatio="@Ratio">
+
+    		<SfTab CssClass="syncfusion-custom-tabs">
+			<TabItems>
+		    <TabItem>
+		    <ChildContent>
+			<TabHeader Text="Task Update"></TabHeader>
+			</ChildContent>
+			<ContentTemplate>
+<SfKanban TValue="TasksModel" KeyField="Status" DataSource="Tasks">
+    <KanbanColumns>
+        <KanbanColumn HeaderText="Backlog" KeyField="@(new List<string>() {"Open"})"></KanbanColumn>
+        <KanbanColumn HeaderText="In Progress" KeyField="@(new List<string>() {"InProgress"})"></KanbanColumn>
+        <KanbanColumn HeaderText="Done" KeyField="@(new List<string>() {"Close"})"></KanbanColumn>
+    </KanbanColumns>
+    <KanbanCardSettings HeaderField="Id" ContentField="Summary" FooterCssField="ClassName"></KanbanCardSettings>
+</SfKanban>
+
+            </ContentTemplate>
+            </TabItem>
+				<TabItem>
+					<ChildContent>
+						<TabHeader Text="Task View"></TabHeader>
+					</ChildContent>
+					<ContentTemplate>
+
+	 <SfCard>
+@*     <CardHeader Title="Task Status" /> *@
+    <CardContent>                       
+        <div class="button-section">
+            <div id="button-control" class="flex-container">
+                <div class="button-group"></div>
+                <div class="right-group">
+						<div class="e-switch-control">
+							<label class="showhide"> Task View </label>
+							<SfSwitch ValueChange="ResourceTaskToogle" @bind-Checked="@Check" TChecked="bool"></SfSwitch>
+							<label class="showhide"> Resource View </label>
+						</div>
+                </div>
+            </div>
+        </div>
+    </CardContent>
+</SfCard>
+			<div class="control-section">
+				<div class="content-wrapper">
+					<div class="row">
+
+						@if (TaskCollection != null && TaskCollection.Any())
+						{
+                        <SfGantt @ref="Gantt" EnableCriticalPath RenderBaseline="@ShowBaselines" BaselineColor="#F5B9AE" ShowOverallocation="@ShowOverallocation"
+                        TreeColumnIndex="1" DataSource="@TaskCollection" Height="@ScreenHeight" Width="100%" AllowRowDragAndDrop="false" RowHeight="37" 
+                        Toolbar="Toolbaritems"  AllowSelection="true" AllowResizing="true" ViewType="@viewType"
+                        IncludeWeekend="true" DayWorkingTime="@DayTimes" WorkWeek="@FullWorkWeek" DurationUnit="DurationUnit.Day">
+                            <GanttTaskFields Id="Id" Name="Name" StartDate="StartDate" EndDate="EndDate" Duration="Duration" Progress="Progress" ParentID="ParentId" TaskType="TaskType" Work="Work" Dependency="Predecessor" BaselineStartDate="BaselineStartDate" BaselineEndDate="BaselineEndDate"></GanttTaskFields>
+                            <GanttResource DataSource="@ResourceCollection" Id="Id" Name="Name" MaxUnits="MaxUnit" Group="Group" TValue="TaskInfModel" TResources="ResourceInfoModel"></GanttResource>
+                            <GanttAssignmentFields DataSource="@AssignmentCollection" PrimaryKey="Id" TaskID="TaskId" ResourceID="ResourceId" Units="Unit" TValue="TaskInfModel" TAssignment="AssignmentModel"></GanttAssignmentFields>
+                            <GanttLabelSettings RightLabel="Name" TaskLabel="Progress" TValue="TaskInfModel"></GanttLabelSettings>
+                            <GanttEditSettings AllowAdding="true" AllowDeleting="true" AllowEditing="false" AllowTaskbarEditing="false" ShowDeleteConfirmDialog="true"></GanttEditSettings>	
+                            <GanttTaskbarSettings EnableMultiTaskbar="true"></GanttTaskbarSettings>
+                            <GanttCriticalPathSettings SlackValue="0"></GanttCriticalPathSettings> 
+                            <GanttColumns>
+                                <GanttColumn Field="Id" Visible="false"></GanttColumn>
+                                <GanttColumn Field="Name" HeaderText="Name" Width="250" ClipMode="Syncfusion.Blazor.Grids.ClipMode.EllipsisWithTooltip"></GanttColumn>
+                                <GanttColumn Field="Work" HeaderText="Work (Hours)" TextAlign="TextAlign.Center">
+                                 <Template Context="task">
+                                  @{
+                                  var value = (task as TaskInfModel)?.Work;
+                                  }
+                                  @((value.HasValue ? $"{value.Value:N2} Hours" : ""))
+                                 </Template>
+                                </GanttColumn>
+                                <GanttColumn Field="Progress" HeaderText="Progress (%)" TextAlign="TextAlign.Center">
+                                 <Template Context="task">
+                                  @{
+                                  var value = (task as TaskInfModel)?.Progress;
+                                  }
+                                  @((value.HasValue ? value.Value.ToString("N2") : ""))
+                                 </Template>
+                                </GanttColumn>
+                                <GanttColumn Field="StartDate" HeaderText="Start Date" Format="dd/MM/yyyy"></GanttColumn>
+                                <GanttColumn Field="EndDate" HeaderText="End Date" Format="dd/MM/yyyy"></GanttColumn>
+                                <GanttColumn Field="Duration" HeaderText="Duration (Days)" TextAlign="TextAlign.Center">
+                                 <Template Context="task">
+                                  @{
+                                  var value = (task as TaskInfModel)?.Duration;
+                                  }
+                                  @((value.HasValue ? $"{value.Value:N0} Days" : ""))
+                                 </Template>
+                                </GanttColumn>
+                            </GanttColumns>
+                            <GanttSplitterSettings Position="100%"></GanttSplitterSettings>
+                            <GanttSelectionSettings Mode="Syncfusion.Blazor.Grids.SelectionMode.Row" Type="Syncfusion.Blazor.Grids.SelectionType.Single">
+                            </GanttSelectionSettings>
+                            <GanttEvents TValue="TaskInfModel" RowSelected="OnRowSelected" OnToolbarClick="ToolbarClickHandler"></GanttEvents>
+                        </SfGantt>                   
+                }
+                
+					</div>
+				</div>
+			</div>
+
+            </ContentTemplate>
+            </TabItem>
+            </TabItems>
+             </SfTab>
+			
+</div>
+<!-- Dialog for Task Details -->
+<SfDialog @bind-Visible="isDialogVisible"
+		  IsModal="true"
+		  Width="750px"
+		  Height="430px"
+		  ShowCloseIcon="true"
+		  Header="Progress Update"
+		  CssClass="custom-dialog">
+	<DialogEvents OnClose="@OnDialogClose" OnOpen="@OnDialogOpen"></DialogEvents>
+	<DialogContent>
+		<SfTab CssClass="syncfusion-custom-tabs">
+			<TabItems>
+				<!-- General Tab -->
+				<TabItem>
+					<ChildContent>
+						<TabHeader Text="General"></TabHeader>
+					</ChildContent>
+					<ContentTemplate>
+						<div class="form-placeholder">
+							<EditForm Model="@SelectedTask" OnValidSubmit="@OnDialogSave">
+								<DataAnnotationsValidator />
+								<div class="form-horizontal">
+									<!-- Row 1: Task Name and Duration -->
+									<div class="form-group row mb-3">
+										<div class="col">
+											<label for="Name">Task Id</label>
+											<SfNumericTextBox TValue="int?" class="form-control" @bind-Value="SelectedTask.Id" Disabled="true" ShowSpinButton="false" />
+										</div>
+										<div class="col">
+											<label for="Name">Task Name</label>
+											<InputText id="Name" class="form-control" @bind-Value="SelectedTask.Name" Disabled="true." />
+										</div>							
+									</div>
+									<!-- Row 2: Start Date and End Date -->
+									<div class="form-group row mb-3">
+										<div class="col">
+											<label for="StartDate">Start Date</label>
+											<InputDate id="StartDate"
+           class="form-control"
+           TValue="DateTime?"
+           Value="SelectedTask.StartDate"
+           ValueChanged="@(args => OnDateChanged(args, true))"
+           ValueExpression="() => SelectedTask.StartDate"
+           Disabled="true"
+           />
+
+										</div>
+										<div class="col">
+											<label for="EndDate">End Date</label>
+											<InputDate id="EndDate"
+           class="form-control"
+           TValue="DateTime?"
+           Value="SelectedTask.EndDate"
+           ValueChanged="@(args => OnDateChanged(args, false))"
+           ValueExpression="() => SelectedTask.EndDate" 
+           Disabled="true"
+           />
+
+										</div>
+									</div>
+									<!-- Row 3: Progress and Work -->
+									<div class="form-group row">
+										<div class="col">
+											<label for="Progress">Progress (%)</label>
+@if (SelectedTask != null)
+{
+    <SfNumericTextBox TValue="double" Max="100"
+                      Value="SelectedTask.Progress"
+                      ValueChanged="@(args => OnProgressChanged(args))"
+                      ValueExpression="() => SelectedTask.Progress"
+                      CssClass="@(IsTaskParent(SelectedTask.Id ?? 0) ? "custom-disabled" : "")"
+                      Disabled="@IsTaskParent(SelectedTask.Id ?? 0)"
+                      ShowSpinButton="false" />
+}
+
+
+										</div>
+										<div class="col">
+											<label for="Work">Work (Hours)</label>
+											<SfNumericTextBox TValue="double?" Min="0"
+    Value="SelectedTask.Work"
+    ValueChanged="@(args => OnWorkChanged(args))"
+    ValueExpression="() => SelectedTask.Work"
+	CssClass="@(SelectedTask != null && IsTaskParent(SelectedTask.Id?? 0) ? "custom-disabled" : "")"
+	Disabled="@(SelectedTask != null && IsTaskParent(SelectedTask.Id?? 0))"
+    ShowSpinButton="true" />
+
+										</div>
+									</div>
+									<div class="form-group row">
+										<div class="col">
+											<label for="Duration">Duration (Days)</label>
+											<SfNumericTextBox TValue="double?" Min="1"
+    Value="SelectedTask.Duration"
+    ValueChanged="@(args => OnDurationChanged(args))"
+    ValueExpression="() => SelectedTask.Duration"
+    CssClass="custom-disabled"
+	Disabled="true"
+    ShowSpinButton="false" />
+
+										</div>
+										<div class="col">
+											<label for="Cost">Cost</label>
+											<SfNumericTextBox Format="C2" TValue="double" Min="0" @bind-Value="SelectedTask.Cost"
+															  CssClass="custom-disabled"
+															  Disabled="true"
+															  ShowSpinButton="false" />
+										</div>
+									</div>
+																		<!-- Row 1: Task Name and Duration -->
+									<div class="form-group row mb-3">
+										<div class="col">
+											<label for="Name">Task Type</label>
+											<InputSelect id="TaskType" class="form-control form-control-sm" @bind-Value="SelectedTask.TaskType" Disabled="true">
+												<option value="Non-Fixed">Non-Fixed</option>
+												<option value="FixedWork">Fixed Work</option>
+												<option value="FixedDuration">Fixed Duration</option>
+												<option value="FixedUnits">Fixed Units</option>
+											</InputSelect>
+										</div>
+										<div class="col">
+											
+										</div>
+									</div>
+								</div>
+							</EditForm>
+						</div>
+					</ContentTemplate>
+				</TabItem>
+
+				<!-- Dependency Tab -->
+				<TabItem>
+					<ChildContent>
+						<TabHeader Text="Dependency"></TabHeader>
+					</ChildContent>
+					<ContentTemplate>
+							<SfGrid CssClass="gantt e-rowcell" TValue="TaskInfModel" DataSource="@TaskCollectionForAssignment" 
+							Toolbar="@(new List<string>() { "Add","Edit","Delete","Update","Cancel","Search" })"
+							Height="110px" Width="100%" RowHeight="37">
+							<GridEvents OnToolbarClick="ToolbarClickHandler2" OnActionBegin="OnActionBeginHandler" TValue="TaskInfModel"></GridEvents>
+								<GridEditSettings AllowAdding="false" AllowEditing="false" AllowDeleting="false"
+								Mode="Syncfusion.Blazor.Grids.EditMode.Normal">
+								</GridEditSettings>
+
+								<GridColumns>
+									<!-- ID Column: Disabled for editing and Adding -->
+									<GridColumn Field="@nameof(TaskInfModel.Id)" HeaderText="ID" TextAlign="TextAlign.Left" 
+									Width="80" IsPrimaryKey="true" AllowEditing="false" AllowAdding="false">
+										<Template>
+											@{
+												var task = (TaskInfModel)context; // Cast context to TaskInfoModel
+											}
+											@(task.Id == 0 ? "0" : task.Id.ToString())
+										</Template>
+									</GridColumn>
+									<GridColumn Field="@nameof(TaskInfModel.Name)" HeaderText="Name" EditType="EditType.DropDownEdit"  ValidationRules="@(new ValidationRules{ Required=true})" Width="150">
+										<EditTemplate>
+											@if (context is TaskInfModel task)
+											{
+												<SfDropDownList TValue="string" TItem="TaskInfModel"
+												DataSource="@AllTaskNames"
+												Placeholder="Task"
+												AllowFiltering="true"
+												@bind-Value="task.Name">
+													<DropDownListEvents TValue="string" TItem="TaskInfModel" ValueChange="OnTaskSelected"></DropDownListEvents>
+													<DropDownListFieldSettings Text="Name" Value="Name"></DropDownListFieldSettings>
+												</SfDropDownList>
+											}
+										</EditTemplate>
+									</GridColumn>
+
+									<!-- Type Column: Dropdown Selection -->
+								<GridColumn Field="@nameof(TaskInfModel.Predecessor)" HeaderText="Type" EditType="EditType.DropDownEdit" ValidationRules="@(new ValidationRules { Required = true })" Width="100">
+									<EditTemplate>
+										@if (context is TaskInfModel task)
+										{
+											<SfDropDownList TValue="string" TItem="PredecessorModel"
+															DataSource="@TypeOptions"
+															Placeholder="Type"
+															AllowFiltering="true"
+															@bind-Value="task.Predecessor">
+												<DropDownListFieldSettings Text="TypeText" Value="TypeValue"></DropDownListFieldSettings>
+											</SfDropDownList>
+										}
+									</EditTemplate>
+								</GridColumn>
+
+									<!-- Offset Column: Editable -->
+
+									<GridColumn Field="@nameof(TaskInfModel.OffSetDisplay)" HeaderText="OffSet" TextAlign="TextAlign.Center" EditType="EditType.NumericEdit" Width="80">
+										<EditTemplate>
+											@if (context is TaskInfModel task)
+											{
+												<SfNumericTextBox TValue="int"
+												@bind-Value="task.OffSetDisplayInt"
+												>
+												</SfNumericTextBox>
+											}
+										</EditTemplate>
+									</GridColumn>
+								</GridColumns>								
+							</SfGrid>						
+					</ContentTemplate>
+				</TabItem>
+				<!-- Resources Tab: Only show if SelectedTask is NOT a parent -->
+				@if (SelectedTask != null && !IsTaskParent(SelectedTask.Id ?? 0))
+				{
+					<TabItem>
+						<ChildContent>
+							<TabHeader Text="Resources"></TabHeader>
+						</ChildContent>
+						<ContentTemplate>
+	<SfGrid TValue="ResourceAssignmentViewModel" DataSource="@ResourceAssignmentCollection" AllowPaging="false" Height="155px" AllowFiltering="true">
+    <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.Menu"></GridFilterSettings>
+    <GridSelectionSettings CheckboxOnly="true" PersistSelection="true"></GridSelectionSettings>
+    <GridEditSettings AllowAdding="false" AllowDeleting="false" AllowEditing="true" Mode="Syncfusion.Blazor.Grids.EditMode.Batch" ShowAddNewRow="false" ShowConfirmDialog ="false"></GridEditSettings>
+	 <GridEvents TValue="ResourceAssignmentViewModel" OnCellEdit="OnCellEditHandler" OnActionComplete="OnGridActionComplete" OnCellSave="OnCellSaveHandler"></GridEvents> 
+
+    <GridColumns>
+        <GridColumn Width="60" HeaderText="Select" AllowEditing="false">
+            <Template>
+                @{
+                    var resource = context as ResourceAssignmentViewModel;
+                    var filteredAssignments = AssignmentCollection.Where(a => a.TaskId == SelectedTask.Id).ToList();
+                    var isSelected = filteredAssignments.Any(a => a.ResourceId == resource?.ResourceId);
+					// Mark all matched records as selected
+	                  foreach (var assignment in AssignmentCollection)
+	                   {
+		               if (assignment.TaskId == SelectedTask.Id)
+		                {
+			             assignment.IsSelected = true;
+		                }
+                       }
+                }
+               <input type="checkbox" checked="@isSelected" @onchange="@(e => OnCheckboxChangedHandler((Microsoft.AspNetCore.Components.ChangeEventArgs)e, resource.ResourceId))" disabled />
+            </Template>
+        </GridColumn >
+        <GridColumn Field="@nameof(ResourceAssignmentViewModel.ResourceId)" HeaderText="ID" TextAlign="TextAlign.Left" Width="60" AllowEditing="false"></GridColumn>
+        <GridColumn Field="@nameof(ResourceAssignmentViewModel.ResourceName)" HeaderText="Name" TextAlign="TextAlign.Left" Width="170" AllowEditing="false"></GridColumn>
+        <GridColumn Field="@nameof(ResourceAssignmentViewModel.Unit)" HeaderText="Unit" TextAlign="TextAlign.Left" Width="100" AllowEditing="false" EditType="EditType.NumericEdit" ValidationRules="@UnitRules">
+		</GridColumn>
+		<GridColumn Field="@nameof(ResourceAssignmentViewModel.Role)" HeaderText="Role" TextAlign="TextAlign.Left" Width="140" AllowEditing="false"></GridColumn>
+    </GridColumns>
+</SfGrid>
+
+						</ContentTemplate>
+					</TabItem>
+				}
+			</TabItems>
+		</SfTab>
+	</DialogContent>
+	<DialogFooter>
+		<div class="dialog-button-container">
+			<SfButton @onclick="OnDialogSave" CssClass="e-primary mx-2">Save</SfButton>
+			<SfButton @onclick="OnDialogCancel" CssClass="e-primary2 mx-2">Cancel</SfButton>
+		</div>
+	</DialogFooter>
+</SfDialog>
+
+<div class="col-lg-4 control-section">
+	<SfToast @ref="ToastObj" ID="toast_type">
+		<ToastPosition X="@ToastPosition"></ToastPosition>
+	</SfToast>
+</div>
+
+
+@code {
+    private Boolean IsCheck { get; set; } = true;
+    private double[] Spacing = new double[] { 15, 15 };
+    private double Ratio = 160 / 100;
+    SfToast ToastObj;
+    string media = "someValue"; // Declare 'media' variable   
+    private string ToastPosition = "Right";
+    SfGantt<DynamicDictionary> GanttChart;
+    public SfGantt<TaskInfModel> Gantt;
+    private SmartHouse.Pages.PublicClass.PublicClass publicClassInstance = new();
+    DateTime ProjectStart;
+    DateTime ProjectEnd;
+    Double Timeworkaday;
+    String SelectedProjectcode;
+    private bool ShowOverallocation { get; set; } = false;
+    private List<ResourceInfoModel> ResourceCollection = new List<ResourceInfoModel>();
+    private List<AssignmentModel> AssignmentCollection = new List<AssignmentModel>();
+    private List<ResourceAssignmentViewModel> ResourceAssignmentCollection = new();
+    private ResourceAssignmentViewModel ResourceAssignmentviewModel = new ResourceAssignmentViewModel();
+    public List<TaskInfModel> TaskCollection { get; set; } = new List<TaskInfModel>();
+    public List<TaskInfModel> TaskCollectionForAssignment { get; set; } = new List<TaskInfModel>();
+    private bool isDialogVisible = false;
+    private TaskInfModel SelectedTask  = new TaskInfModel();
+    private List<TaskInfModel> taskinfmodel;
+    public List<object> Toolbaritems { get; set; }
+    private bool Check { get; set; } = false;
+    private ViewType viewType { get; set; } = ViewType.ProjectView;
+    private bool taskbarUpdate = true;
+    private List<PredecessorModel> TaskOptions = new List<PredecessorModel>();
+    private List<TaskInfModel> AllTaskNames = new List<TaskInfModel>();
+    private List<int> TaskIds = new List<int>(); // List of available task IDs
+    private string SelectedTaskId;
+    private List<AssignmentModel> SelectedTaskIdCollection { get; set; } = new();	
+    public string OffSetDisplay { get; set; } // Original property (assumed to be string)
+    private int? EditingTaskId { get; set; }
+    private ValidationRules UnitRules = new ValidationRules{Min = 1, Required = true};
+    private double accumulatedtotalSelectedUnits = 0.0;
+    private double? SelectedResourceUnits;
+    private string ScreenHeight = "590px"; // default
+    private string selectedTaskStatus = "Active"; // Default value
+    private List<PredecessorModel> CollectedDependencies = new();
+    private List<ResourceAssignmentViewModel> CollectedResourcesAssignment = new();
+    private bool ShowBaselines { get; set; } = false;
+
+public class TasksModel
+    {
+        public string Id { get; set; }
+        public int ListId { get; set; }
+        public string Title { get; set; }
+        public string Status { get; set; }
+        public string Summary { get; set; }
+        public string Type { get; set; }
+        public string Priority { get; set; }
+        public List<string> CardTags { get; set; }
+        public string Tags { get; set; }
+        public double Estimate { get; set; }
+        public string Assignee { get; set; }
+        public int RankId { get; set; }
+        public string Color { get; set; }
+        public string Value { get; set; }
+        public string OrderID { get; set; }
+        public string Size { get; set; }
+        public string ImageURL { get; set; }
+        public string Description { get; set; }
+        public string Category { get; set; }
+        public string Price { get; set; }
+        public string AssigneeKey { get; set; }
+        public List<string> ClassName { get; set; }
+    }
+
+    public List<TasksModel> Tasks = new List<TasksModel>()
+        {
+            new TasksModel { Id = "Task 1", Title = "Task  - 29001", Status = "Open", Summary = "Analyze the new requirements gathered from the customer.", Type = "Story", Priority = "Low", CardTags = new List<string>() { "Analyze", "Customer" }, Estimate = 3.5, Assignee = "Nancy Davloio", AssigneeKey = "Nancy Davloio", RankId = 1, Color = "#8b447a", ClassName = new List<string>() { "e-story", "e-low", "e-nancy" } },
+            new TasksModel { Id = "Task 2", Title = "Task  - 29002", Status = "InProgress", Summary = "Improve application performance", Type = "Improvement", Priority = "Normal", CardTags = new List<string>() { "Improvement" }, Estimate = 6, Assignee = "Andrew Fuller", AssigneeKey = "Andrew Fuller", RankId = 1, Color = "#7d7297", ClassName = new List<string>() { "e-improvement", "e-normal", "e-andrew" } },
+            new TasksModel { Id = "Task 3", Title = "Task  - 29003", Status = "Open", Summary = "Arrange a web meeting with the customer to get new requirements.", Type = "Others", Priority = "Critical", CardTags = new List<string>() { "Meeting" }, Estimate = 5.5, Assignee = "Janet Leverling", AssigneeKey = "Janet Leverling", RankId = 2, Color = "#27AE60", ClassName = new List<string>() { "e-others", "e-critical", "e-janet" } },
+            new TasksModel { Id = "Task 4", Title = "Task  - 29004", Status = "InProgress", Summary = "Fix the issues reported in the IE browser.", Type = "Bug", Priority = "Release Breaker", CardTags = new List<string>() { "IE" }, Estimate = 2.5, Assignee = "Janet Leverling", AssigneeKey = "Janet Leverling", RankId = 2, Color = "#cc0000", ClassName = new List<string>() { "e-bug", "e-release", "e-janet" } },
+            new TasksModel { Id = "Task 5", Title = "Task  - 29005", Status = "Review", Summary = "Fix the issues reported by the customer.", Type = "Bug", Priority = "Low", CardTags = new List<string>() { "Customer" }, Estimate = 3.5, Assignee = "Steven walker", AssigneeKey = "Steven walker", RankId = 1, Color = "#cc0000", ClassName = new List<string>() { "e-bug", "e-low", "e-steven" } },
+            new TasksModel { Id = "Task 6", Title = "Task  - 29007", Status = "Validate", Summary = "Validate new requirements", Type = "Improvement", Priority = "Low", CardTags = new List<string>() { "Validation" }, Estimate = 1.5, Assignee = "Robert King", AssigneeKey = "Robert King", RankId = 1, Color = "#7d7297", ClassName = new List<string>() { "e-improvement", "e-low", "e-robert" } },
+            new TasksModel { Id = "Task 7", Title = "Task  - 29009", Status = "Review", Summary = "Fix the issues reported in Safari browser.", Type = "Bug", Priority = "Release Breaker", CardTags = new List<string>() { "Fix", "Safari" }, Estimate = 1.5, Assignee = "Nancy Davloio", AssigneeKey = "Nancy Davloio", RankId = 2, Color = "#cc0000", ClassName = new List<string>() { "e-bug", "e-release", "e-nancy" } },
+            new TasksModel { Id = "Task 8", Title = "Task  - 29010", Status = "Close", Summary = "Test the application in the IE browser.", Type = "Story", Priority = "Low", CardTags = new List<string>() { "Review", "IE" }, Estimate = 5.5, Assignee = "Margaret hamilt", AssigneeKey = "Margaret hamilt", RankId = 3, Color = "#8b447a", ClassName = new List<string>() { "e-story", "e-low", "e-Margaret" } },
+            new TasksModel { Id = "Task 9", Title = "Task  - 29011", Status = "Validate", Summary = "Validate the issues reported by the customer.", Type = "Story", Priority = "High", CardTags = new List<string>() { "Validation", "Fix" }, Estimate = 1, Assignee = "Steven walker", AssigneeKey = "Steven walker", RankId = 1, Color = "#8b447a", ClassName = new List<string>() { "e-story", "e-low", "e-nancy" } },
+            new TasksModel { Id = "Task 10", Title = "Task  - 29015", Status = "Open", Summary = "Show the retrieved data from the server in grid control.", Type = "Story", Priority = "High", CardTags = new List<string>() { "Database", "SQL" }, Estimate = 5.5, Assignee = "Margaret hamilt", AssigneeKey = "Margaret hamilt", RankId = 4, Color = "#8b447a", ClassName = new List<string>() { "e-story", "e-high", "e-steven" } }
+    };
+
+    private List<ToastModel> Toast = new List<ToastModel>
+	{
+		new ToastModel{ Title = "Warning!", Content="To proceed, select a task not a resource", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+		new ToastModel{ Title = "Warning!", Content="Select a task to update the Progress", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+		new ToastModel{ Title = "Success!", Content="Submitted successfully.", CssClass="e-toast-success", Icon="e-success toast-icons" },
+		new ToastModel{ Title = "Error!", Content="Start Date cannot be later than End Date", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+		new ToastModel{ Title = "Information!", Content="...............", CssClass="e-toast-info", Icon="e-info toast-icons" },
+		new ToastModel{ Title = "Warning!", Content="Unit value exceeds the permissible limit for this resource", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+		new ToastModel{ Title = "Warning!", Content="Exceeds limit due to existing assignments", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+		new ToastModel{ Title = "Error!", Content="Start Date cannot be later than End Date", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+		new ToastModel{ Title = "Error!", Content="No resource is allocated to this task", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+        new ToastModel{ Title = "Error!", Content="Please Allocate Resource units", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+        new ToastModel{ Title = "Validation Failed", Content="Invalid or circular dependency detected.", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+        new ToastModel{ Title = "Validation Failed", Content="Task dates do not satisfy dependency constraints.", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+        new ToastModel{ Title = "Update not applied", Content="Progress must be greater than current value.", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+        new ToastModel{ Title = "Update not applied", Content="Predecessor tasks must be 100% complete.", CssClass="e-toast-danger", Icon="e-error toast-icons" },
+        new ToastModel{ Title = "Update not applied", Content="Predecessor tasks must have at least 1% progress.", CssClass="e-toast-danger", Icon="e-error toast-icons" }
+
+
+
+	}; 
+
+    public List<PredecessorModel> TypeOptions = new()
+    {
+	new PredecessorModel { TypeText = "Finish-Start", TypeValue = "Finish-Start" },
+	new PredecessorModel { TypeText = "Start-Start", TypeValue = "Start-Start" },
+	new PredecessorModel { TypeText = "Finish-Finish", TypeValue = "Finish-Finish" },
+	new PredecessorModel { TypeText = "Start-Finish", TypeValue = "Start-Finish" }
+    };
+
+
+    private int TryParseInt(object value)
+    {
+        if (int.TryParse(value?.ToString(), out int result))
+            return result;
+        return 0; // or throw/log an error, depending on your needs
+    }
+
+    private int? TryParseNullableInt(object value)
+    {
+        if (int.TryParse(value?.ToString(), out int result))
+            return result;
+        return null; // Return null if the value is invalid or not present
+    }
+
+    private double? TryParseDouble(object value)
+    {
+        if (double.TryParse(value?.ToString(), out double result))
+        {
+            if (double.IsInfinity(result) || double.IsNaN(result))
+            {
+                return null;
+            }
+            return result;
+        }
+        return null;
+    }
+
+    private DateTime? TryParseDateTime(object value)
+    {
+        if (DateTime.TryParse(value?.ToString(), out DateTime result))
+            return result;
+        return null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var height = await JS.InvokeAsync<int>("getViewportHeight");
+            // Subtract header/footer or adjust margin as needed (e.g., 100px buffer)
+            int adjustedHeight = height - 190;
+            ScreenHeight = $"{adjustedHeight}px";
+            StateHasChanged(); // re-render component with new height
+
+        }
+    }
+
+    private List<Syncfusion.Blazor.Gantt.GanttDayWorkingTime> DayTimes = new()
+    {
+      new Syncfusion.Blazor.Gantt.GanttDayWorkingTime { From = 0.0, To = 23.00 }
+    };
+
+    private string[] FullWorkWeek = new[]
+    {
+     "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+    };
+
+    private double SafeDivideHelper(double numerator, double denominator, double fallback = 0)
+    {
+        return denominator == 0 ? fallback : numerator / denominator;
+    }
+
+
+    private void OnCellSaveHandler(CellSaveArgs<ResourceAssignmentViewModel> args)
+    {
+        var updatedItem = args.Data;
+        var resourceId = updatedItem.ResourceId;
+
+        // Get the original assignment for the resource
+        var original = ResourceAssignmentCollection.FirstOrDefault(r => r.ResourceId == resourceId);
+        if (original == null) return; // No assignment to update
+
+        double oldUnit = original.Unit;
+
+        // Get the resource's max units
+        var resource = ResourceCollection.FirstOrDefault(r => r.Id == resourceId);
+        if (resource == null) return;
+
+        // Calculate total unit already assigned to this resource, excluding this task
+        double otherTasksUnit = AssignmentCollection
+            .Where(r => r.ResourceId == resourceId && r.TaskId != SelectedTask.Id)
+            .Sum(r => r.Unit);
+
+        double availableUnit = resource.MaxUnit - otherTasksUnit;
+
+        // CASE 1: Exceeds total max unit for the resource
+        if (updatedItem.Unit > resource.MaxUnit)
+        {
+            original.Unit = availableUnit;
+            ToastObj.ShowAsync(Toast[5]); // Show "exceeds resource limit" toast
+        }
+        // CASE 2: Exceeds remaining available unit
+        else if (updatedItem.Unit > availableUnit)
+        {
+            original.Unit = availableUnit;
+            ToastObj.ShowAsync(Toast[6]); // Show "not enough available units" toast
+        }
+        // CASE 3: Valid update
+        else
+        {
+            original.Unit = updatedItem.Unit;
+        }
+
+        // Update accumulated units if change is valid
+        double newUnit = original.Unit;
+        double changeInUnit = newUnit - oldUnit;
+        accumulatedtotalSelectedUnits += changeInUnit;
+
+        // Optional: recalculate selected task's total units
+        var totalSelectedUnits = AssignmentCollection
+            .Where(a => a.TaskId == SelectedTask.Id && a.IsSelected && a.ResourceId != resourceId)
+            .Sum(a => a.Unit) + newUnit;
+
+        // Reassign to trigger UI refresh (if needed)
+        ResourceAssignmentCollection = new List<ResourceAssignmentViewModel>(ResourceAssignmentCollection);
+        Console.WriteLine("Total units"+totalSelectedUnits);
+
+        // Update progress
+        OnProgressChanged(SelectedTask.Progress);
+        StateHasChanged();
+    }
+
+
+    private void OnCellEditHandler(CellEditArgs<ResourceAssignmentViewModel> args)
+    {
+        var resource = args.RowData;
+        if (args.ColumnName == nameof(ResourceAssignmentViewModel.Unit))
+        {
+            // Find if this resource is selected in AssignmentCollection
+            var isSelected = AssignmentCollection
+                        .Any(a => a.ResourceId == resource.ResourceId
+                            && a.TaskId == SelectedTask.Id
+                            && a.IsSelected); // this now checks IsSelected!
+
+            if (!isSelected)
+            {
+                args.Cancel = true;
+            }
+        }
+    }
+
+    private void OnGridActionComplete(Syncfusion.Blazor.Grids.ActionEventArgs<ResourceAssignmentViewModel> args)
+    {
+        if (args.RequestType == Syncfusion.Blazor.Grids.Action.Save)
+        {
+            var updated = args.Data;
+            var assignment = AssignmentCollection.FirstOrDefault(a => a.ResourceId == updated.ResourceId);
+            if (assignment != null)
+            {
+                assignment.Unit = updated.Unit;
+            }
+            else
+            {
+                AssignmentCollection.Add(new AssignmentModel
+            {
+                ResourceId = updated.ResourceId,
+                Unit = updated.Unit,
+                IsSelected = true
+            });
+            }
+        }
+    }
+
+    private void OnProgressChanged(double value)
+    {
+        if (SelectedTask != null)
+        {
+            SelectedTask.Progress = value;
+            CalculateValuesFrom("Progress");
+        }
+    }
+
+    private void OnWorkChanged(double? value)
+    {
+        if (value.HasValue)
+        {
+            SelectedTask.Work = value;
+            CalculateValuesFrom("Work");
+        }
+    }
+
+
+    private void CalculateValuesFrom(string changedField)
+    {
+        var task = SelectedTask;
+
+        if (task == null || accumulatedtotalSelectedUnits == 0){
+            this.ToastObj.ShowAsync(Toast[8]);
+            return;	
+        }               
+        switch (task.TaskType) 
+        {
+            case "FixedWork":
+                if (changedField == "Progress" && task.Work >= 0)
+                {
+                    task.Duration = Math.Round(SafeDivideHelper(task.Work.Value, (task.Progress / accumulatedtotalSelectedUnits)) / Timeworkaday, 2);
+
+                    OnDurationChanged(SelectedTask.Duration);
+                }
+                else if (changedField == "Duration" && task.Duration >= 0 && task.Work >= 0)
+                {
+                    task.Progress = Math.Round((task.Work.Value /(task.Duration.Value*Timeworkaday)) * accumulatedtotalSelectedUnits, 2);
+                }
+                else if (changedField == "Work" && task.Work >= 0)
+                {
+                    task.Duration = Math.Round(SafeDivideHelper(task.Work.Value, (task.Progress / accumulatedtotalSelectedUnits)) / Timeworkaday, 2);
+                    OnDurationChanged(SelectedTask.Duration);
+                }
+                break;
+
+            case "FixedDuration":
+                if (changedField == "Work" && task.Duration >= 0 && task.Work >= 0)
+                {
+                    task.Progress = Math.Round((task.Work.Value /(task.Duration.Value*Timeworkaday)) * accumulatedtotalSelectedUnits, 2);
+                }
+                else if(changedField == "Progress" && task.Work >= 0 && task.Duration >= 0)
+                {
+                    task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value )* Timeworkaday, 2);
+                }
+                else if (changedField == "Duration" && task.Duration >= 0 && task.Work >= 0)
+                {
+                    task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value )* Timeworkaday, 2);
+                }
+                break;
+
+            case "FixedUnits":
+                if (changedField == "Duration" && task.Duration >= 0 && task.Work >= 0)
+                {
+                    task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value )* Timeworkaday, 2);
+                }
+                else if (changedField == "Work" && task.Work >= 0)
+                {
+                    task.Duration = Math.Round(SafeDivideHelper(task.Work.Value, (task.Progress / accumulatedtotalSelectedUnits)) / Timeworkaday, 2);
+                    OnDurationChanged(SelectedTask.Duration);
+                }
+                else if(changedField == "Progress" && task.Work >= 0 && task.Duration >= 0)
+                {
+                    task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value )* Timeworkaday, 2);
+                }
+                break;
+
+            case "Non-Fixed":
+            default:
+                if (changedField == "Duration" && task.Duration >= 0 && task.Work >= 0)
+                {
+                    task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value )* Timeworkaday, 2);
+                }
+                else if (changedField == "Work" && task.Work >= 0)
+                {
+                    task.Duration = Math.Round(SafeDivideHelper(task.Work.Value, (task.Progress / accumulatedtotalSelectedUnits)) / Timeworkaday, 2);
+                    OnDurationChanged(SelectedTask.Duration);
+                }
+                else if(changedField == "Progress" && task.Work >= 0 && task.Duration >= 0)
+                {
+                    task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value )* Timeworkaday, 2);
+                }
+                break;
+        }
+
+        StateHasChanged(); // Force UI update
+    }
+
+    private async Task ShowErrorMessage(string message)
+    {
+        await InvokeAsync(() => StateHasChanged());
+        Console.WriteLine(message); // Replace with a UI notification if needed
+    }
+
+
+
+    private void OnTaskSelectedIdChanged(string selectedTaskId)
+    {
+        SelectedTaskId = selectedTaskId;
+    }
+
+    private void OnTaskSelected(Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, TaskInfModel> args)
+    {
+        if (args.ItemData != null)
+        {
+            // Check if an existing task is being edited
+            var editingTask = TaskCollectionForAssignment.FirstOrDefault(t => t.Id == args.PreviousItemData?.Id);
+            if (editingTask != null)
+            {
+                // Update existing row
+                editingTask.Id = args.ItemData.Id;
+                editingTask.Name = args.ItemData.Name;
+            }
+            else
+            {
+                // Handle a new row added via the "New" button
+                var newTask = new TaskInfModel
+            {
+                Id = args.ItemData.Id,
+                Name = args.ItemData.Name
+            };
+                TaskCollectionForAssignment = TaskCollectionForAssignment.Append(newTask).ToList();
+
+            }
+            StateHasChanged();
+        }
+    }
+
+    private void OnDurationChanged(double? newDuration)
+    {
+        SelectedTask.Duration = newDuration;
+        // Recalculate end date based on duration
+        if (newDuration < 1000000000)
+        {
+            if (SelectedTask.StartDate.HasValue && SelectedTask.Duration.HasValue)
+            {
+                SelectedTask.EndDate = SelectedTask.StartDate.Value.AddDays(SelectedTask.Duration.Value - 1);
+            }
+            else
+            {
+                var valueForTodaysDate =  DateTime.Today;
+                SelectedTask.StartDate = valueForTodaysDate;
+                SelectedTask.EndDate = valueForTodaysDate;
+                SelectedTask.Duration = 1;
+            }
+            CalculateValuesFrom("Duration");
+            StateHasChanged();
+        }
+        else
+        {
+            // SelectedTask.Duration = 1;
+            // SelectedTask.Progress = (SelectedTask.Work /(SelectedTask.Duration*Timeworkaday)) * accumulatedtotalSelectedUnits;
+            double work = SelectedTask.Work ?? 0;
+            double duration = SelectedTask.Duration ?? 1; // avoid division by 0
+            SelectedTask.Progress = (work / (duration * Timeworkaday)) * accumulatedtotalSelectedUnits;
+
+        }	
+
+    }
+
+    private void OnDateChanged(DateTime? newValue, bool isStartDate)
+    {
+        // Set default date if cleared
+        var valueForTodaysDate = newValue ?? DateTime.Today;
+        if (isStartDate)
+        {
+            SelectedTask.StartDate = valueForTodaysDate;
+        }
+        else
+        {
+            SelectedTask.EndDate = valueForTodaysDate;
+        }
+        // Validate: EndDate must be >= StartDate
+        if (SelectedTask.StartDate.HasValue && SelectedTask.EndDate.HasValue && SelectedTask.StartDate > SelectedTask.EndDate)
+        {
+            ToastObj.ShowAsync(Toast[7]);
+            SelectedTask.StartDate = valueForTodaysDate;
+            SelectedTask.EndDate = valueForTodaysDate;
+            SelectedTask.Duration = 1;
+            var task = SelectedTask;
+            task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value) * Timeworkaday, 2);
+            StateHasChanged();
+            return;
+        }
+
+        // Recalculate duration and work
+        if (SelectedTask.StartDate.HasValue && SelectedTask.EndDate.HasValue)
+        {
+            SelectedTask.Duration = ((SelectedTask.EndDate.Value.Date - SelectedTask.StartDate.Value.Date).TotalDays) + 1;
+            var task = SelectedTask;
+            task.Work = Math.Round(((task.Progress) / accumulatedtotalSelectedUnits * task.Duration.Value) * Timeworkaday, 2);
+        }
+        else
+        {
+            SelectedTask.Duration = 0;
+        }
+
+        StateHasChanged();
+    }
+
+    // Method to check if the task is a parent
+    private bool IsTaskParent(int taskId)
+    {
+        return TaskCollection.Any(task =>
+            int.TryParse(task.ParentId, out var parentId) && parentId == taskId);
+    }
+
+    private void OnCheckboxChangedHandler(Microsoft.AspNetCore.Components.ChangeEventArgs e, int resourceId)
+    {
+        bool isChecked = e?.Value is bool b && b;
+        OnCheckboxChanged(resourceId, isChecked);
+    }
+
+
+    private void OnCheckboxChanged(int resourceId, bool isChecked)
+    {
+        var existing = AssignmentCollection.FirstOrDefault(a => a.ResourceId == resourceId && a.TaskId == SelectedTask.Id);
+        if (isChecked)
+        {
+            if (existing == null)
+            {
+                AssignmentCollection.Add(new AssignmentModel
+			{
+				ResourceId = resourceId,
+				TaskId = SelectedTask.Id ?? 0,
+				Unit = 0,
+				IsSelected = false
+			});
+            }
+            else
+            {
+                existing.IsSelected = true;
+            }
+        }
+        else
+        {
+            if (existing != null)
+            {
+                existing.IsSelected = false;
+                AssignmentCollection.Remove(existing); // Remove it completely	
+            }
+            // Also reset in ResourceAssignmentCollection (UI grid model)
+            var resourceView = ResourceAssignmentCollection.FirstOrDefault(r => r.ResourceId == resourceId);
+            if (resourceView != null)
+            {
+                var originalresourceunits = resourceView.Unit;
+                accumulatedtotalSelectedUnits -= originalresourceunits;
+                resourceView.Unit = 0;
+                resourceView.IsSelected = false;				
+            }			
+        }
+        ResourceAssignmentCollection = ResourceAssignmentCollection.ToList();
+        OnProgressChanged(SelectedTask.Progress);
+        StateHasChanged();			
+    }
+
+
+
+    private async Task OnTaskSelectionChanged(Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        var resources = (await taskstsrepository.GetResourcesByTaskIdAsync(SelectedTaskId)).ToList();
+        // Ensure no null resources are added
+        SelectedTaskIdCollection = resources?.Where(r => r != null).ToList() ?? new List<AssignmentModel>();
+    }
+
+    // Removes sequences of letters followed by optional numbers or symbols (+ or -)
+    private string RemoveNumbersAfterLettersAndSymbols(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+            return string.Empty; // Handle null or empty inputs gracefully
+
+        return System.Text.RegularExpressions.Regex.Replace(input, @"[a-zA-Z]+\d*|[+-]\d+", string.Empty);
+    }
+
+    // Removes digits, hyphens, and plus signs from the input
+    private string RemoveNumbers(string input)
+    {
+        if (string.IsNullOrEmpty(input))
+            return string.Empty; // Return an empty string for null or empty inputs
+
+        return System.Text.RegularExpressions.Regex.Replace(input, @"[\d\-\+]+", string.Empty);
+    }
+
+    // Processes the string by extracting the part starting from '+' or '-' and removing '+'
+    private string ProcessString(string input)
+    {
+        if (string.IsNullOrEmpty(input) || (!input.Contains('+') && !input.Contains('-')))
+            return "0"; // Return "0" if no '+' or '-' is present
+
+        // Extract everything from the first occurrence of '+' or '-' onward
+        string result = System.Text.RegularExpressions.Regex.Replace(input, @".*?(?=[\+\-])", string.Empty);
+
+        return result.Replace("+", string.Empty); // Remove '+' symbols
+    }
+
+    // Maps predecessor codes to meaningful descriptions
+    private string MapPredecessor(string predecessor)
+    {
+        if (string.IsNullOrEmpty(predecessor))
+            return "Unknown"; // Return a default value for null or empty inputs
+
+        return predecessor switch
+        {
+            "FS" => "Finish-Start",
+            "SS" => "Start-Start",
+            "FF" => "Finish-Finish",
+            "SF" => "Start-Finish",
+            _ => predecessor // Default to the original value if no mapping is found
+        };
+    }
+
+
+
+    public void TaskbarDragAndDrop()
+    {
+        taskbarUpdate = !taskbarUpdate;
+        StateHasChanged();
+    }
+
+    public class TypeOptionModel
+    {
+        public string ValueField { get; set; }
+        public string TextField { get; set; }
+    }
+
+    protected override void OnInitialized()
+    {
+        ProjectStart = publicClassInstance.GetProjectStart();
+        ProjectEnd = publicClassInstance.GetProjectEnd();
+        Timeworkaday=publicClassInstance.GetTimeworkaday();
+        SelectedProjectcode=publicClassInstance.GetSelectedProjectcode();
+
+        Toolbaritems = new List<object>
+	 {
+		new ToolbarItem
+		{
+			Text = "ProgressUpdate",
+			TooltipText = "update the Progress",
+			Id = "AllocateResource",
+			PrefixIcon = "e-icons e-share"
+		}, "CollapseAll", "ExpandAll", "Search","ZoomIn","ZoomOut","ZoomToFit","CriticalPath",
+        new ToolbarItem
+        {
+            Text = "Toggle Baseline",
+            TooltipText = "Show/Hide Baselines",
+            Id = "ToggleBaseline",
+            PrefixIcon = "e-icons e-calendar"
+        }
+	 };
+
+    }
+
+    public void OnRowSelected(RowSelectEventArgs<TaskInfModel> args)
+    {
+        if (args.RowIndex >= 0) // If a record is selected
+        {
+            if (!Toolbaritems.OfType<ToolbarItem>().Any(t => t.Id == "AllocateResource"))
+            {
+                Toolbaritems.Add(new ToolbarItem
+                    {
+                        Text = "Allocate",
+                        TooltipText = "Allocate Resource",
+                        Id = "AllocateResource",
+                        PrefixIcon = "e-icons e-share"
+                    });
+            }
+        }
+        else // If no record is selected, remove "Test"
+        {
+            Toolbaritems.RemoveAll(t => t is ToolbarItem item && item.Id == "AllocateResource");
+        }
+        StateHasChanged(); // Re-render toolbar
+    }  
+
+    public async Task ToolbarClickHandler(ClickEventArgs args)
+    {
+        if (args.Item.Id == "AllocateResource")
+        {
+            // Get the selected row data
+            var selectedRow = (await Gantt.GetSelectedRecordsAsync()).FirstOrDefault();
+            if (selectedRow != null)
+            {
+                // Ensure the selected row is a task and not a resource
+                if (!TaskCollection.Any(task => task.Id == selectedRow.Id))
+                {
+                    await this.ToastObj.ShowAsync(Toast[0]);
+                    return; // Stop execution if a resource is selected
+                }
+                SelectedTask = selectedRow;
+                int selectedTaskId = SelectedTask.Id ?? 0; // Default to 0 if nul
+                                                           // Fetch task name
+                AllTaskNames = (await taskstsrepository.GetTaskCollectionDynamicAsync())
+                .Where(task => task.Id != selectedTaskId) // Exclude the selected task
+                .Select(task => new TaskInfModel
+					{
+						Id = task.Id,
+						Name = task.Name
+					})
+                .ToList();
+
+                var taskNameFinder = TaskCollection.Select(task => task.Name).ToList();
+                // Fetch task details for the selected task ID
+                TaskCollectionForAssignment = (await taskstsrepository.GetTaskByIdAsync(selectedTaskId))
+                .Where(task => task.Id.HasValue && task.Id.Value != 0) // Exclude null or 0 IDs
+                    .Select(task => new TaskInfModel
+						{
+							Predecessoridfinder = string.IsNullOrEmpty(task.Predecessor) ? null : task.Predecessor
+						})
+                    .ToList();
+
+                if (TaskCollectionForAssignment != null && TaskCollectionForAssignment.Any())
+                {
+                    var predecessorFinder = TaskCollectionForAssignment[0]?.Predecessoridfinder;
+                    if (!string.IsNullOrEmpty(predecessorFinder))
+                    {
+                        var predecessors = predecessorFinder.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                        List<TaskInfModel> taskList = new List<TaskInfModel>();
+
+                        foreach (var predecessor in predecessors)
+                        {
+                            int predecessorId = TryParseInt(RemoveNumbersAfterLettersAndSymbols(predecessor));
+                            var tasks = (await taskstsrepository.GetTaskByIdAsync(predecessorId))
+                                .Where(task => task.Id.HasValue && task.Id.Value != 0) // Exclude null or 0 IDs
+                                .Select(task => new TaskInfModel
+            {
+                Id = task.Id,
+                Name = string.IsNullOrEmpty(task.Name) ? null : task.Name,
+                ParentId = string.IsNullOrEmpty(task.ParentId) ? null : task.ParentId,
+                OffSet = string.IsNullOrEmpty(predecessor) ? null : ProcessString(predecessor),
+                Predecessor = string.IsNullOrEmpty(predecessor) ? null : MapPredecessor(RemoveNumbers(predecessor))
+            });
+
+                            taskList.AddRange(tasks);
+                        }
+
+                        TaskCollectionForAssignment = taskList;
+                    }
+
+                }
+                isDialogVisible = true; // Ensure overlay is visible
+            }
+            else
+            {
+                await this.ToastObj.ShowAsync(Toast[1]);
+            }
+            accumulatedtotalSelectedUnits = AssignmentCollection.Where(a => a.TaskId == SelectedTask.Id).Sum(a => a.Unit);
+        }
+        if (args.Item.Id == "ShowHideBar" )
+        {
+            ShowOverallocation = ShowOverallocation ? false: true;
+        }          
+        if (args.Item.Id == "ToggleBaseline")
+        {
+            ShowBaselines = !ShowBaselines;   // flips RenderBaseline via binding
+            await InvokeAsync(StateHasChanged);
+        }    
+    }
+
+     
+    private void OnRowSelecting(RowSelectingEventArgs<TaskInfModel> args)
+    {
+        // Handle row selection
+        SelectedTask = args.Data;
+    }
+
+    private void  RefreshAvailableTasks()
+    {
+        // Recalculate assigned task IDs after deletion
+        var assignedTaskIds = TaskCollectionForAssignment.Select(t => t.Id).ToList();
+
+        // Refresh the dropdown by removing only currently assigned tasks
+        AllTaskNames = AllTaskNames.Where(t => !assignedTaskIds.Contains(t.Id) || t.Id == EditingTaskId).ToList();
+    }
+
+    private void OnDeleteTask(TaskInfModel task)
+    {
+        TaskCollectionForAssignment.Remove(task);
+        RefreshAvailableTasks(); // Update dropdown to show deleted task again
+    }
+
+
+    private void OnActionBeginHandler(Syncfusion.Blazor.Grids.ActionEventArgs<TaskInfModel> args)
+    {
+        if (args.RequestType == Syncfusion.Blazor.Grids.Action.BeginEdit)
+        {
+            EditingTaskId = args.Data.Id; // Capture the task being edited
+            var assignedTaskIds = TaskCollectionForAssignment.Select(t => t.Id).ToList();
+            AllTaskNames = AllTaskNames.Where(t => !assignedTaskIds.Contains(t.Id) || t.Id == EditingTaskId).ToList();		
+        }
+        else if (args.RequestType == Syncfusion.Blazor.Grids.Action.Cancel)
+        {
+            var deletedTask = args.Data;
+            OnDeleteTask(deletedTask);
+        }
+        if (args.RequestType == Syncfusion.Blazor.Grids.Action.Delete)
+        {
+            var deletedTask = args.Data;
+            OnDeleteTask(deletedTask);
+        }
+    }
+
+
+    private void ToolbarClickHandler2(Syncfusion.Blazor.Navigations.ClickEventArgs args)
+    {
+        if (args.Item.Text == "Edit" || args.Item.Text == "Delete" ||
+            args.Item.Text == "Update" || args.Item.Text == "Cancel")
+        {
+            //Add a fuction
+        }
+        if (args.Item.Text == "Delete")
+        {
+
+        }
+        if (args.Item.Text == "Add")
+        {     
+            // Get assigned task IDs
+            var assignedTaskIds = TaskCollectionForAssignment.Select(t => t.Id).ToList();
+            // Filter out already assigned tasks
+            AllTaskNames = AllTaskNames.Where(t => !assignedTaskIds.Contains(t.Id)).ToList();				 
+        }
+        StateHasChanged();
+    }
+
+    private string OnSaveResourcesAssignment()
+    {
+        CollectedResourcesAssignment.Clear();
+        foreach (var resource in ResourceAssignmentCollection)
+        {
+            if ((resource.ResourceId>0) && !string.IsNullOrWhiteSpace(resource.ResourceName)&&(resource.Unit>0))
+            {
+                CollectedResourcesAssignment.Add(new ResourceAssignmentViewModel
+               {
+                   ResourceId = resource.ResourceId,
+                   Unit = resource.Unit,
+                   IsSelected = resource.IsSelected
+               });
+            }
+        }
+
+        Console.WriteLine("Collected ResourcesAssignment collected:");
+        foreach (var dep in CollectedResourcesAssignment)
+        {
+            // Console.WriteLine($"ResourceID={dep.ResourceId}, ResourceUnit={dep.Unit}, IsSelected={dep.IsSelected}");
+        }
+        return "Resources assignment saved successfully.";
+    }
+
+    // Improved to handle variations like "1FS+2", "2SS-1"
+    private List<int> ParsePredecessors(string predecessorStr)
+    {
+        if (string.IsNullOrWhiteSpace(predecessorStr)) return new();
+        return predecessorStr.Split(',')
+            .Select(p =>
+            {
+                var digits = new string(p.TakeWhile(char.IsDigit).ToArray());
+                return int.TryParse(digits, out int id) ? id : -1;
+            })
+            .Where(id => id > 0)
+            .ToList();
+    }
+
+    private bool ValidatePredecessorsBeforeSave(
+        int currentTaskId,
+        List<PredecessorModel> newDependencies,
+        List<TaskInfModel> allTasks)
+    {
+        var dependencyGraph = new Dictionary<int, List<int>>();
+        foreach (var task in allTasks)
+        {
+            int taskId = TryParseInt(task.Id);
+            dependencyGraph[taskId] = ParsePredecessors(task.Predecessor ?? "");
+        }
+        // Add new dependencies for the selected task
+        if (!dependencyGraph.ContainsKey(currentTaskId))
+            dependencyGraph[currentTaskId] = new List<int>();
+        foreach (var dep in newDependencies)
+        {
+            if (int.TryParse(dep.TaskId, out int predId))
+            {
+                if (predId == currentTaskId)
+                    return false; // self-dependency
+                dependencyGraph[currentTaskId].Add(predId);
+            }
+        }
+        // DFS for cycle detection
+        var visited = new HashSet<int>();
+        var recStack = new HashSet<int>();
+        bool HasCycle(int node)
+        {
+            if (!visited.Contains(node))
+            {
+                visited.Add(node);
+                recStack.Add(node);
+                if (dependencyGraph.TryGetValue(node, out var neighbors))
+                {
+                    foreach (var neighbor in neighbors)
+                    {
+                        if (!visited.Contains(neighbor) && HasCycle(neighbor))
+                            return true;
+                        else if (recStack.Contains(neighbor))
+                            return true;
+                    }
+                }
+            }
+            recStack.Remove(node);
+            return false;
+        }
+        return !HasCycle(currentTaskId);
+    }
+
+
+    private string OnSaveDependencies()
+    {
+        CollectedDependencies.Clear();
+        foreach (var task in TaskCollectionForAssignment)
+        {
+            if (!string.IsNullOrWhiteSpace(task.Name) && !string.IsNullOrWhiteSpace(task.Predecessor))
+            {
+                CollectedDependencies.Add(new PredecessorModel
+            {
+                TaskId = task.Id.ToString(),
+                TypeValue = task.Predecessor,
+                Offset = task.OffSetDisplayInt
+            });
+            }
+        }
+        string finalPredecessorString = BuildPredecessorString(CollectedDependencies);
+        return finalPredecessorString;
+    }
+
+
+    private string BuildPredecessorString(List<PredecessorModel> dependencies)
+    {		
+        string MapToCode(string longType) => longType switch
+        {
+            "Finish-Start" => "FS",
+            "Start-Start" => "SS",
+            "Finish-Finish" => "FF",
+            "Start-Finish" => "SF",
+            _ => ""
+        };
+
+        if (dependencies == null || dependencies.Count == 0)
+        {
+            return string.Empty;
+        }
+        var result = string.Join(",", dependencies.Select(dep =>
+        {
+            //Console.WriteLine($"Processing dependency: TaskId={dep.TaskId}, TypeValue={dep.TypeValue}, Offset={dep.Offset}");
+            string code = MapToCode(dep.TypeValue ?? "");
+            string offset = dep.Offset > 0 ? $"+{dep.Offset}" :
+                            dep.Offset < 0 ? $"{dep.Offset}" : "";
+            return $"{dep.TaskId}{code}{offset}";
+        }));
+        // Console.WriteLine($"Generated Predecessor string: {result}");
+        return result;
+    }
+
+    private int ParseLag(string? lagStr)
+    {
+        return int.TryParse(lagStr, out int lag) ? lag : 0;
+    }
+
+
+    private bool ValidateTaskDatesAgainstDependencies(
+    TaskInfModel selectedTask,
+    List<PredecessorModel> dependencies,
+    List<TaskInfModel> allTasks)
+    {
+        if (selectedTask == null || dependencies == null || allTasks == null)
+            return false;
+        DateTime selectedStart = (selectedTask.StartDate ?? DateTime.MinValue).Date;
+        DateTime selectedEnd = (selectedTask.EndDate ?? DateTime.MinValue).Date;
+        foreach (var dep in dependencies)
+        {
+            if (!int.TryParse(dep.TaskId, out int predId))
+                continue;
+            var predecessor = allTasks.FirstOrDefault(t => TryParseInt(t.Id) == predId);
+            if (predecessor == null)
+                continue;
+            DateTime predStart = (predecessor.StartDate ?? DateTime.MinValue).Date;
+            DateTime predEnd = (predecessor.EndDate ?? DateTime.MinValue).Date;
+            int lag = ParseLag(dep.Offset.ToString() ?? "0");
+            switch (dep.TypeValue)
+            {
+                case "Finish-Start":
+                    if ((selectedStart - predEnd.AddDays(1)).Days != lag)
+                        return false;
+                    break;
+                case "Start-Start":
+                    if ((selectedStart - predStart).Days != lag)
+                        return false;
+                    break;
+                case "Finish-Finish":
+                    if ((selectedEnd - predEnd).Days != lag)
+                        return false;
+                    break;
+                case "Start-Finish":
+                    if ((predStart - selectedEnd.AddDays(1)).Days != lag)
+                        return false;
+                    break;
+
+                default:
+                    return false;
+            }
+        }
+        return true;
+    }
+
+
+    public async Task UpdateAncestorsAsync(string taskId)
+    {
+        // Retrieve the parent task ID of the current task
+        var parentId = await taskstsrepository.GetParentId(taskId);
+        // If there's no parent, we've reached the top of the hierarchy
+        if (string.IsNullOrEmpty(parentId))
+            return;
+        // Update the current parent based on its children
+        await UpdateParentTaskAsync(parentId);
+        // Insert a snapshot of the updated parent into taskprogresstimestamp
+        await InsertParentTaskProgressAsync(parentId);
+        // Recurse upward to update all ancestors
+        await UpdateAncestorsAsync(parentId);
+    }
+
+    public async Task UpdateProjectProgressAsync()
+    {
+        var projectprogress = await taskstsrepository.GetProjectProgress();
+        await taskstsrepository.UpdateProjectProgressAsync(projectprogress);
+    }
+
+    public async Task UpdateParentTaskAsync(string parentTaskId)
+    {
+        var childTasks = await taskstsrepository.GetChildTasksFromDatabaseAsync(parentTaskId);
+        if (childTasks == null || !childTasks.Any())
+            return;
+        // Dates must not be null
+        DateTime minStartDate = childTasks.Min(t => t.StartDate ?? DateTime.MaxValue);
+        DateTime maxEndDate = childTasks.Max(t => t.EndDate ?? DateTime.MinValue);
+        // Calculate total duration based on date span
+        double totalDurationdatespan = (maxEndDate - minStartDate).TotalDays + 1;
+        // Calculate total duration without basing on date span
+        double totalDuration = childTasks.Sum(t => t.Duration ?? 0);
+        // Weighted progress based on actual duration between StartDate and EndDate
+        double weightedProgress = totalDuration == 0  ? 0: childTasks.Where(t => t.Duration != null).Sum(t => (t.Progress) * (t.Duration ?? 0)) / totalDuration; //Used by syncfusion gannt
+        int finalProgress = (int)Math.Floor(weightedProgress);
+        double totalWork = childTasks.Sum(t => t.Work ?? 0);
+        var updatedTask = new TaskInfModel
+        {
+        Id = int.Parse(parentTaskId),
+        Work = totalWork,
+        Progress = finalProgress,
+        StartDate = minStartDate,
+        EndDate = maxEndDate,
+        Duration = totalDurationdatespan
+        };
+        await taskstsrepository.UpdateTaskInDatabaseAsync(updatedTask);
+    }
+
+    public async Task InsertProjectProgressAsync(TaskInfModel task)
+    {
+    var projectprogress = await taskstsrepository.GetProjectProgress();
+    await taskstsrepository.InsertTaskProgressTimestampAsync(task, projectprogress);
+    }
+
+    public async Task InsertParentTaskProgressAsync(string parentTaskId)
+    {
+    var projectprogress = await taskstsrepository.GetProjectProgress();
+    var childTasks = await taskstsrepository.GetChildTasksFromDatabaseAsync(parentTaskId);
+    if (childTasks == null || !childTasks.Any())
+        return;
+    DateTime minStartDate = childTasks.Min(t => t.StartDate ?? DateTime.MaxValue);
+    DateTime maxEndDate = childTasks.Max(t => t.EndDate ?? DateTime.MinValue);
+    double totalDurationdatespan = (maxEndDate - minStartDate).TotalDays + 1;
+    double totalDuration = childTasks.Sum(t => t.Duration ?? 0);
+    double weightedProgress = totalDuration == 0 ? 0 : childTasks.Where(t => t.Duration != null)
+    .Sum(t => (t.Progress) * (t.Duration ?? 0)) / totalDuration;
+    int finalProgress = (int)Math.Floor(weightedProgress);
+    double totalWork = childTasks.Sum(t => t.Work ?? 0);
+    // ✅ Build a new TaskInfModel snapshot for the parent task
+    var parentTask = new TaskInfModel
+    {
+        Id = int.Parse(parentTaskId),
+        ParentId = null, // parent itself has no parent (unless you want to set higher parentId)
+        Work = totalWork,
+        Progress = finalProgress,
+        StartDate = minStartDate,
+        EndDate = maxEndDate,
+        Duration = totalDurationdatespan,
+        TaskType = "ParentUpdated" // optional: distinguish parent updates
+    };
+    // ✅ Insert parent snapshot into timeline
+    await taskstsrepository.InsertTaskProgressTimestampAsync(parentTask, projectprogress);
+    }
+
+    private async Task OnDialogSave()
+    {
+        if ((ResourceAssignmentCollection.Any(r => r.Unit > 0)) || (SelectedTask != null && IsTaskParent(SelectedTask.Id ?? 0)))
+        {
+            if (string.IsNullOrWhiteSpace(SelectedTask.Name) || SelectedTask.StartDate == null || SelectedTask.EndDate == null)
+            {
+                await ToastObj.ShowAsync(Toast[0]);
+                return;
+            }
+            var taskList = await taskstsrepository.GetTaskByIdAsync(SelectedTask.Id ?? 0);
+            var databaseTask = taskList.FirstOrDefault(); // or .SingleOrDefault()
+            if (databaseTask == null)
+            {
+                return;
+            }
+            double dbProgress = databaseTask.Progress;
+            if (SelectedTask.Progress <= dbProgress)
+            {
+                await ToastObj.ShowAsync(Toast[12]);
+                return;
+            }
+            // Collect and prepare new dependencies
+            string finalPredecessorString = OnSaveDependencies(); // this fills CollectedDependencies
+            var allTasks = await taskstsrepository.GetTaskCollectionDynamicAsync();
+            var allTaskModels = allTasks.Select(task => new TaskInfModel
+            {
+              Id = TryParseInt(task.Id),
+              Name = string.IsNullOrEmpty(task.Name) ? null : task.Name,
+              StartDate = TryParseDateTime(task.StartDate),
+              EndDate = TryParseDateTime(task.EndDate),
+              Work = TryParseDouble(task.Work) ?? 0,
+              Duration = TryParseDouble(task.Duration) ?? 0,
+              Progress = TryParseInt(task.Progress),
+              ParentId = string.IsNullOrEmpty(task.ParentId) ? null : task.ParentId,
+              TaskType = string.IsNullOrEmpty(task.TaskType) ? null : task.TaskType,
+              Predecessor = task.Predecessor,
+              Cost = task.Cost
+              }).ToList();
+
+            bool isValid = ValidatePredecessorsBeforeSave(SelectedTask.Id ?? 0, CollectedDependencies, allTaskModels);
+            if (!isValid)
+            {
+                await ToastObj.ShowAsync(Toast[10]); //Show validation failure on depenndencies
+                return;
+            }
+            // 🔹 NEW: Dependency Progress Validation
+            foreach (var dep in CollectedDependencies)
+            {
+                if (!int.TryParse(dep.TaskId, out int predecessorId))                
+                    continue;
+                var predecessorTask = allTaskModels.FirstOrDefault(t => t.Id == predecessorId);
+                if (predecessorTask == null)                
+                    continue;  
+
+                switch (dep.TypeValue)
+                {
+                    case "Finish-Start":
+                        if (predecessorTask.Progress < 100)
+                        {
+                            await ToastObj.ShowAsync(Toast[13]); // "Predecessor must be 100% complete."
+                            return;
+                        }
+                        break;
+                    case "Finish-Finish":                   
+                        if (SelectedTask.Progress == 100 && predecessorTask.Progress < 100)
+                        {
+                            await ToastObj.ShowAsync(Toast[13]); // "Predecessor must be 100% complete."
+                            return;
+                        }
+                        break;
+                    case "Start-Start":
+                        if (predecessorTask.Progress <= 1)
+                        {
+                            await ToastObj.ShowAsync(Toast[14]); // "Predecessor must have at least 1% progress."
+                            return;
+                        }
+                        break;
+                    case "Start-Finish":
+                        if (predecessorTask.Progress <= 1)
+                        {
+                            await ToastObj.ShowAsync(Toast[14]); // "Predecessor must have at least 1% progress."
+                            return;
+                        }
+                        break;
+                }
+            }
+            bool isDateValid = ValidateTaskDatesAgainstDependencies(SelectedTask, CollectedDependencies, allTaskModels);
+            if (!isDateValid)
+            {
+                await ToastObj.ShowAsync(Toast[11]); // Add a new toast message for date/dependency validation
+                return;
+            }
+            SelectedTask.Predecessor = finalPredecessorString;
+            await taskstsrepository.TaskAllocationAsync(SelectedTask);
+            var tasks = await taskstsrepository.GetTaskCollectionDynamicAsync();
+            await UpdateAncestorsAsync((SelectedTask.Id ?? 0).ToString());
+            TaskCollection = (await taskstsrepository.GetTaskCollectionDynamicAsync())
+                .Select(task => new TaskInfModel
+				{
+					Id = TryParseInt(task.Id),
+					Name = string.IsNullOrEmpty(task.Name) ? null : task.Name,
+					StartDate = TryParseDateTime(task.StartDate),
+					EndDate = TryParseDateTime(task.EndDate),
+					Work = TryParseDouble(task.Work),
+					Duration = TryParseDouble(task.Duration),
+					Progress = TryParseInt(task.Progress),
+					ParentId = string.IsNullOrEmpty(task.ParentId) ? null : task.ParentId,
+					TaskType = string.IsNullOrEmpty(task.TaskType) ? null : task.TaskType,
+					Predecessor = string.IsNullOrEmpty(task.Predecessor) ? null : task.Predecessor,
+					Cost = task.Cost
+				})
+                .ToList();
+            await taskstsrepository.DeleteAssignmentAsync(SelectedTask.Id);
+            OnSaveResourcesAssignment();
+            await taskstsrepository.SaveAssignamentsAsync(CollectedResourcesAssignment, SelectedTask.Id);
+            await LoadGanttDataAsync();
+            await UpdateProjectProgressAsync();
+            await InsertProjectProgressAsync(SelectedTask);
+            await ToastObj.ShowAsync(Toast[2]);
+            isDialogVisible = false;
+            StateHasChanged();
+        }
+        else
+        {
+            await LoadGanttDataAsync();
+            StateHasChanged();
+            await ToastObj.ShowAsync(Toast[9]);
+        }
+    }
+
+    private async Task OnDialogCancel()
+    {
+        // Re-fetch the updated project list and update the grid's DataSource
+        isDialogVisible = false;  // Hide the dialog without saving changes
+        await LoadGanttDataAsync();
+        StateHasChanged();
+    }
+
+    private void OnDialogClose()
+    {
+        isDialogVisible = false;  // Ensure overlay is hidden when "X" is clicked
+        StateHasChanged(); // Ensure re-render
+    }
+    private void OnDialogOpen()
+    {
+        // Filter out empty or zero records for dependencies
+        TaskCollectionForAssignment = TaskCollectionForAssignment
+            .Where(t => !string.IsNullOrEmpty(t.Name) && !string.IsNullOrEmpty(t.Predecessor) && t.Id != 0)
+            .ToList();
+        // Merge Resource info + Unit from assignments
+        ResourceAssignmentCollection = ResourceCollection.Select(resource =>
+    {
+        var match = AssignmentCollection
+            .FirstOrDefault(a => a.ResourceId == resource.Id && a.TaskId == SelectedTask.Id);
+
+        return new ResourceAssignmentViewModel
+        {
+            ResourceId = resource.Id,
+            ResourceName = resource.Name,
+            Role = resource.Group,
+            Unit = match?.Unit ?? 0 // If no assignment or not checked, default to 0
+        };
+    }).ToList();
+        StateHasChanged();
+    }
+
+    private async Task LoadGanttDataAsync()
+    {
+        ResourceCollection = (await taskstsrepository.GetAllResourcesAsync()).ToList();
+        AssignmentCollection = (await taskstsrepository.GetAllAssignmentsAsync()).ToList();
+        var rawTasks = await taskstsrepository.GetTaskCollectionDynamicAsync();
+        TaskCollection = rawTasks
+            .Select(task => new TaskInfModel
+             {
+                    Id = TryParseInt(task.Id),
+                    Name = string.IsNullOrEmpty(task.Name) ? null : task.Name,
+                    StartDate = TryParseDateTime(task.StartDate),
+                    EndDate = TryParseDateTime(task.EndDate),
+                    BaselineStartDate = TryParseDateTime(task.BaselineStartDate),
+                    BaselineEndDate = TryParseDateTime(task.BaselineEndDate),
+                    Work = TryParseDouble(task.Work) is double work ? Math.Round(work, 2) : (double?)null,
+                    Duration = TryParseDouble(task.Duration) is double Duration ? Math.Round(Duration, 2) : (double?)null,
+                    //Duration = TryParseDouble(task.Duration) is double d ? Math.Round(d, 2) : (TryParseDateTime(task.EndDate) - TryParseDateTime(task.StartDate))?.TotalDays,
+                    Progress = TryParseDouble(task.Progress) is double progress ? Math.Round(progress, 2)  : 0,
+                    ParentId = string.IsNullOrEmpty(task.ParentId) ? null : task.ParentId,
+                    TaskType = string.IsNullOrEmpty(task.TaskType) ? null : task.TaskType,
+                    Predecessor = string.IsNullOrEmpty(task.Predecessor) ? null : task.Predecessor,
+                    Cost = task.Cost
+             })
+            .ToList();  
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadGanttDataAsync();
+
+    }
+
+    public void ResourceTaskToogle()
+    {
+        if (viewType == ViewType.ResourceView)
+        {
+            viewType = ViewType.ProjectView;
+        }
+        else
+        {            
+            viewType = ViewType.ResourceView;
+        }
+        StateHasChanged();
+    }
+
+ }
+
+<style>
+	.form-placeholder {
+		border-radius: 1px; /* Rounded corners */
+		padding: 1px; /* Padding inside the placeholder */
+		background-color: #f9f9f9; /* Light background color */
+		/ max-width: 600px; /* Optional: Limit the width */
+		max-height: 210px; /* Limit the height of the placeholder */
+		overflow-y: auto; /* Add vertical scrollbar when content overflows */
+		margin: 1px auto; /* Center the placeholder */
+	}
+
+	.showhide {
+		font-size: 15px;
+		font-weight: 400;
+		margin-bottom: 1px;
+		padding: 10px;
+	}
+
+	.e-switch-control {
+		display: flex;
+		align-items: center;
+	}
+
+	.fixed-tabs {
+		position: fixed;
+		top: 60px; /* Adjust this value to match the height of your top bar */
+		left: 250px; /* Adjust this value to match the width of your sidebar */
+		right: 0;
+		bottom: 0;
+		z-index: 1000; /* Ensure it stays above other content but below the sidebar and top bar */
+		background-color: white;
+		border-bottom: 1px solid #ccc;
+		padding: 10px;
+	}
+
+	.right-group {
+    display: flex;
+    gap: 10px;
+    flex-direction: row; /* Arrange items in one row */
+    align-items: center; /* Align items vertically centered */
+    }
+
+
+	.custom-tab-text {
+		font-size: 0.875rem; /* Smaller font size */
+		padding: 4px; /* Reduce padding */
+		text-transform: none;
+	}
+
+	/* Additional CSS for sidebar and top bar to ensure they appear above the tabs */
+	.top-bar {
+		z-index: 1100; /* Ensure top bar stays above the tabs */
+	}
+
+	.side-bar {
+		z-index: 1100; /* Ensure sidebar stays above the tabs */
+	}
+
+	/* Optional: Adjust the content below the tabs to avoid overlapping */
+	.content {
+		/*margin-top: 16px;  Adjust to match the combined height of the top bar and tabs */
+	}
+
+	/* Tab Hover State */
+	.mud-tab:hover {
+		color: #007bff; /* Change text color to blue on hover */
+		cursor: pointer; /* Change cursor to pointer */
+	}
+
+	/* Active Tab State */
+	.mud-tab.mud-tab-active {
+		color: #007bff; /* White text color for active tab */
+		border-bottom: 2px solid #0056b3; /* Add a border to the bottom of the active tab */
+	}
+
+	/* Optional: Adding smooth transition */
+	.mud-tab {
+		transition: background-color 0.3s, color 0.3s;
+	}
+
+	@media (max-width: 768px) {
+    .flex-container {
+        flex-direction: column; /* Stack items vertically on smaller screens */
+    }
+	    .right-group {
+        gap: 10px;
+        width: 100%; /* Full width for mobile */
+        justify-content: space-between; /* Space between items on mobile */
+    }
+
+	.dropdown {
+    max-width: 230px;
+    width: 100%; /* Full width for responsiveness */
+     }
+
+    .dropdown, .datepicker {
+        width: 100%; /* Full width on mobile */
+    }
+  }
+    .filter-container {
+       margin-bottom: 10px; /* Adjust spacing between filter and dropdown */
+     }
+
+    .filter-button {
+       margin-left: 10px; /* Adjust space between button and date picker */
+      }
+
+ .flex-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 32px; /* compact but not clipped */
+    padding: 4px 0;   /* small top/bottom spacing */
+    flex-wrap: wrap;
+ }
+
+ .e-switch-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+ }
+
+ @@font-face {
+        font-family: 'Toast_icons';
+        src: url(data:application/x-font-ttf;charset=utf-8;base64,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) format('truetype');
+        font-weight: normal;
+        font-style: normal;
+ }
+
+
+
+
+ .e-kanban .e-card .e-card-footer {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .e-kanban .e-card .e-card-footer > div:last-child {
+        margin-left: auto;
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css {
+        background-repeat: no-repeat;
+        background-size: cover;
+        background-position: center;
+        height: 16px;
+        width: 16px;
+        margin-right: 8px;
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-improvement {
+        background-image: url(https://syncfusion.atlassian.net/secure/viewavatar?size=medium&avatarId=15507&avatarType=issuetype);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-story {
+        background-image: url(https://syncfusion.atlassian.net/secure/viewavatar?size=medium&avatarId=15515&avatarType=issuetype);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-bug {
+        background-image: url(https://syncfusion.atlassian.net/secure/viewavatar?size=medium&avatarId=15503&avatarType=issuetype);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-others {
+        background-image: url(https://syncfusion.atlassian.net/images/icons/issuetypes/documentation.png);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-low {
+        background-image: url(https://syncfusion.atlassian.net/images/icons/priorities/trivial.svg);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-high {
+        background-image: url(https://syncfusion.atlassian.net/images/icons/priorities/major.svg);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-critical {
+        background-image: url(https://syncfusion.atlassian.net/images/icons/priorities/critical.svg);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-release {
+        background-image: url(https://syncfusion.atlassian.net/images/icons/priorities/critical.svg);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-normal {
+        background-image: url(https://syncfusion.atlassian.net/images/icons/priorities/minor.svg);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-nancy {
+        background-image: url(https://ej2.syncfusion.com/demos/src/kanban/images/Nancy%20Davloio.png);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-andrew {
+        background-image: url(https://ej2.syncfusion.com/demos/src/kanban/images/Andrew%20Fuller.png);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-janet {
+        background-image: url(https://ej2.syncfusion.com/demos/src/kanban/images/Janet%20Leverling.png);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-steven {
+        background-image: url(https://ej2.syncfusion.com/demos/src/kanban/images/Steven%20walker.png);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-robert {
+        background-image: url(https://ej2.syncfusion.com/demos/src/kanban/images/Robert%20King.png);
+    }
+
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-nancy,
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-andrew,
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-janet,
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-steven,
+    .e-kanban .e-card .e-card-footer .e-card-footer-css.e-robert {
+        border-radius: 72px;
+        height: 30px;
+        width: 30px;
+    }
+
+
+</style>

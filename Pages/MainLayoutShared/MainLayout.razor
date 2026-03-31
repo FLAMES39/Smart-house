@@ -1,0 +1,193 @@
+﻿@using SmartHouse.Pages.NavMenuShared
+@using MudBlazor
+@using BootstrapBlazor.Components
+@inherits LayoutComponentBase
+
+<PageTitle>PSmartTracker</PageTitle>
+
+<div class="layout-container">
+	<div class="sidebar @(isSidebarVisible ? "" : "hidden")">
+		<NavMenu />
+	</div>
+
+	<div class="main-content">
+		<div class="top-row px-4 d-flex justify-content-between align-items-center">
+			<div>
+				<MudIconButton Icon="@Icons.Material.Filled.Menu" Color="MudBlazor.Color.Default" Edge="Edge.Start" OnClick="ToggleSidebar" />
+			</div>
+
+			<div>
+
+				<DropdownWidget>
+					<DropdownWidgetItem Icon="fa-solid fa-bell fa-2xl fa-shake red-bell"
+										HeaderColor="BootstrapBlazor.Components.Color.Primary"
+										BadgeNumber="@count.ToString()"
+										BadgeColor="BootstrapBlazor.Components.Color.Danger"
+										Title="Notifications">
+
+
+						<div class="p-2">
+							@if (notifications.Any())
+							{
+								@foreach (var note in notifications)
+								{
+									<div class="alert alert-info mb-1 p-2 rounded">
+										<strong>@note.Title</strong><br />
+										<small>@note.Message</small>
+									</div>
+								}
+							}
+							else
+							{
+								<div class="text-muted text-center">No new notifications</div>
+							}
+						</div>
+
+					</DropdownWidgetItem>
+				</DropdownWidget>
+			</div>
+
+		</div>
+
+		<article class="content px-4">
+			<MudThemeProvider />
+			<MudDialogProvider />
+			<MudSnackbarProvider />
+			<MudPopoverProvider />
+			@Body
+		</article>
+	</div>
+</div>
+
+@code {
+	private int count => notifications.Count;
+	private List<NotificationModel> notifications = new();
+	private bool isSidebarVisible = true;
+
+	private void ToggleSidebar()
+	{
+		isSidebarVisible = !isSidebarVisible;
+	}
+
+	public class NotificationModel
+	{
+		public string Title { get; set; }
+		public string Message { get; set; }
+	}
+	private void AddNotification()
+	{
+		notifications.Add(new NotificationModel
+			{
+				Title = $"Message {notifications.Count + 1}",
+				Message = "This is a test notification."
+			});
+
+		// ToastService.Success("Notification added!");
+	}
+}
+<style>
+	.layout-container {
+		display: flex;
+		height: 100vh;
+		overflow: hidden;
+	}
+
+	.sidebar {
+		width: 250px;
+		min-width: 250px;
+		background-color: #f8f9fa;
+		transition: all 0.3s ease;
+		overflow-y: auto;
+	}
+
+		.sidebar.hidden {
+			display: none;
+		}
+
+	.main-content {
+		flex-grow: 1;
+		overflow-x: hidden;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.top-row {
+		background-color: #ffffff;
+		border-bottom: 1px solid #dee2e6;
+		padding: 0.5rem;
+		height: 50px;
+	}
+
+	.content {
+		flex-grow: 1;
+		overflow: auto;
+	}
+
+	.sample_container.badge-default {
+		max-width: 328px;
+		margin: auto;
+		margin-top: 130px;
+		padding-top: 20px;
+		padding-bottom: 20px;
+	}
+
+	.badge-default .e-btn {
+		position: relative;
+	}
+
+	.badge-default .e-bigger .e-btn {
+		padding: 3px 10px;
+	}
+	/* Group Button Customization */
+	.badge-default .e-btn-group {
+		width: auto;
+		position: relative;
+		left: calc(50% - 164px);
+	}
+
+	.e-btn-group.e-custom-button {
+		box-shadow: none;
+	}
+
+	.highcontrast .e-btn-group.e-custom-button .e-btn:focus {
+		outline: 0px;
+		color: white;
+	}
+
+	.fabric .e-btn-group.e-custom-button .e-btn,
+	.material .e-btn-group.e-custom-button .e-btn,
+	.bootstrap .e-btn-group.e-custom-button .e-btn {
+		background: #F6F7F9;
+		box-shadow: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 1px 5px 0 rgba(0, 0, 0, 0.12);
+		text-transform: initial;
+	}
+
+	#update.e-btn {
+		border-bottom-left-radius: 8px;
+		border-top-left-radius: 8px;
+		border-right: 1px dotted #aaa;
+		width: 100px;
+	}
+
+	#task.e-btn {
+		border-right: 1px dotted #aaa;
+		width: 100px;
+	}
+
+	#notify.e-btn {
+		padding-left: 24px;
+		padding-right: 24px;
+		border-bottom-right-radius: 8px;
+		border-top-right-radius: 8px;
+	}
+
+	.badge-default .e-badge.e-badge-overlap {
+		transform: translateX(-110%);
+		z-index: 100;
+	}
+
+	.red-bell {
+		color: #9E3636 !important;
+	}
+
+</style>

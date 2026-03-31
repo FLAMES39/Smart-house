@@ -1,0 +1,959 @@
+﻿@page "/milestones"
+@using Syncfusion.Blazor.Schedule
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Lists
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.DropDowns
+@using System.Globalization
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Cards
+
+@inject NavigationManager NavigationManager
+@inject Tasktimestamprepository tasksttstamprepository
+@inject IJSRuntime JS
+
+<div>
+	<SfCard>
+		<CardHeader Title="Milestones" />
+		<CardContent>
+			<div class="button-section">
+				<div id="button-control" class="flex-container">
+					<div class="button-group">
+					</div>
+					<div class="right-group">
+						<select>
+							<option value="Task Started">Task Started</option>
+							<option value="Task In Progress &ge;50%">Task In Progress ≥50%</option>
+							<option value="Task Completed">Task Completed</option>
+						</select>
+					</div>
+				</div>
+			</div>
+		</CardContent>
+	</SfCard>
+</div>
+
+<div id="wrapper" class="control-section event-calendar">
+	<!-- Toolbar -->
+	<div class="toolbar-container">
+		<SfToolbar>
+			<ToolbarItems>
+				<ToolbarItem Align="ItemAlign.Left" PrefixIcon="e-chevron-left" TooltipText="Previous" OnClick="NavigatePrevious" />
+				<ToolbarItem Align="ItemAlign.Left" PrefixIcon="e-chevron-right" TooltipText="Next" OnClick="NavigateNext" />
+				<ToolbarItem Align="ItemAlign.Left" Text="@DateRangeText" />
+				<ToolbarItem Align="ItemAlign.Right" Text="Today" OnClick="OnTodaySet" />
+				<ToolbarItem Align="ItemAlign.Right" Text="Day" OnClick="OnDayView" />
+				<ToolbarItem Align="ItemAlign.Right" Text="Week" OnClick="OnWeekView" />
+				<ToolbarItem Align="ItemAlign.Right" Text="Month" OnClick="OnMonthView" />
+				<ToolbarItem Align="ItemAlign.Right" Text="Agenda" OnClick="OnAgendaView" />
+				<ToolbarItem Align="ItemAlign.Right" Text="Timeline" OnClick="OnTimelineView" />
+				<ToolbarItem Align="ItemAlign.Right" Text="Year" OnClick="OnYearView" />
+			</ToolbarItems>
+		</SfToolbar>
+	</div>
+
+	<!-- Layout -->
+	<div class="layout-container @(IsRightSidebarOpen ? "sidebar-open" : "sidebar-collapsed")">
+		<!-- Main content -->
+		<div class="main-content">
+
+			<SfSchedule TValue="ScheduleData.ResourceEventsData"
+						@ref="ScheduleInstance"
+						Height="550px"
+						Width="100%"
+						ID="Schedule"
+						EventDragArea=".layout-container"
+						@bind-SelectedDate="@CurrentDate"
+						@bind-CurrentView="@CurrentView"
+						ShowHeaderBar="false"
+						Readonly="true">
+				<ScheduleEvents TValue="ScheduleData.ResourceEventsData"
+								Dragged="ScheduleDragStop"
+								DataBound="OnDataBound"
+								OnPopupOpen="OnPopUpOpen"
+								ActionCompleted="OnActionCompleted"
+								Created="OnScheduleCreated"
+								EventRendered="OnEventRendered" />
+				<ScheduleResources>
+					<ScheduleResource TItem="ResourceData"
+									  TValue="int"
+									  DataSource="@ResourceCollection"
+									  Field="OwnerId"
+									  Title="Owner"
+									  Name="Owner"
+									  TextField="Text"
+									  IdField="Id"
+									  ColorField="Color" />
+				</ScheduleResources>
+				<ScheduleViews>
+					<ScheduleView Option="View.Day" />
+					<ScheduleView Option="View.Week" />
+					<ScheduleView Option="View.Month" />
+					<ScheduleView Option="View.Agenda" />
+					<ScheduleView Option="View.TimelineMonth">
+						<ScheduleViewGroup Resources="@ResourceName" />
+					</ScheduleView>
+					<ScheduleView Option="View.Year" />
+				</ScheduleViews>
+				<ScheduleEventSettings DataSource="@Datas" />
+			</SfSchedule>
+
+
+
+		</div>
+
+		<!-- Expander handle (placed before sidebar) -->
+		<div class="unplanned-events-expander" @onclick="ToggleRightSidebar">
+			<span class="e-icons e-chevron-left-double"></span>
+			<span class="unplanned-events-text">Unassigned Tasks</span>
+		</div>
+
+		<!-- Sidebar -->
+		<div class="right-sidebar-container @(IsRightSidebarOpen ? "" : "collapsed")">
+			<div class="sidebar-header">
+				<span class="e-icons e-exit-full-screen" @onclick="ToggleRightSidebar"></span>
+				<h4>Unassigned Tasks</h4>
+			</div>
+			<SfGrid DataSource="@UnassignedData"
+					Width="100%"
+					Height="455px"
+					ID="Grid"
+					class="drag-grid"
+					@ref="GridRef"
+					AllowRowDragAndDrop="false"
+					AllowSelection="false">
+				<GridRowDropSettings TargetID="Schedule" />
+				<GridEditSettings AllowAdding="false" />
+				<GridEvents TValue="ScheduleData.ResourceEventsData" />
+				@using Syncfusion.Blazor.Popups
+
+				<GridColumns>
+					<!-- Hidden ID column -->
+					<GridColumn Field="@nameof(ScheduleData.ResourceEventsData.Id)"
+								Visible="false"
+								IsPrimaryKey="true" />
+
+					<!-- Event column with Syncfusion Tooltip -->
+					<GridColumn HeaderText="Task" Width="140px">
+						<Template>
+							@{
+								var data = context as ScheduleData.ResourceEventsData;
+								var subjectText = data?.Subject ?? "N/A";
+							}
+							<SfTooltip Content="@($"Task: {subjectText}")" CssClass="purple-tooltip" Target=".event-tooltip">
+								<span class="event-tooltip">@subjectText</span>
+							</SfTooltip>
+						</Template>
+					</GridColumn>
+
+					<!-- Date column with Syncfusion Tooltip -->
+					<GridColumn HeaderText="Date" Width="140px">
+						<Template>
+							@{
+								var data = context as ScheduleData.ResourceEventsData;
+								var dateText = data?.StartTime.ToString("dd MMM yyyy") ?? "N/A";
+							}
+							<SfTooltip Content="@($"Updated on: {dateText}")" CssClass="purple-tooltip" Target=".date-tooltip">
+								<span class="date-tooltip">@dateText</span>
+							</SfTooltip>
+						</Template>
+					</GridColumn>
+				</GridColumns>
+
+			</SfGrid>
+		</div>
+	</div>
+</div>
+
+@code {
+	public SfRecurrenceEditor RecurrenceInstance { get; set; }
+	SfSchedule<ScheduleData.ResourceEventsData> ScheduleInstance { get; set; }
+	SfGrid<ScheduleData.ResourceEventsData> GridRef;
+	public bool IsLeftSidebarOpen { get; set; } = true;
+	public bool IsRightSidebarOpen { get; set; } = false;
+	public string UnplannedOpen { get; set; }
+	public View CurrentView { get; set; } = View.Week;
+	public bool IsDialogVisible { get; set; } = false;
+	public bool IsEditMode { get; set; } = false;
+	public int EditedCalendarID { get; set; }
+	public string CalendarName { get; set; }
+	public string CalendarColorName { get; set; } = "#377e37";
+	public string DialogHeaderText => IsEditMode ? "Edit Calendar" : "New Calendar";
+	public string[] ResourceName { get; set; } = new[] { "Owner" };
+	public DateTime CurrentDate { get; set; } = new DateTime(DateTime.Today.Year, 5, 1);
+	public string DateRangeText = new DateTime(DateTime.Today.Year, 5, 1).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+	public List<ScheduleData.ResourceEventsData> Datas = new List<ScheduleData.ResourceEventsData> { };
+	public List<ScheduleData.ResourceEventsData> AssignedData = new List<ScheduleData.ResourceEventsData> { };
+	private List<ScheduleData.ResourceEventsData> UnassignedData = new List<ScheduleData.ResourceEventsData> { };
+	public bool IsRepeat { get; set; } = false;
+	public bool IsRepeatDialogOpen { get; set; } = false;
+	public string Recurrencelabel { get; set; }
+	public bool IsEditor { get; set; } = false;
+	public string Recurrencesummary { get; set; }
+	public bool IsIconClick { get; set; }
+	private List<ResourceData> ResourceCollection { get; set; } = new();
+
+	protected override async Task OnInitializedAsync()
+	{
+		// 1. Fetch all tasks for the project
+		var tasks = await tasksttstamprepository.GetTasksAsync();
+		if (tasks == null || !tasks.Any())
+		{
+			ResourceCollection = new List<ResourceData>();
+			Datas = new List<ScheduleData.ResourceEventsData>();
+			return;
+		}
+
+		// 2. Unassigned tasks
+		foreach (var t in tasks)
+		{
+			if (t.ResourceId == null || t.ResourceId == 0)
+			{
+				t.ResourceId = 0;
+				t.ResourceName = "Unassigned";
+			}
+			else if (string.IsNullOrWhiteSpace(t.ResourceName))
+			{
+				t.ResourceName = "Unassigned";
+			}
+		}
+
+
+		// 3. Define color palette
+		var colors = new List<string>
+{
+	"#df5286", // Magenta-pink
+    "#7fa900", // Olive green
+    "#ea7a57", // Coral orange
+    "#5978ee", // Indigo blue
+    "#00bdae", // Teal
+    "#f57f17"  // Amber orange
+};
+
+
+		// 4. Build distinct resource list
+		var distinctResources = tasks
+			.Select(t => new { Id = t.ResourceId ?? 0, Name = t.ResourceName ?? "Unassigned" })
+			.Distinct()
+			.ToList();
+
+		// 5. Assign colors sequentially to each resource
+		ResourceCollection = new List<ResourceData>();
+		int colorIndex = 0;
+
+		foreach (var resource in distinctResources)
+		{
+			string assignedColor;
+
+			if (resource.Id == 0)
+			{
+				assignedColor = "#999999"; // Gray for "Unassigned"
+			}
+			else
+			{
+				assignedColor = colors[colorIndex % colors.Count];
+				colorIndex++;
+			}
+
+			ResourceCollection.Add(new ResourceData
+				{
+					Id = resource.Id,
+					Text = resource.Name,
+					Color = assignedColor
+				});
+		}
+
+		// 6. Ensure "Unassigned" resource always exists
+		if (!ResourceCollection.Any(r => r.Id == 0))
+		{
+			ResourceCollection.Add(new ResourceData
+				{
+					Id = 0,
+					Text = "Unassigned",
+					Color = "#999999"
+				});
+		}
+
+		// 7. Map tasks to Scheduler events using Timestamp as both StartTime and EndTime
+		Datas = tasks.Select(t => new ScheduleData.ResourceEventsData
+			{
+				Id = t.AutoNumber,                              // UNIQUE per row
+				Subject = $"{t.Name} ({t.Progress}%, {t.Work}hrs)",
+				StartTime = t.Timestamp.Date,                   // only date part
+				EndTime = t.Timestamp.Date,                    // single-day event
+				OwnerId = t.ResourceId ?? 0,
+				IsAllDay = true,
+				IsPlanned = t.ResourceId != 0
+			}).ToList();
+
+		// 8. Apply post-load logic
+		UpdateData();
+		await InvokeAsync(StateHasChanged);
+	}
+
+
+
+
+
+	private List<CalendarData> CalendarCollections = new List<CalendarData>
+	{
+		new CalendarData { Name = "My Calendar", Id = 1, IsChecked = true, Color = "#c43081" },
+		new CalendarData { Name = "Company", Id = 2, IsChecked = true, Color = "#ff7f50" },
+		new CalendarData { Name = "Birthday", Id = 3, IsChecked = true, Color = "#AF27CD" },
+		new CalendarData { Name = "Holiday", Id = 4, IsChecked = true, Color = "#808000" }
+	};
+
+	public class ScheduleData
+	{
+		public class ResourceEventsData
+		{
+			public int Id { get; set; }
+			public string Subject { get; set; }
+			public string Location { get; set; }
+			public DateTime StartTime { get; set; }
+			public DateTime EndTime { get; set; }
+			public bool IsAllDay { get; set; }
+			public string Description { get; set; }
+			public string RecurrenceRule { get; set; }
+			public string RecurrenceException { get; set; }
+			public int CalendarId { get; set; }
+			public int OwnerId { get; set; }
+			public bool IsPlanned { get; set; }
+			public string StartTimezone { get; set; }
+			public string EndTimezone { get; set; }
+			public int? RecurrenceID { get; set; }
+		}
+	}
+
+	protected override void OnInitialized()
+	{
+
+	}
+
+	private void OnPopUpOpen(Syncfusion.Blazor.Schedule.PopupOpenEventArgs<ScheduleData.ResourceEventsData> args)
+	{
+		// Force popup to be view-only
+		if (args.Type == PopupType.Editor)
+		{
+			args.Cancel = true; // cancels the editor popup
+		}
+
+		if (args.Type == PopupType.DeleteAlert)
+		{
+			args.Cancel = true; // cancels the editor popup
+		}
+
+		if (args.Data != null && args.Data.Id == 0)
+		{
+			args.Data.CalendarId = 1;
+		}
+		if (args.Type == PopupType.Editor)
+		{
+			if (args.Data != null && args.Data.RecurrenceRule == null)
+			{
+				IsRepeat = false;
+				Recurrencelabel = string.Empty;
+			}
+			else if (args.Data != null && args.Data.RecurrenceRule != null)
+			{
+				IsRepeat = true;
+				Recurrencelabel = RecurrenceInstance.GetRuleSummary(args.Data.RecurrenceRule);
+			}
+		}
+	}
+
+	private void OnPreventDrag(Syncfusion.Blazor.Schedule.DragEventArgs<ScheduleData.ResourceEventsData> args)
+	{
+		args.Cancel = true; // disable drag
+	}
+
+	private void OnPreventResize(Syncfusion.Blazor.Schedule.ResizeEventArgs<ScheduleData.ResourceEventsData> args)
+	{
+		args.Cancel = true; // disable resize
+	}
+
+
+	public async Task ScheduleDragStop(Syncfusion.Blazor.Schedule.DragEventArgs<ScheduleData.ResourceEventsData> args)
+	{
+		bool gridData = args.Data != null && args.Data.CalendarId == 1;
+
+		if (gridData)
+		{
+			args.Cancel = true;
+			var data = new ScheduleData.ResourceEventsData
+				{
+					Id = args.Data.Id,
+					StartTime = args.StartTime,
+					EndTime = args.EndTime,
+					Subject = args.Data.Subject,
+					RecurrenceID = args.Data.RecurrenceID,
+					RecurrenceRule = args.Data.RecurrenceRule,
+					RecurrenceException = args.Data.RecurrenceException
+				};
+			await ScheduleInstance.DeleteEventAsync(args.Data.Id);
+			await GridRef.AddRecordAsync(data);
+		}
+	}
+
+
+
+	private async Task ToggleRightSidebar()
+	{
+		IsRightSidebarOpen = !IsRightSidebarOpen;
+		UnplannedOpen = IsRightSidebarOpen ? string.Empty : "hidden";
+		await InvokeAsync(StateHasChanged); // Ensure UI updates before measuring
+		await Task.Delay(300); // Wait for sidebar animation to complete
+		if (ScheduleInstance != null)
+		{
+			await ScheduleInstance.RefreshAsync(); // Recalculate layout
+		}
+	}
+
+	private async Task SidebarStateChange()
+	{
+		if (ScheduleInstance != null)
+		{
+			await ScheduleInstance.RefreshEventsAsync();
+		}
+	}
+
+	private void OnTodaySet()
+	{
+		CurrentDate = DateTime.Today;
+		UpdateDateRangeText();
+	}
+	private void OnDayView()
+	{
+		CurrentView = View.Day;
+		UpdateDateRangeText();
+	}
+	private void OnWeekView()
+	{
+		CurrentView = View.Week;
+	}
+	private void OnMonthView()
+	{
+		CurrentView = View.Month;
+		UpdateDateRangeText();
+	}
+	private void OnTimelineView()
+	{
+		CurrentView = View.TimelineMonth;
+		UpdateDateRangeText();
+	}
+	private void OnYearView()
+	{
+		CurrentView = View.Year;
+		UpdateDateRangeText();
+	}
+	private void OnAgendaView()
+	{
+		CurrentView = View.Agenda;
+	}
+
+
+	private void UpdateData()
+	{
+		// Assigned tasks (OwnerId != 0)
+		AssignedData = Datas
+			.Where(d => d.OwnerId != 0)
+			.ToList();
+
+		// Unassigned tasks (OwnerId == 0)
+		UnassignedData = Datas
+			.Where(d => d.OwnerId == 0)
+			.ToList();
+	}
+
+
+	private void RecurrenceLabelChange(Microsoft.AspNetCore.Components.ChangeEventArgs args)
+	{
+		IsRepeatDialogOpen = IsRepeat;
+		Recurrencelabel = IsRepeat ? Recurrencelabel : string.Empty;
+	}
+
+	private void OnActionCompleted(Syncfusion.Blazor.Schedule.ActionEventArgs<ScheduleData.ResourceEventsData> args)
+	{
+		if (args.ActionType == ActionType.EventCreate)
+		{
+			Datas.AddRange(args.AddedRecords);
+		}
+	}
+
+	private void EditRepeatDialog()
+	{
+		IsRepeatDialogOpen = true;
+		IsEditor = true;
+	}
+
+	private void RuleChange(RecurrenceEditorChangeEventArgs args)
+	{
+		Recurrencesummary = args.Value == null ? string.Empty : RecurrenceInstance.GetRuleSummary(args.Value);
+	}
+
+	private void SaveRepeatDialog()
+	{
+		Recurrencelabel = Recurrencesummary;
+		IsRepeatDialogOpen = false;
+		IsRepeat = !string.IsNullOrEmpty(Recurrencesummary);
+	}
+
+	private void CloseRepeatDialog()
+	{
+		IsRepeatDialogOpen = false;
+		if (!IsEditor)
+			IsRepeat = false;
+		IsRepeat = !string.IsNullOrEmpty(Recurrencelabel);
+	}
+
+	private void OpenAddCalendarDialog()
+	{
+		IsEditMode = false;
+		IsDialogVisible = true;
+		CalendarName = string.Empty;
+		CalendarColorName = "#008000";
+	}
+
+	private void OpenEditCalendarDialog(CalendarData calendar)
+	{
+		IsEditMode = true;
+		CalendarName = calendar.Name;
+		CalendarColorName = calendar.Color;
+		EditedCalendarID = calendar.Id;
+		IsDialogVisible = true;
+	}
+
+	private async Task SaveCalendar()
+	{
+		if (IsEditMode)
+		{
+			CalendarData currentItem = CalendarCollections.Find(item => item.Id == EditedCalendarID);
+			if (currentItem != null)
+			{
+				currentItem.Color = CalendarColorName;
+				currentItem.Name = CalendarName;
+			}
+		}
+		else
+		{
+			CalendarCollections.Add(new CalendarData { Name = CalendarName == string.Empty ? "New Calendar" : CalendarName, Id = CalendarCollections.Count + 1, IsChecked = true, Color = CalendarColorName });
+			IsDialogVisible = false;
+		}
+		await ScheduleInstance.RefreshAsync();
+		IsDialogVisible = false;
+	}
+
+	private void OnCheckboxColorChange(string args)
+	{
+		CalendarColorName = args;
+	}
+
+	private async Task NavigatePrevious()
+	{
+		CurrentDate = GetPreviousNextDate(true);
+		UpdateDateRangeText();
+		await ScheduleInstance.RefreshAsync();
+	}
+
+	private async Task NavigateNext()
+	{
+		CurrentDate = GetPreviousNextDate(false);
+		UpdateDateRangeText();
+		await ScheduleInstance.RefreshAsync();
+	}
+
+	private void UpdateDateRangeText()
+	{
+		switch (CurrentView)
+		{
+			case View.Day:
+				DateRangeText = CurrentDate.ToString("MMMM dd, yyyy", CultureInfo.InvariantCulture);
+				break;
+			case View.Month:
+			case View.TimelineMonth:
+				DateRangeText = CurrentDate.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+				break;
+			case View.Year:
+				DateRangeText = CurrentDate.ToString("yyyy", CultureInfo.InvariantCulture);
+				break;
+		}
+	}
+
+	private DateTime GetPreviousNextDate(bool isPrevious)
+	{
+		DateTime updatedDate = CurrentDate;
+		switch (CurrentView)
+		{
+			case View.Day:
+			case View.Agenda:
+				updatedDate = updatedDate.AddDays(isPrevious ? -1 : 1);
+				break;
+			case View.Week:
+				updatedDate = updatedDate.AddDays(isPrevious ? -7 : 7);
+				break;
+			case View.Month:
+			case View.TimelineMonth:
+				updatedDate = updatedDate.AddMonths(isPrevious ? -1 : 1);
+				break;
+			case View.Year:
+				updatedDate = updatedDate.AddYears(isPrevious ? -1 : 1);
+				break;
+			default:
+				break;
+		}
+		return updatedDate;
+	}
+
+	private void PreventListViewClick()
+	{
+		IsIconClick = true;
+	}
+
+	private void OnListViewItemSelect(ClickEventArgs<CalendarData> args)
+	{
+		if (IsIconClick)
+		{
+			args.Cancel = true;
+			IsIconClick = false;
+		}
+		else
+		{
+			if (args.IsChecked)
+			{
+				var selectedData = Datas.Where(c => c.CalendarId == args.ItemData.Id).ToList();
+				foreach (var data in selectedData)
+				{
+					if (!AssignedData.Contains(data) && !UnassignedData.Contains(data))
+					{
+						AssignedData.Add(data);
+						AssignedData = AssignedData.ToList();
+						UnassignedData.Add(data);
+						UnassignedData = UnassignedData.ToList();
+					}
+				}
+			}
+			else
+			{
+				AssignedData.RemoveAll(c => c.CalendarId == args.ItemData.Id);
+				UnassignedData.RemoveAll(c => c.CalendarId == args.ItemData.Id);
+				AssignedData = AssignedData.ToList();
+				UnassignedData = UnassignedData.ToList();
+			}
+		}
+	}
+
+	private void OnDataBound(Syncfusion.Blazor.Schedule.DataBoundEventArgs<ScheduleData.ResourceEventsData> args)
+	{
+		if (ScheduleInstance != null && CurrentView == View.Agenda || CurrentView == View.Week)
+		{
+			UpdateWeeklyDateRange();
+		}
+	}
+
+	private async Task OnScheduleCreated()
+	{
+		await ScheduleInstance.RefreshEventsAsync();
+	}
+
+	private void UpdateWeeklyDateRange()
+	{
+		var currentViewDates = ScheduleInstance.GetCurrentViewDates();
+		if (currentViewDates == null || currentViewDates.Count == 0)
+		{
+			currentViewDates = new List<DateTime>
+			{
+				GetWeekFirstDate(ScheduleInstance.SelectedDate, (DayOfWeek)ScheduleInstance.FirstDayOfWeek),
+				GetWeekLastDate(ScheduleInstance.SelectedDate, (DayOfWeek)ScheduleInstance.FirstDayOfWeek)
+			};
+		}
+		if (currentViewDates.Count > 0)
+		{
+			var startDate = currentViewDates.First();
+			var endDate = currentViewDates[currentViewDates.Count - 1];
+			DateRangeText = startDate.Year != endDate.Year
+				? $"{startDate:MMMM dd, yyyy} - {endDate:MMMM dd, yyyy}"
+				: startDate.Month != endDate.Month
+					? $"{startDate:MMMM dd} - {endDate:MMMM dd, yyyy}"
+					: $"{startDate:MMMM dd} - {endDate:dd, yyyy}";
+		}
+	}
+
+	private DateTime GetWeekFirstDate(DateTime date, DayOfWeek firstDayOfWeek)
+	{
+		int diff = (7 + (date.DayOfWeek - firstDayOfWeek)) % 7;
+		return date.AddDays(-diff).Date;
+	}
+
+	private DateTime GetWeekLastDate(DateTime date, DayOfWeek firstDayOfWeek)
+	{
+		return GetWeekFirstDate(date, firstDayOfWeek).AddDays(6).Date;
+	}
+
+	private void OnEventRendered(EventRenderedArgs<ScheduleData.ResourceEventsData> args)
+	{
+		Dictionary<string, object> attributes = new Dictionary<string, object>();
+		var calendarItem = CalendarCollections.Find(calendar => calendar.Id == args.Data.CalendarId);
+		if (calendarItem != null && ScheduleInstance != null && ScheduleInstance.CurrentView != View.Agenda)
+		{
+			attributes.Add("style", "background: " + calendarItem.Color);
+		}
+		args.Attributes = attributes;
+	}
+
+	public class CalendarData
+	{
+		public int Id { get; set; }
+		public string Name { get; set; }
+		public string Color { get; set; }
+		public bool IsChecked { get; set; }
+	}
+
+	public class ResourceData
+	{
+		public int Id { get; set; }
+		public string Text { get; set; }
+		public string Color { get; set; }
+	}
+}
+<style>
+
+	/* Only hide the buttons inside the popup footer */
+	.e-quick-popup-wrapper .e-event-popup .e-popup-footer .e-btn {
+		display: none;
+	}
+
+	.layout-container {
+		display: flex;
+		flex-direction: row;
+		height: 100%;
+		width: 100%;
+		overflow: hidden;
+	}
+
+	.main-content {
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+		min-width: 0;
+		transition: all 0.3s ease;
+		position: relative;
+	}
+
+	.right-sidebar-container {
+		width: 280px;
+		flex-shrink: 0;
+		transition: width 0.3s ease;
+		background-color: #f7f7f7;
+		display: flex;
+		flex-direction: column;
+		border-left: 1px solid #ccc;
+	}
+
+		.right-sidebar-container.collapsed {
+			width: 0;
+			overflow: hidden;
+			border: none;
+		}
+
+
+	/* ===== Sidebar Header ===== */
+	.sidebar-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 8px 12px;
+		background-color: #eee;
+		border-bottom: 1px solid #ddd;
+	}
+
+	/* ===== Expander Handle ===== */
+	.unplanned-events-expander {
+		position: absolute;
+		top: 50%;
+		right: 280px; /* Aligns with sidebar edge when open */
+		transform: translateY(-50%);
+		background: #0078d4;
+		color: white;
+		width: 50px;
+		padding: 12px 0;
+		border-radius: 4px 0 0 4px;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		z-index: 9999;
+		transition: right 0.3s ease;
+	}
+
+	.sidebar-collapsed .unplanned-events-expander {
+		right: 0; /* Moves handle to content edge when sidebar closed */
+	}
+
+	/* Hide expander when sidebar is open */
+	.sidebar-open .unplanned-events-expander {
+		display: none;
+	}
+
+	.unplanned-events-text {
+		writing-mode: vertical-rl;
+		margin: auto;
+		font-weight: 600;
+		font-size: 16px;
+	}
+
+	/* ===== Toolbar ===== */
+	.toolbar-container {
+		border-bottom: 1px solid #D7D7D7;
+	}
+
+	/* ===== Calendar Specific ===== */
+	#wrapper .main-content {
+		height: 550px;
+	}
+
+	.selected-date-calendar.e-calendar .e-btn.e-today.e-flat.e-primary,
+	.selected-date-calendar.e-calendar .e-css.e-btn.e-today.e-flat.e-primary {
+		display: none;
+	}
+
+	.control-section.event-calendar {
+		border: 1px solid #D7D7D7;
+		margin: 20px 0;
+	}
+
+	/* ===== Calendar List ===== */
+	.calendar-left-sidebar .table-content {
+		padding: 10px;
+	}
+
+	.calendars-list .e-list-header,
+	.calendars-list .e-list-header .calendars-list-header,
+	.calendars-list .e-list-item.e-checklist .e-text-content.e-checkbox,
+	.calendars-list .e-list-item.e-checklist:hover .calendar-list-item .calendar-buttons,
+	.calendars-list .calendar-list-item {
+		display: flex;
+		align-items: center;
+	}
+
+	.calendar-container, .listview-container {
+		margin: 10px;
+	}
+
+	.calendar-listview-container .calendar-container .e-calendar {
+		max-width: none;
+		min-width: inherit;
+	}
+
+	.calendars-list .calendar-list-item .calendar-buttons,
+	.hidden {
+		display: none;
+	}
+
+	/* ===== Dialog Styles ===== */
+	.e-dialog-parent .e-date-container {
+		padding-right: 8px;
+	}
+
+	.e-dialog-parent .e-allday-repeat-checbox {
+		display: flex;
+		padding-bottom: 12px;
+		padding-top: 4px;
+		width: 100%;
+	}
+
+	.e-dialog-parent .e-time-container {
+		padding-left: 8px;
+		width: 50%;
+	}
+
+	.e-dialog-parent .custom-field-row {
+		padding-bottom: 12px;
+	}
+
+	.e-dialog-parent .e-all-day-container {
+		padding-right: 16px;
+	}
+
+	.e-bigger .event-calendar.e-schedule .e-year-view .e-calendar-wrapper .e-month-calendar.e-calendar {
+		min-width: 307px;
+	}
+
+	/* ===== Labels ===== */
+	label {
+		font-weight: unset;
+		font-size: small;
+	}
+
+	.e-bigger .e-repeat-checkbox .e-btn.e-icon-btn {
+		padding: 0 5px;
+	}
+
+	/* ===== Component Wrapper ===== */
+	.component-wrapper {
+		display: flex;
+		flex-direction: row;
+	}
+
+	/* ===== Responsive ===== */
+	@@media only screen and (max-width: 800px) {
+		.e-dialog-parent .e-date-container,
+		.e-dialog-parent .e-time-container {
+			padding: unset;
+			width: 100%;
+		}
+	}
+
+	.button-section {
+		margin-left: 10px;
+	}
+
+	.flex-container {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		width: 100%;
+		flex-wrap: wrap; /* Allow wrapping for mobile */
+	}
+
+	/* Reduce overall font size in the right sidebar grid */
+	.right-sidebar-container .e-grid {
+		font-size: 14px !important;
+	}
+
+	/* Apply smaller font size to header and content */
+	.right-sidebar-container .e-gridheader,
+	.right-sidebar-container .e-gridcontent,
+	.right-sidebar-container .e-rowcell,
+	.right-sidebar-container .e-headercell {
+		font-size: 14px !important;
+		padding: 3px 6px !important;
+	}
+
+	/* Add a vertical divider between Event and Date columns */
+	.drag-grid .e-rowcell:nth-child(2) {
+		border-right: 10px solid #FFFFFF !important;
+	}
+
+	/* Compact spacing */
+	.drag-grid .e-rowcell {
+		padding: 4px 8px !important;
+	}
+
+	.purple-tooltip.e-tooltip-wrap {
+		background-color: #4A148C !important; /* deep purple */
+		color: white !important;
+		border-radius: 6px !important;
+		border: 1px solid white !important;
+	}
+
+	.purple-tooltip .e-arrow-tip-inner,
+	.purple-tooltip .e-arrow-tip-outer {
+		background-color: #4A148C !important;
+	}
+
+
+</style>

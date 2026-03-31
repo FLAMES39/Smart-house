@@ -1,0 +1,84 @@
+﻿@inherits LayoutComponentBase
+@using MudBlazor
+
+<MudLayout>
+    <!-- Sidebar / Drawer -->
+    <MudDrawer Variant="DrawerVariant.Persistent"
+               Anchor="Anchor.Left"
+               Elevation="1"
+               Class="mud-width-250"
+               Open="true">
+        <MudNavMenu class="mt-appbar">
+            <MudMenu AnchorOrigin="Origin.CenterCenter" TransformOrigin="Origin.CenterCenter">
+                <ActivatorContent>
+                    <MudAvatar Image="images/avatar.jpeg"
+                               Style="width: 80px; height: 80px; position: absolute; top: 100%;transform: translateY(-100%);left: 70px;  "
+                               Class="me-2" />
+                </ActivatorContent>
+
+
+
+            </MudMenu>
+            <MudNavLink Href="/mainscreen" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+
+            <MudNavGroup Title="Project Initialization" Icon="@Icons.Material.Filled.Storage">
+                <MudNavLink Href="/projects">Projects</MudNavLink>
+                <MudNavLink Href="/tasks">Tasks</MudNavLink>
+                <MudNavLink Href="/resources">Resources</MudNavLink>
+                <MudNavLink Href="/resourceallocation">Resource Allocation</MudNavLink>
+            </MudNavGroup>
+
+            <MudNavGroup Title="Progress Tracking" Icon="@Icons.Material.Filled.TrackChanges">
+                <MudNavLink Href="/taskstatus">Task Status</MudNavLink>
+                <MudNavLink Href="/milestones">Milestones</MudNavLink>
+                <MudNavLink Href="/updatesandlogs">Updates and Logs</MudNavLink>
+            </MudNavGroup>
+
+            <MudNavGroup Title="Progress Reporting" Icon="@Icons.Material.Filled.BarChart">
+                <MudNavLink Href="/ganntcharts">Gantt Charts</MudNavLink>
+                <MudNavLink Href="/progressreports">Progress Reports</MudNavLink>
+                <MudNavLink Href="/analytics">Analytics</MudNavLink>
+            </MudNavGroup>
+
+            <MudNavGroup Title="Realtime Notifications" Icon="@Icons.Material.Filled.Notifications">
+                <MudNavLink Href="/notifications">Notifications</MudNavLink>
+                <MudNavLink Href="/documentsharing">Document Sharing</MudNavLink>
+                <MudNavLink Href="/commentsanddiscussions">Comments and Discussions</MudNavLink>
+            </MudNavGroup>
+
+            <MudNavGroup Title="Custom Integration" Icon="@Icons.Material.Filled.IntegrationInstructions">
+                <MudNavLink Href="/integrationwithothertools">Integration with Other Tools</MudNavLink>
+                <MudNavLink Href="/customization">Customization</MudNavLink>
+            </MudNavGroup>
+
+            <MudNavLink Href="/switchProject" Icon="@Icons.Material.Filled.SwapVert">Switch Project</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+
+    <!-- Main Content -->
+    <MudMainContent>
+        <div class="p-4">
+            @Body
+        </div>
+    </MudMainContent>
+
+
+</MudLayout>
+
+
+<style>
+    html, body, .mud-layout, .mud-main-content {
+        background-color: white !important;
+    }
+
+    .mud-drawer {
+        box-shadow: 2px 0 5px rgba(0,0,0,0.1); /* thin vertical shadow on the right side */
+    }
+
+
+
+    .mt-appbar {
+        margin-top: 64px; /* or 56px depending on AppBar height */
+    }
+</style>
+

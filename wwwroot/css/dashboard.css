@@ -1,0 +1,38 @@
+﻿/* wwwroot/css/dashboard.css */
+.root-container {
+    padding: 10px;
+    border-radius: 8px;
+    margin: 5px;
+    background-color: #f8f9fa;
+}
+
+.item-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.income {
+    background-color: #c8e6c9;
+}
+
+.expense {
+    background-color: #ffcdd2;
+}
+
+.balance {
+    background-color: #bbdefb;
+}
+
+.transaction {
+    background-color: #d1c4e9;
+}
+
+.bottom-container {
+    text-align: center;
+    margin-top: 10px;
+}
+
+.e-icon {
+    font-size: 24px;
+}

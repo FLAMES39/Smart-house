@@ -1,0 +1,635 @@
+﻿@page "/Mainscreen"
+@using Syncfusion.Blazor
+@using Syncfusion.Blazor.Layouts
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.Grids
+@using SmartHouse.Pages.Users
+@inject NavigationManager NavigationManager
+
+<div class="control-section">
+    <SfDashboardLayout @ref="dashboardObject" Columns="8" CellSpacing="@Spacing" CellAspectRatio="@Ratio">
+        <DashboardLayoutPanels>
+            <DashboardLayoutPanel Column="0" Row="0" SizeX="2" SizeY="1">
+                <ContentTemplate>
+                    <div class="root-container">
+                        <div class="item-container income">
+                            <p>$200,000,000.00</p>
+                            <div class="auto-left">
+                                <span class="income-icon e-icon"></span>
+                            </div>
+                        </div>
+                        <div class="bottom-container">
+							<p>Project Budget</p>
+                        </div>
+                    </div>
+                </ContentTemplate>
+            </DashboardLayoutPanel>
+            <DashboardLayoutPanel Column="2" Row="0" SizeX="2" SizeY="1">
+                <ContentTemplate>
+                    <div class="root-container">
+                        <div class="item-container expense">
+                            <p>$188,000,000.00</p>
+                            <div class="auto-left">
+                                <span class="expense-icon e-icon"></span>
+                            </div>
+                        </div>
+                        <div class="bottom-container">
+                            <p>Project Estimated Cost</p>
+                        </div>
+                    </div>
+                </ContentTemplate>
+            </DashboardLayoutPanel>
+            <DashboardLayoutPanel Column="4" Row="0" SizeX="2" SizeY="1">
+                <ContentTemplate>
+                    <div class="root-container">
+                        <div class="item-container balance">
+							<p>$200,000,000.00</p>
+                            <div class="auto-left">
+                                <span class="balance-icon e-icon"></span>
+                            </div>
+                        </div>
+                        <div class="bottom-container">
+                            <p>Total Expenses</p>
+                        </div>
+                    </div>
+                </ContentTemplate>
+            </DashboardLayoutPanel>
+            <DashboardLayoutPanel Column="6" Row="0" SizeX="2" SizeY="1">
+                <ContentTemplate>
+                    <div class="root-container">
+                        <div class="item-container transaction">
+							<p>100.0%</p>
+                            <div class="auto-left">
+                                <span class="transaction-icon e-icon"></span>
+                            </div>
+                        </div>
+                        <div class="bottom-container">
+							<p>Work in Progress(WIP)</p>
+                        </div>
+                    </div>
+                </ContentTemplate>
+            </DashboardLayoutPanel>
+            <DashboardLayoutPanel Column="0" Row="1" SizeX="4" SizeY="3">
+				<HeaderTemplate>
+					<span class="title">Operating Cash vs Expenses (Year 2021)</span>
+				</HeaderTemplate>
+				<ContentTemplate>
+					<SfChart @ref="chart1" Theme="@theme" Width="@Width" Height="@Height">
+						<ChartArea>
+							<ChartAreaBorder Width="0"></ChartAreaBorder>
+						</ChartArea>
+						<ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+							<ChartAxisMajorGridLines Width="0"></ChartAxisMajorGridLines>
+							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
+							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
+						</ChartPrimaryXAxis>
+						<ChartPrimaryYAxis LabelFormat="${value}" Minimum="15000000" Maximum="50000000">
+							<ChartAxisLineStyle Width="0"></ChartAxisLineStyle>
+							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
+							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
+							<ChartAxisTitleStyle Size="13px"></ChartAxisTitleStyle>
+						</ChartPrimaryYAxis>
+						<ChartTooltipSettings Enable="true" Shared="true" EnableMarker="false"></ChartTooltipSettings>
+						<ChartSeriesCollection>
+							<ChartSeries DataSource="@OperatingCashChartDataCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Operating Cash" Type="ChartSeriesType.SplineArea" Fill="@FillColor">
+								<ChartSeriesBorder Width="2.5" Color="@BorderColor"></ChartSeriesBorder>
+							</ChartSeries>
+							<ChartSeries DataSource="@ExpensesChartDataCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Expenses" Type="ChartSeriesType.SplineArea" Fill="@FillColor2">
+								<ChartSeriesBorder Width="2.5" Color="@BorderColor2"></ChartSeriesBorder>
+							</ChartSeries>
+						</ChartSeriesCollection>
+						<ChartLegendSettings EnableHighlight="true"></ChartLegendSettings>
+					</SfChart>
+				</ContentTemplate>
+            </DashboardLayoutPanel>
+            <DashboardLayoutPanel Column="4" Row="1" SizeX="4" SizeY="3">
+                <HeaderTemplate>
+                    <span class="title">Total Expenses</span>
+                </HeaderTemplate>
+                <ContentTemplate>
+                    <SfAccumulationChart Height="100%" Width="100%" EnableAnimation="false" EnableSmartLabels="true">
+                        <AccumulationChartSeriesCollection>
+                            <AccumulationChartSeries DataSource="@PieRenderingData" XName="Text" YName="Y" Radius="83%" StartAngle="0" EndAngle="360" InnerRadius="50%" Palettes="@palettes.ToArray()">
+                                <AccumulationDataLabelSettings Visible="true" Name="X" Position="AccumulationLabelPosition.Outside">
+                                    <AccumulationChartConnector Length="10%"></AccumulationChartConnector>
+                                    <AccumulationChartDataLabelFont Size="14px" FontFamily="Roboto"></AccumulationChartDataLabelFont>
+                                </AccumulationDataLabelSettings>
+                            </AccumulationChartSeries>
+                        </AccumulationChartSeriesCollection>
+                        <AccumulationChartTooltipSettings Enable="true"></AccumulationChartTooltipSettings>
+                        <AccumulationChartLegendSettings Visible="false"></AccumulationChartLegendSettings>
+                    </SfAccumulationChart>
+                </ContentTemplate>
+            </DashboardLayoutPanel>
+			<DashboardLayoutPanel Column="0" Row="4" SizeX="8" SizeY="3">
+				<HeaderTemplate>
+					<span class="title">Operating Cash vs Monthly Work (2021)</span>
+				</HeaderTemplate>
+				<ContentTemplate>
+					<SfChart @ref="chart2" Theme="@theme" Width="@Width" Height="@Height">
+						<ChartArea>
+							<ChartAreaBorder Width="0"></ChartAreaBorder>
+						</ChartArea>
+						<ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+							<ChartAxisMajorGridLines Width="0"></ChartAxisMajorGridLines>
+							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
+							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
+						</ChartPrimaryXAxis>
+						<ChartPrimaryYAxis LabelFormat="{value}%" Minimum="0" Maximum="100">
+							<ChartAxisLineStyle Width="0"></ChartAxisLineStyle>
+							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
+							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
+							<ChartAxisTitleStyle Size="13px"></ChartAxisTitleStyle>
+						</ChartPrimaryYAxis>
+						<ChartTooltipSettings Enable="true" Shared="true" EnableMarker="false"></ChartTooltipSettings>
+						<ChartSeriesCollection>
+							<ChartSeries DataSource="@OperatingCashChartPercCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Operating Cash" Type="ChartSeriesType.SplineArea" Fill="@FillColor">
+								<ChartSeriesBorder Width="2.5" Color="@BorderColor"></ChartSeriesBorder>
+							</ChartSeries>
+							<ChartSeries DataSource="@ExpensesChartPercCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Work" Type="ChartSeriesType.SplineArea" Fill="@FillColor2">
+								<ChartSeriesBorder Width="2.5" Color="@BorderColor2"></ChartSeriesBorder>                          
+							</ChartSeries>
+							<ChartSeries DataSource="@OperatingCashChartPercProgCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Operating Cash Progress" Type="ChartSeriesType.SplineArea" Fill="@FillColor3">
+								<ChartSeriesBorder Width="2.5" Color="@BorderColor3"></ChartSeriesBorder>
+							</ChartSeries>
+							<ChartSeries DataSource="@ExpensesChartPercProgCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Work In Progress (WIP)" Type="ChartSeriesType.SplineArea" Fill="@FillColor4">
+								<ChartSeriesBorder Width="2.5" Color="@BorderColor4"></ChartSeriesBorder>
+							</ChartSeries>
+						</ChartSeriesCollection>
+						<ChartLegendSettings EnableHighlight="true"></ChartLegendSettings>
+					</SfChart>
+				</ContentTemplate>  
+            </DashboardLayoutPanel>
+        </DashboardLayoutPanels>
+    </SfDashboardLayout>
+</div>
+@code {
+	private bool isLayoutRender;
+	string Width = "100%";
+	string Height = "100%";
+	string BorderColor = "#00BCD7";
+	string BorderColor2 = "#CDDE1F";
+	string BorderColor3 = "#6AE586";
+	string BorderColor4 = "#DFA8EF";
+	string FillColor = "#00BCD7";
+	string FillColor2 = "#CDDE1F";
+	string FillColor3 = "#6AE586";
+	string FillColor4 = "#DFA8EF";
+	string Color;
+	string Radius = "75%";
+	string HeaderColor;
+	string TitleColor;
+	string CurrentUri;
+	string valueUrl = "url";
+	double cellAspectRatio;
+	int columns, pieColumn, splineRow, columnSizeX, columnSizeY,
+	pieSizeX, pieSizeY, splineSizeX, splineSizeY;
+	private Theme theme;
+	private static Timer timer;
+	SfChart chart1;
+	SfChart chart2;
+	SfDashboardLayout dashboardObject;
+	private Theme Theme { get; set; }
+	private double[] Spacing = new double[] { 15, 15 };
+	private double Ratio = 160 / 100;
+	private List<TransactionData> TransactData = new List<TransactionData> {
+	new TransactionData { Category = "Food", Amount = 6, PaymentMode = "Debit Card", IconCss = "food", IsExpense = true, IsIncome = false, TransactoinId = "#131614678", Description = "Palmetto Cheese, Mint julep" },
+	new TransactionData { Category = "Transportation", Amount = 7, PaymentMode = "Debit Card", IconCss = "travel", IsExpense = true, IsIncome = false, TransactoinId = "#131416876", Description = "Other vehicle expenses" },
+	new TransactionData { Category = "Housing", Amount = 20, PaymentMode = "Credit Card", IconCss = "housing", IsExpense = true, IsIncome = false, TransactoinId = "#1711148579", Description = "Laundry and cleaning supplies" },
+	new TransactionData { Category = "Extra Income", Amount = 110, PaymentMode = "Cash", IconCss = "extra-income", IsExpense = false, IsIncome = true, TransactoinId = "#1922419785", Description = "Income from Sale" },
+	new TransactionData { Category = "Food", Amount = 10, PaymentMode = "Credit Card", IconCss = "food", IsExpense = true, IsIncome = false, TransactoinId = "#2744145880", Description = "Muffuletta sandwich, Mint julep" }
+	};
+	private List<RenderingData> PieRenderingData = new List<RenderingData>
+	{
+	new RenderingData { X = "Rent Expenses", Text="15.76%", Y =  10800000 },
+	new RenderingData { X = "Other Household Expenses", Text="12.79%", Y =  16800000 },
+	new RenderingData { X = "Fees and Other Costs", Text="10.93%", Y =  8400000 },
+	new RenderingData { X = "Transport/Travel & Communication", Text="10.4%", Y =  7200000 },
+	new RenderingData { X = "Other Personal Expenses", Text="8.87%", Y =  7000000 },
+	new RenderingData { X = "Mileage", Text="8.49%", Y = 12600000 },
+	new RenderingData { X = "Materials", Text="7.59%", Y = 16800000 },
+	new RenderingData { X = "Labour", Text="6.52%", Y = 9600000 },
+	new RenderingData { X = "Salaries and Wages", Text="5.92%", Y = 7200000 },
+	new RenderingData { X = "Fines and Penalties", Text="5.92%", Y = 14400000 },
+	new RenderingData { X = "Repairs and Maintenace", Text="5.92%", Y = 16800000 },
+	new RenderingData { X = "Paintworks", Text="5.92%", Y = 9600000 },
+	new RenderingData { X = "Refurbishments", Text="5.92%", Y = 11900028 },
+	new RenderingData { X = "Accidents and Compensation", Text="5.92%", Y = 11999944 },
+	new RenderingData { X = "Insurance", Text="5.92%", Y =  9600000 },
+	new RenderingData { X = "Security", Text="5.92%", Y =   15300028 },
+	new RenderingData { X = "Licenses", Text="12.73%", Y =  14000000 }
+	};
+
+	public List<ChartData> OperatingCashChartDataCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 23500000 },
+		new ChartData { Period = "Feb", Percentage = 23500000 },
+		new ChartData { Period = "Mar", Percentage = 25399999 },
+		new ChartData { Period = "Apr", Percentage = 26299998 },
+		new ChartData { Period = "May", Percentage = 22999997 },
+		new ChartData { Period = "Jun", Percentage = 25199996 },
+		new ChartData { Period = "Jul", Percentage = 25399995 },
+		new ChartData { Period = "Aug", Percentage = 26599994 }
+	};
+	public List<ChartData> ExpensesChartDataCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 24000000 },
+		new ChartData { Period = "Feb", Percentage = 21600001 },
+		new ChartData { Period = "Mar", Percentage = 20700002 },
+		new ChartData { Period = "Apr", Percentage = 24000003 },
+		new ChartData { Period = "May", Percentage = 21800004 },
+		new ChartData { Period = "Jun", Percentage = 21600005 },
+		new ChartData { Period = "Jul", Percentage = 20400006 },
+		new ChartData { Period = "Aug", Percentage = 45899979 }
+	};
+
+	public List<ChartData> OperatingCashChartProgCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 23500000 },
+		new ChartData { Period = "Feb", Percentage = 46500000 },
+		new ChartData { Period = "Mar", Percentage = 71899999 },
+		new ChartData { Period = "Apr", Percentage = 98199997 },
+		new ChartData { Period = "May", Percentage = 121199994 },
+		new ChartData { Period = "Jun", Percentage = 146399990 },
+		new ChartData { Period = "Jul", Percentage = 171799985 },
+		new ChartData { Period = "Aug", Percentage = 198399979 }
+	};
+	public List<ChartData> ExpensesChartProgCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 24000000 },
+		new ChartData { Period = "Feb", Percentage = 45600001 },
+		new ChartData { Period = "Mar", Percentage = 66300003 },
+		new ChartData { Period = "Apr", Percentage = 90300006 },
+		new ChartData { Period = "May", Percentage = 112100010 },
+		new ChartData { Period = "Jun", Percentage = 133700015 },
+		new ChartData { Period = "Jul", Percentage = 154100021 },
+		new ChartData { Period = "Aug", Percentage = 200000000 }
+	};
+
+	public List<ChartData> OperatingCashChartPercCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 11.84 },
+		new ChartData { Period = "Feb", Percentage = 11.59 },
+		new ChartData { Period = "Mar", Percentage = 12.80 },
+		new ChartData { Period = "Apr", Percentage = 13.26 },
+		new ChartData { Period = "May", Percentage = 11.59 },
+		new ChartData { Period = "Jun", Percentage = 12.70 },
+		new ChartData { Period = "Jul", Percentage = 12.80 },
+		new ChartData { Period = "Aug", Percentage = 13.41 }
+	};
+	public List<ChartData> ExpensesChartPercCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 12.00 },
+		new ChartData { Period = "Feb", Percentage = 10.80 },
+		new ChartData { Period = "Mar", Percentage = 10.35 },
+		new ChartData { Period = "Apr", Percentage = 12.00 },
+		new ChartData { Period = "May", Percentage = 10.90 },
+		new ChartData { Period = "Jun", Percentage = 10.80 },
+		new ChartData { Period = "Jul", Percentage = 10.20 },
+		new ChartData { Period = "Aug", Percentage = 22.95 }
+	};
+	public List<ChartData> OperatingCashChartPercProgCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 11.84 },
+		new ChartData { Period = "Feb", Percentage = 23.44 },
+		new ChartData { Period = "Mar", Percentage = 36.24 },
+		new ChartData { Period = "Apr", Percentage = 49.50 },
+		new ChartData { Period = "May", Percentage = 61.09 },
+		new ChartData { Period = "Jun", Percentage = 73.79 },
+		new ChartData { Period = "Jul", Percentage = 86.59 },
+		new ChartData { Period = "Aug", Percentage = 100.00 }
+	};
+	public List<ChartData> ExpensesChartPercProgCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 12.00 },
+		new ChartData { Period = "Feb", Percentage = 22.80 },
+		new ChartData { Period = "Mar", Percentage = 33.20 },
+		new ChartData { Period = "Apr", Percentage = 45.20 },
+		new ChartData { Period = "May", Percentage = 56.10 },
+		new ChartData { Period = "Jun", Percentage = 66.90 },
+		new ChartData { Period = "Jul", Percentage = 77.10 },
+		new ChartData { Period = "Aug", Percentage = 100.00 }
+	};
+
+	public List<ChartData> ColumnChartDataCollection { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 11.84, TextMapping = "11.84" },
+		new ChartData { Period = "Feb", Percentage = 11.59, TextMapping = "11.59"},
+		new ChartData { Period = "Mar", Percentage = 12.80, TextMapping = "12.80" },
+		new ChartData { Period = "Apr", Percentage = 13.26, TextMapping = "13.26" },
+		new ChartData { Period = "May", Percentage = 11.59, TextMapping = "11.59" },
+		new ChartData { Period = "Jun", Percentage = 12.70, TextMapping = "12.70" },
+		new ChartData { Period = "Jul", Percentage = 12.80, TextMapping = "12.80"},
+		new ChartData { Period = "Aug", Percentage = 13.41, TextMapping = "13.41" },
+		new ChartData { Period = "Sep", Percentage = 0},
+		new ChartData { Period = "Nov", Percentage = 0 },
+		new ChartData { Period = "Dec", Percentage = 0},
+	};
+
+	public List<ChartData> ColumnChartData { get; set; } = new List<ChartData>
+	{
+		new ChartData { Period = "Jan", Percentage = 12.00, TextMapping = "12.00" },
+		new ChartData { Period = "Feb", Percentage = 10.80, TextMapping = "10.80"},
+		new ChartData { Period = "Mar", Percentage = 10.35, TextMapping = "10.35" },
+		new ChartData { Period = "Apr", Percentage = 12.00, TextMapping = "12.00" },
+		new ChartData { Period = "May", Percentage = 10.90, TextMapping = "10.90" },
+		new ChartData { Period = "Jun", Percentage = 10.80, TextMapping = "10.80" },
+		new ChartData { Period = "Jul", Percentage = 10.20, TextMapping = "10.20"},
+		new ChartData { Period = "Aug", Percentage = 22.95, TextMapping = "22.95" },
+		new ChartData { Period = "Sep", Percentage = 0},
+		new ChartData { Period = "Nov", Percentage = 0 },
+		new ChartData { Period = "Dec", Percentage = 0 },
+	};
+
+	private string[] palettes = new string[] { "#61EFCD", "#CDDE1F", "#FEC200", "#CA765A", "#2485FA", "#F57D7D", "#C152D2",
+	"#8854D9", "#3D4EB8", "#00BCD7","#4472c4", "#ed7d31", "#ffc000", "#70ad47", "#5b9bd5", "#c1c1c1", "#6f6fe2", "#e269ae", "#9e480e", "#997300" };
+	protected override void OnInitialized()
+	{
+		//Theme = ThemeHelper.GetCurrentTheme(NavigationManager.Uri);
+	}
+	private class RenderingData
+	{
+		public string X { get; set; }
+		public int Y { get; set; }
+		public string Text { get; set; }
+		public string Fill { get; set; }
+	}
+	private class IncomeExpense
+	{
+		public DateTime Period { get; set; }
+		public int Income { get; set; }
+		public int Expense { get; set; }
+	}
+	private class TransactionData
+	{
+		public string Category { get; set; }
+		public string Description { get; set; }
+		public string PaymentMode { get; set; }
+		public string IconCss { get; set; }
+		public string TransactoinId { get; set; }
+		public bool IsIncome { get; set; }
+		public bool IsExpense { get; set; }
+		public int Amount { get; set; }
+	}
+	public class ChartData
+	{
+		public string Period { get; set; }
+		public string Product { get; set; }
+		public double Percentage { get; set; }
+		public string TextMapping { get; set; }
+		public string AnnotationX { get; set; }
+		public string AnnotationY { get; set; }
+		public string PointColor { get; set; }
+	}
+}
+<style>
+	.e-dashboardlayout {
+		padding: 20px;
+		z-index: 0;
+	}
+
+	.e-panel {
+		cursor: auto !important;
+	}
+
+	.e-panel-header {
+		border: none !important;
+		background-color: @HeaderColor;
+		height: 50px !important;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.title {
+		font-size: 15px;
+		font-weight: bold;
+		color: @TitleColor;
+	}
+	.e-dashboardlayout {
+		padding: 10px;
+	}
+
+		.e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header {
+			line-height: 40px;
+			height: 40px;
+		}
+
+	.fluent .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
+	.fluent-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header {
+		height: 56px;
+	}
+
+	.bootstrap5 .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
+	.bootstrap5-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
+	.tailwind .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
+	.fluent .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
+	.fluent-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
+	.tailwind-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header {
+		line-height: inherit;
+	}
+
+	.root-container {
+		height: 100%;
+	}
+
+	.title {
+		font-size: 16px;
+		font-weight: 400;
+	}
+
+	.category-text {
+		float: left;
+		line-height: 30px;
+	}
+
+	.category-icon {
+		float: left;
+		background-repeat: no-repeat;
+		background-position-x: center;
+		background-size: 100%;
+		height: 30px;
+		width: 30px;
+		display: inline-block;
+		margin-right: 10px;
+	}
+
+		
+
+	.item-container {
+		display: flex;
+		text-align: center;
+		height: 70%;
+		padding: 2rem;
+		font-size: 22px;
+		font-weight: 400;
+	}
+
+		.item-container.income {
+			color: #0d9488
+		}
+
+		.item-container.balance {
+			color: #008cff;
+		}
+
+		.item-container.transaction {
+			color: #f41127;
+		}
+
+		.item-container.expense {
+			color: #ca765a;
+		}
+
+	.bottom-container {
+		text-align: center;
+		font-weight: 400;
+		font-size: 16px;
+	}
+
+	.mobile .bottom-container {
+		font-size: 30px;
+	}
+
+	.material .bottom-container,
+	.fabric .bottom-container,
+	.bootstrap .bottom-container,
+	.bootstrap4 .bottom-container,
+	.tailwind .bottom-container,
+	.bootstrap5 .bottom-container {
+		color: #4c5258;
+	}
+
+	.amt-payment.expense-payment {
+		font-weight: bold;
+		color: #ff5e65;
+	}
+
+	.amt-payment.income-payment {
+		font-weight: bold;
+		color: #04cd93;
+	}
+
+	.auto-left {
+		margin-left: auto;
+	}
+
+	.e-panel-cotent {
+		padding: 1rem;
+	}
+
+	@@font-face {
+		font-family: 'e-sb-icons';
+		src: url(data:application/x-font-ttf;charset=utf-8;base64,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) format("truetype");
+		font-weight: normal;
+		font-style: normal;
+	}
+
+	.balance:after {
+		content: "\e900";
+		font-size: 24px;
+		font-family: "e-sb-icons";
+	}
+
+	.expense:after {
+		content: "\e901";
+		font-size: 24px;
+		font-family: "e-sb-icons";
+	}
+
+	.income:after {
+		content: "\e902";
+		font-size: 24px;
+		font-family: "e-sb-icons";
+	}
+
+	.transaction:after {
+		content: "\e903";
+		font-size: 24px;
+		font-family: "e-sb-icons";
+	}
+
+	.e-headercelldiv span.e-headertext {
+		font-size: 14px;
+		font-weight: 500;
+	}
+
+	.e-grid .e-rowcell {
+		font-size: 13px;
+	}
+
+	.mobile .e-control.e-lib.e-dashboardlayout.e-responsive {
+		z-index: 0;
+		overflow: scroll;
+	}
+
+	.mobile .item-container {
+		padding: 40px;
+		font-size: 40px;
+	}
+
+	.mobile .balance:after {
+		content: "\e900";
+		font-size: 40px;
+		font-family: "e-sb-icons";
+	}
+
+	.mobile .expense:after {
+		content: "\e901";
+		font-size: 40px;
+		font-family: "e-sb-icons";
+	}
+
+	.mobile .income:after {
+		content: "\e902";
+		font-size: 40px;
+		font-family: "e-sb-icons";
+	}
+
+	.mobile .transaction:after {
+		content: "\e903";
+		font-size: 40px;
+		font-family: "e-sb-icons";
+	}
+
+	.e-control.e-lib.e-dashboardlayout.e-responsive {
+		z-index: 0;
+	}
+
+	.e-dashboardlayout.e-control .e-panel .e-panel-container .e-grid.sf-grid .e-gridcontent .e-content.e-yscroll {
+		overflow: auto;
+	}
+
+	body.tailwind-dark .e-dashboardlayout.e-control .e-panel {
+		border: 1px #435266 solid;
+	}
+
+	.e-gridheader {
+		padding-right: 0px !important;
+	}
+
+	#control-container {
+		padding: 0px !important;
+	}
+
+	#gradient-chart stop {
+		stop-color: #2485FA;
+	}
+
+	#gradient-chart1 stop {
+		stop-color: #FEC200;
+	}
+</style>
+<svg style="height: 0">
+	<defs>
+		<linearGradient id="gradient-chart" style="opacity: 0.75" class="chart-gradient" x1="0" x2="0" y1="0" y2="1">
+			<stop offset="0"></stop>
+			<stop offset="1"></stop>
+		</linearGradient>
+		<linearGradient id="gradient-chart1" style="opacity: 0.75" class="chart-gradient" x1="0" x2="0" y1="0" y2="1">
+			<stop offset="0"></stop>
+			<stop offset="1"></stop>
+		</linearGradient>
+	</defs>
+</svg>
