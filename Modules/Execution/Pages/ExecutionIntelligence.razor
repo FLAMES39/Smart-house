@@ -1,0 +1,2412 @@
+@page "/execution/intelligence"
+@using Microsoft.AspNetCore.Components.Web
+@using SmartHouse.Modules.Execution.Application.Models
+@using SmartHouse.Modules.Execution.Components.Common
+@using SmartHouse.Modules.Execution.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Popups
+@inherits ExecutionIntelligenceBase
+
+<PageTitle>Execution Intelligence</PageTitle>
+
+<div class="ei-page">
+    <header class="ei-page-header">
+        <div class="ei-title-block">
+            <div class="ei-title-icon" aria-hidden="true">
+                <span class="e-icons e-chart-2"></span>
+            </div>
+            <div>
+                <h1>Execution Intelligence</h1>
+                <p>AI-powered insights for proactive execution control, risk forecasting, and outcome optimization.</p>
+            </div>
+        </div>
+
+        <div class="ei-header-actions">
+            <div class="ei-update-meta">
+                <span>Last updated: @LastUpdatedText</span>
+                <span class="ei-live-indicator"><i></i>Live</span>
+            </div>
+
+            <SfButton CssClass="ei-secondary-button"
+                      IconCss="e-icons e-refresh"
+                      Disabled="@Busy"
+                      OnClick="ReloadAsync">
+                Refresh
+            </SfButton>
+
+            <SfButton CssClass="ei-primary-button"
+                      IconCss="e-icons e-play"
+                      IsPrimary="true"
+                      Disabled="@(!CanRunAnalysis)"
+                      OnClick="RunAnalysisAsync">
+                @(Busy ? "Running analysis..." : "Run analysis")
+            </SfButton>
+        </div>
+    </header>
+
+    @if (Feedback is not null)
+    {
+        <div class="ei-feedback @(Feedback.Succeeded ? "ei-feedback-success" : "ei-feedback-error")"
+             role="alert">
+            <span class="e-icons @(Feedback.Succeeded ? "e-circle-check" : "e-circle-close")"></span>
+            <div>
+                <strong>@Feedback.Code</strong>
+                <span>@Feedback.Message</span>
+            </div>
+        </div>
+    }
+
+    <WorkspaceStateView State="LoadState"
+                        Error="Error"
+                        OnRetry="ReloadAsync"
+                        EmptyTitle="No intelligence results"
+                        EmptyText="No approved active model or forecast data is available for the selected project." />
+
+    @if (LoadState == WorkspaceLoadState.Ready)
+    {
+        <section class="ei-filter-shell" aria-label="Intelligence filters">
+            <div class="ei-filter-field">
+                <label>Project</label>
+                <SfDropDownList TValue="string"
+                                TItem="FilterOption"
+                                DataSource="@ProjectOptions"
+                                @bind-Value="SelectedProject"
+                                CssClass="ei-control"
+                                Placeholder="All projects">
+                    <DropDownListFieldSettings Text="Text" Value="Value" />
+                </SfDropDownList>
+            </div>
+
+            <div class="ei-filter-field">
+                <label>Risk band</label>
+                <SfDropDownList TValue="string"
+                                TItem="FilterOption"
+                                DataSource="@RiskBandOptions"
+                                @bind-Value="SelectedRiskBand"
+                                CssClass="ei-control">
+                    <DropDownListFieldSettings Text="Text" Value="Value" />
+                </SfDropDownList>
+            </div>
+
+            <div class="ei-filter-field">
+                <label>Time horizon</label>
+                <SfDropDownList TValue="string"
+                                TItem="FilterOption"
+                                DataSource="@HorizonOptions"
+                                @bind-Value="SelectedHorizon"
+                                CssClass="ei-control">
+                    <DropDownListFieldSettings Text="Text" Value="Value" />
+                </SfDropDownList>
+            </div>
+
+            <div class="ei-filter-field">
+                <label>Scenario</label>
+                <SfDropDownList TValue="string"
+                                TItem="FilterOption"
+                                DataSource="@ScenarioOptions"
+                                @bind-Value="SelectedScenario"
+                                CssClass="ei-control">
+                    <DropDownListFieldSettings Text="Text" Value="Value" />
+                </SfDropDownList>
+            </div>
+
+            <div class="ei-filter-search">
+                <label>Search</label>
+                <SfTextBox @bind-Value="SearchText"
+                           CssClass="ei-control"
+                           Placeholder="Search tasks, projects, explanations..."
+                           ShowClearButton="true">
+                </SfTextBox>
+            </div>
+
+            <div class="ei-filter-reset">
+                <SfButton CssClass="ei-ghost-button"
+                          IconCss="e-icons e-reset"
+                          OnClick="ClearFilters">
+                    Reset
+                </SfButton>
+            </div>
+        </section>
+
+        <section class="ei-kpi-grid" aria-label="Execution intelligence metrics">
+            <article class="ei-kpi-card ei-kpi-purple">
+                <div class="ei-kpi-icon"><span class="e-icons e-shield"></span></div>
+                <div>
+                    <span class="ei-kpi-label">Projects at risk</span>
+                    <strong>@AtRiskProjectCount <small>/ @TotalProjectCount</small></strong>
+                    <em>@(AtRiskProjectCount == 0 ? "No high or critical risk" : "High or critical risk")</em>
+                </div>
+            </article>
+
+            <article class="ei-kpi-card ei-kpi-orange">
+                <div class="ei-kpi-icon"><span class="e-icons e-warning"></span></div>
+                <div>
+                    <span class="ei-kpi-label">Tasks at risk</span>
+                    <strong>@AtRiskTaskCount <small>/ @TotalTaskCount</small></strong>
+                    <em>@(TotalTaskCount == 0 ? "0% of total" : $"{AtRiskTaskCount * 100d / TotalTaskCount:N1}% of total")</em>
+                </div>
+            </article>
+
+            <article class="ei-kpi-card ei-kpi-indigo">
+                <div class="ei-kpi-icon"><span class="e-icons e-clock"></span></div>
+                <div>
+                    <span class="ei-kpi-label">Forecast completion</span>
+                    <strong>@FormatPercent(AverageForecastCompletionProbability)</strong>
+                    <em>Average completion probability</em>
+                </div>
+            </article>
+
+            <article class="ei-kpi-card ei-kpi-red">
+                <div class="ei-kpi-icon"><span class="e-icons e-target"></span></div>
+                <div>
+                    <span class="ei-kpi-label">Critical tasks</span>
+                    <strong>@CriticalTaskCount</strong>
+                    <em>@(CriticalTaskCount == 0 ? "No immediate critical tasks" : "Immediate attention required")</em>
+                </div>
+            </article>
+
+            <article class="ei-kpi-card ei-kpi-blue">
+                <div class="ei-kpi-icon"><span class="e-icons e-timeline-day"></span></div>
+                <div>
+                    <span class="ei-kpi-label">Delay P90</span>
+                    <strong>@DelayP90</strong>
+                    <em>Days at the 90th percentile</em>
+                </div>
+            </article>
+
+            <article class="ei-kpi-card ei-kpi-violet">
+                <div class="ei-kpi-icon"><span class="e-icons e-lock"></span></div>
+                <div>
+                    <span class="ei-kpi-label">Confidence</span>
+                    <strong>@FormatPercent(AverageConfidence)</strong>
+                    <em>Average model confidence</em>
+                </div>
+            </article>
+        </section>
+
+        <section class="ei-main-layout">
+            <div class="ei-main-column">
+                <div class="ei-chart-row">
+                    <article class="ei-panel ei-heatmap-panel">
+                        <div class="ei-panel-header">
+                            <div>
+                                <h2>Task Risk Heatmap</h2>
+                                <p>Task concentration by likelihood and forecast delay impact.</p>
+                            </div>
+                            <span class="ei-info-dot" title="Counts use the currently filtered data.">i</span>
+                        </div>
+
+                        <div class="ei-heatmap">
+                            <div class="ei-heatmap-corner"></div>
+                            <div class="ei-heatmap-column-label">On time</div>
+                            <div class="ei-heatmap-column-label">1–7 days</div>
+                            <div class="ei-heatmap-column-label">8–30 days</div>
+                            <div class="ei-heatmap-column-label">31+ days</div>
+
+                            @foreach (var heatRow in HeatMapRows)
+                            {
+                                <div class="ei-heatmap-row-label">@heatRow.RiskBand</div>
+                                @foreach (var cell in heatRow.Cells)
+                                {
+                                    <div class="ei-heatmap-cell @cell.CssClass"
+                                         title="@heatRow.RiskBand / @cell.DelayBand: @cell.Count task(s)">
+                                        <strong>@cell.Count</strong>
+                                    </div>
+                                }
+                            }
+                        </div>
+
+                        <div class="ei-heatmap-legend">
+                            <span><i class="legend-low"></i>Low</span>
+                            <span><i class="legend-moderate"></i>Moderate</span>
+                            <span><i class="legend-high"></i>High</span>
+                            <span><i class="legend-critical"></i>Critical</span>
+                        </div>
+                    </article>
+
+                    <article class="ei-panel ei-trajectory-panel">
+                        <div class="ei-panel-header">
+                            <div>
+                                <h2>Forecast Trajectory</h2>
+                                <p>Expected delivery movement across base, optimistic and pessimistic paths.</p>
+                            </div>
+                            <span class="ei-scenario-chip">@ScenarioOptions.First(option => option.Value == SelectedScenario).Text</span>
+                        </div>
+
+                        <SfChart Height="305px" Width="100%">
+                            <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category"
+                                               LabelIntersectAction="LabelIntersectAction.Rotate45" />
+                            <ChartPrimaryYAxis Minimum="0"
+                                               Maximum="100"
+                                               Interval="25"
+                                               LabelFormat="{value}%" />
+                            <ChartTooltipSettings Enable="true" Shared="true" />
+                            <ChartLegendSettings Visible="true" Position="LegendPosition.Bottom" />
+                            <ChartSeriesCollection>
+                                <ChartSeries DataSource="@ForecastTrajectory"
+                                             XName="Label"
+                                             YName="Forecast"
+                                             Type="ChartSeriesType.Line"
+                                             Width="3"
+                                             Name="AI Forecast (P50)"
+                                             Fill="#6d28d9">
+                                    <ChartMarker Visible="false" />
+                                </ChartSeries>
+                                <ChartSeries DataSource="@ForecastTrajectory"
+                                             XName="Label"
+                                             YName="Optimistic"
+                                             Type="ChartSeriesType.Line"
+                                             Width="2"
+                                             DashArray="6,4"
+                                             Name="Optimistic (P10)"
+                                             Fill="#10b981">
+                                    <ChartMarker Visible="false" />
+                                </ChartSeries>
+                                <ChartSeries DataSource="@ForecastTrajectory"
+                                             XName="Label"
+                                             YName="Pessimistic"
+                                             Type="ChartSeriesType.Line"
+                                             Width="2"
+                                             DashArray="6,4"
+                                             Name="Pessimistic (P90)"
+                                             Fill="#ef4444">
+                                    <ChartMarker Visible="false" />
+                                </ChartSeries>
+                            </ChartSeriesCollection>
+                        </SfChart>
+                    </article>
+                </div>
+                <article class="ei-panel ei-ranking-panel">
+
+                    <div class="ei-panel-header ei-ranking-header">
+
+                        <div>
+                            <div class="ei-ranking-title-line">
+                                <span class="e-icons e-sort"></span>
+                                <h2>Intelligent Rankings</h2>
+                            </div>
+
+                            <p>
+                                Prioritized work requiring management attention.
+                            </p>
+                        </div>
+
+                        <div class="ei-ranking-summary">
+                            <span>@RankingRows.Count task(s)</span>
+                            <span>@AtRiskTaskCount at risk</span>
+                        </div>
+
+                    </div>
+
+                    <SfGrid TValue="IntelligenceRankingRow"
+                            DataSource="@RankingRows"
+                            AllowSorting="true"
+                            AllowPaging="true"
+                            AllowResizing="true"
+                            AllowReordering="true"
+                            GridLines="GridLine.Horizontal"
+                            CssClass="ei-intelligence-ranking-grid">
+
+                        <GridPageSettings PageSize="5"
+                                          PageSizes="@(
+                                          new string[]
+                                          {
+                                                                        "5",
+                                                                        "10",
+                                                                        "20"
+                                          })">
+                    </GridPageSettings>
+
+                        <GridSelectionSettings Type="Syncfusion.Blazor.Grids.SelectionType.Single"
+                                               Mode="Syncfusion.Blazor.Grids.SelectionMode.Row">
+                        </GridSelectionSettings>
+
+                        <GridColumns>
+
+                            <GridColumn Field="@nameof(
+                                                                IntelligenceRankingRow.Rank)"
+                                    HeaderText="Rank"
+                                    Width="66"
+                                    AllowFiltering="false"
+                                    TextAlign="TextAlign.Center">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <span class="ei-rank-badge
+                                     @GetRankingBadgeCss(row.Rank)">
+                                        @row.Rank
+                                    </span>
+                                </Template>
+
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(
+                                                                    IntelligenceRankingRow.TaskName)"
+                                    HeaderText="Task"
+                                    Width="185">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <div class="ei-ranking-task">
+
+                                        <span class="ei-ranking-task-icon
+                                         e-icons
+                                         e-timeline-day">
+                                        </span>
+
+                                        <div>
+                                            <strong title="@row.TaskName">
+                                                @row.TaskName
+                                            </strong>
+
+                                            <small>
+                                                @* ID: TAS-@row.TaskId.ToString("D3") *@
+                                                ID: @FormatTaskId(row.TaskId)
+                                            </small>
+                                        </div>
+
+                                    </div>
+                                </Template>
+
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(
+                                                                    IntelligenceRankingRow.ProjectCode)"
+                                    HeaderText="Project"
+                                    Width="145">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <div class="ei-ranking-project">
+
+                                        <span class="e-icons e-folder"></span>
+
+                                        <div>
+                                            <strong title="@row.ProjectCode">
+                                                @row.ProjectCode
+                                            </strong>
+
+                                            <small>
+                                                Project portfolio
+                                            </small>
+                                        </div>
+
+                                    </div>
+                                </Template>
+
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(
+                                                                    IntelligenceRankingRow.RiskScore)"
+                                    HeaderText="Risk score"
+                                    Width="100"
+                                    TextAlign="TextAlign.Center">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <div class="ei-risk-ring"
+                                         style="@GetRiskRingStyle(
+                                                                      row.RiskScore,
+                                                                      row.RiskBand)">
+
+                                    <span>
+                                        @row.RiskScore.ToString("N1")
+                                    </span>
+
+                                    </div>
+                                </Template>
+
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(
+                                                                IntelligenceRankingRow.RiskBand)"
+                                    HeaderText="Risk band"
+                                    Width="98"
+                                    TextAlign="TextAlign.Center">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <span class="ei-ranking-risk-pill
+                                     @GetRiskCss(row.RiskBand)">
+                                        @row.RiskBand
+                                    </span>
+                                </Template>
+
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(
+                                                                    IntelligenceRankingRow.Confidence)"
+                                    HeaderText="Confidence"
+                                    Width="125">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <div class="ei-ranking-progress">
+
+                                        <strong>
+                                            @FormatPercent(row.Confidence)
+                                        </strong>
+
+                                        <div>
+                                            <span class="confidence"
+                                                  style="@GetProgressBarStyle(
+                                                                                        row.Confidence)">
+                                        </span>
+                                    </div>
+
+                                    </div>
+                                </Template>
+
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(
+                                                                IntelligenceRankingRow.CompletionProbability)"
+                                    HeaderText="Completion prob."
+                                    Width="145">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <div class="ei-ranking-progress">
+
+                                        <strong>
+                                            @FormatPercent(
+                                            row.CompletionProbability)
+                                    </strong>
+
+                                    <div>
+                                        <span class="completion"
+                                              style="@GetProgressBarStyle(
+                                                                                    row.CompletionProbability)">
+                                        </span>
+                                    </div>
+
+                                    </div>
+                                </Template>
+
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(
+                                                                IntelligenceRankingRow.ForecastCompletionAtUtc)"
+                                    HeaderText="Forecast completion"
+                                    Width="150">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <div class="ei-ranking-date">
+
+                                        <strong>
+                                            @FormatRankingDate(
+                                            row.ForecastCompletionAtUtc)
+                                    </strong>
+
+                                    <small class="@GetDelayCss(
+                                                                       row.ForecastDelayDays)">
+                                        @GetDelayText(
+                                                                                row.ForecastDelayDays)
+                                    </small>
+
+                                </div>
+                            </Template>
+
+                        </GridColumn>
+
+                        <GridColumn Field="@nameof(
+                                                                IntelligenceRankingRow.BaselineDueAtUtc)"
+                                    HeaderText="Due date"
+                                    Width="125">
+
+                                <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <div class="ei-ranking-date due-date">
+
+                                        <strong>
+                                            @FormatRankingDate(
+                                            row.BaselineDueAtUtc)
+                                    </strong>
+
+                                    <small>Baseline position</small>
+
+                                </div>
+                            </Template>
+
+                        </GridColumn>
+
+                        <GridColumn HeaderText="Action"
+                                    Width="92"
+                                    AllowSorting="false"
+                                    AllowFiltering="false"
+                                    TextAlign="TextAlign.Center">
+
+                            <Template>
+                                @{
+                                        var row =
+                                        (IntelligenceRankingRow)context;
+                                    }
+
+                                    <SfButton CssClass="ei-ranking-review-button"
+                                              IconCss="e-icons e-eye"
+                                              OnClick="@(
+                                              (MouseEventArgs _) =>
+                                                  OpenRankingReview(row))">
+                                    Review
+                                </SfButton>
+                            </Template>
+
+                            </GridColumn>
+
+                        </GridColumns>
+
+                    </SfGrid>
+
+                </article>
+                @* <article class="ei-panel ei-ranking-panel">
+                    <div class="ei-panel-header ei-ranking-header">
+                        <div>
+                            <h2>Intelligent Rankings</h2>
+                            <p>Prioritized work requiring management attention.</p>
+                        </div>
+                        <div class="ei-ranking-summary">
+                            <span>@FilteredRows.Count task(s)</span>
+                            <span>@AtRiskTaskCount at risk</span>
+                        </div>
+                    </div>
+
+                    <SfGrid TValue="IntelligenceDashboardRow"
+                            DataSource="@FilteredRows"
+                            AllowSorting="true"
+                            AllowFiltering="true"
+                            AllowPaging="true"
+                            AllowResizing="true"
+                            GridLines="GridLine.Horizontal"
+                            Height="490">
+                        <GridPageSettings PageSize="10"
+                                          PageSizes="@(new string[] { "10", "20", "50" })">
+                        </GridPageSettings>
+                        <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.Excel" />
+                        <GridColumns>
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.ProjectCode)"
+                                        HeaderText="Project"
+                                        Width="110" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.TaskId)"
+                                        HeaderText="Task ID"
+                                        TextAlign="TextAlign.Right"
+                                        Width="90" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.TaskName)"
+                                        HeaderText="Task name"
+                                        Width="220" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.RiskScore)"
+                                        HeaderText="Risk score"
+                                        Format="N2"
+                                        TextAlign="TextAlign.Right"
+                                        Width="110" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.RiskBand)"
+                                        HeaderText="Risk band"
+                                        Width="110" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.Confidence)"
+                                        HeaderText="Confidence"
+                                        Format="P2"
+                                        TextAlign="TextAlign.Right"
+                                        Width="115" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.ForecastCompletionProbability)"
+                                        HeaderText="Completion probability"
+                                        Format="P2"
+                                        TextAlign="TextAlign.Right"
+                                        Width="165" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.ForecastCompletionAtUtc)"
+                                        HeaderText="Forecast completion"
+                                        Type="ColumnType.DateTime"
+                                        Format="dd/MM/yyyy HH:mm"
+                                        Width="170" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.ForecastDelayDays)"
+                                        HeaderText="Delay days"
+                                        TextAlign="TextAlign.Right"
+                                        Width="105" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.ModelVersion)"
+                                        HeaderText="Model"
+                                        Width="100" />
+                            <GridColumn Field="@nameof(IntelligenceDashboardRow.Explanation)"
+                                        HeaderText="Primary risk explanation"
+                                        Width="320" />
+                        </GridColumns>
+                    </SfGrid>
+                </article> *@
+            </div>
+
+            <aside class="ei-insight-column">
+                <article class="ei-panel ei-scatter-panel">
+                    <div class="ei-panel-header">
+                        <div>
+                            <h2>Task Risk Scatterplot</h2>
+                            <p>Risk score against forecast delay.</p>
+                        </div>
+                    </div>
+
+                    <SfChart Height="255px"
+                             Width="100%"
+                             CustomClass="ei-risk-scatter-chart">
+
+                        <ChartPrimaryXAxis Minimum="@ScatterXAxisMinimum"
+                                           Maximum="@ScatterXAxisMaximum"
+                                           Interval="@ScatterXAxisInterval"
+                                           RangePadding="ChartRangePadding.None"
+                                           Title="Delay (days)"
+                                           EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+
+                            <ChartAxisMajorGridLines Width="1" />
+
+                            <ChartAxisLabelStyle Size="11px" />
+
+                            <ChartAxisTitleStyle Size="12px"
+                                                 FontWeight="600" />
+
+                        </ChartPrimaryXAxis>
+
+                        <ChartPrimaryYAxis Minimum="0"
+                                           Maximum="105"
+                                           Interval="20"
+                                           RangePadding="ChartRangePadding.None"
+                                           Title="Risk score"
+                                           EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+
+                            <ChartAxisMajorGridLines Width="1" />
+
+                            <ChartAxisLabelStyle Size="11px" />
+
+                            <ChartAxisTitleStyle Size="12px"
+                                                 FontWeight="600" />
+
+                        </ChartPrimaryYAxis>
+
+                        <ChartArea>
+                            <ChartAreaBorder Width="0" />
+                        </ChartArea>
+
+                        <ChartTooltipSettings Enable="true"
+                                              Shared="false"
+                                              Format="${point.x} day(s), risk ${point.y}" />
+
+                        <ChartLegendSettings Visible="false" />
+
+                        <ChartSeriesCollection>
+
+                            <ChartSeries DataSource="@RiskScatterPoints"
+                                         XName="DelayDays"
+                                         YName="RiskScore"
+                                         PointColorMapping="Color"
+                                         Type="ChartSeriesType.Scatter"
+                                         Name="Tasks">
+
+                                <ChartMarker Visible="true"
+                                             Width="10"
+                                             Height="10"
+                                             Shape="ChartShape.Circle">
+
+                                    <ChartMarkerBorder Width="1.5"
+                                                       Color="#ffffff" />
+
+                                </ChartMarker>
+
+                            </ChartSeries>
+
+                        </ChartSeriesCollection>
+
+                    </SfChart>
+                    <div class="ei-scatter-legend">
+                        <span><i class="legend-low"></i>Low</span>
+                        <span><i class="legend-moderate"></i>Moderate</span>
+                        <span><i class="legend-high"></i>High</span>
+                        <span><i class="legend-critical"></i>Critical</span>
+                    </div>
+                </article>
+
+                <article class="ei-panel ei-milestone-panel">
+                    <div class="ei-panel-header">
+                        <div>
+                            <h2>Milestone Forecast Timeline</h2>
+                            <p>Highest-risk milestones and predicted completion positions.</p>
+                        </div>
+                    </div>
+
+                    <div class="ei-milestone-list">
+                        @if (MilestoneTimeline.Count == 0)
+                        {
+                            <div class="ei-empty-mini">No forecast milestones are available.</div>
+                        }
+                        else
+                        {
+                            @foreach (var milestone in MilestoneTimeline)
+                            {
+                                <div class="ei-milestone-row">
+                                    <div class="ei-milestone-name">
+                                        <strong>@milestone.TaskName</strong>
+                                        <span>@milestone.CompletionDate.ToString("dd MMM")</span>
+                                    </div>
+                                    <div class="ei-milestone-track">
+                                        <span class="ei-milestone-today"></span>
+                                        <span class="ei-milestone-bar @GetRiskCss(milestone.RiskBand)"
+                                              style="@($"--timeline-left:{milestone.LeftPercent:F1}%;--timeline-width:{milestone.WidthPercent:F1}%")">
+                                        </span>
+                                    </div>
+                                    <span class="ei-risk-pill @GetRiskCss(milestone.RiskBand)">@milestone.RiskBand</span>
+                                </div>
+                            }
+                        }
+                    </div>
+                </article>
+
+                <article class="ei-panel ei-recommendation-panel">
+                    <div class="ei-panel-header">
+                        <div>
+                            <h2>Top AI Recommendations</h2>
+                            <p>Explainable interventions generated from current risk signals.</p>
+                        </div>
+                    </div>
+
+                    <div class="ei-recommendation-list">
+                        @if (Recommendations.Count == 0)
+                        {
+                            <div class="ei-empty-mini">No high-priority interventions are required.</div>
+                        }
+                        else
+                        {
+                            @foreach (var recommendation in Recommendations)
+                            {
+                                <div class="ei-recommendation-item @recommendation.CssClass">
+                                    <span class="ei-recommendation-icon e-icons e-lightbulb"></span>
+                                    <div>
+                                        <strong>@recommendation.Title</strong>
+                                        <p>@recommendation.Description</p>
+                                    </div>
+                                    <span class="ei-priority-chip">@recommendation.Priority</span>
+                                </div>
+                            }
+                        }
+                    </div>
+                </article>
+
+                <article class="ei-panel ei-driver-panel">
+                    <div class="ei-panel-header">
+                        <div>
+                            <h2>Risk Drivers</h2>
+                            <p>Top explainability categories in the selected portfolio.</p>
+                        </div>
+                    </div>
+
+                    <div class="ei-driver-list">
+                        @if (RiskDrivers.Count == 0)
+                        {
+                            <div class="ei-empty-mini">No explainability factors are available.</div>
+                        }
+                        else
+                        {
+                            @foreach (var driver in RiskDrivers)
+                            {
+                                <div class="ei-driver-row">
+                                    <span>@driver.Name</span>
+                                    <div class="ei-driver-track">
+                                        <i style="@($"width:{driver.Percentage:F1}%")"></i>
+                                    </div>
+                                    <strong>@driver.Percentage.ToString("0.0")%</strong>
+                                </div>
+                            }
+                        }
+                    </div>
+                </article>
+            </aside>
+        </section>
+    }
+</div>
+<SfDialog Width="620px"
+          IsModal="true"
+          ShowCloseIcon="true"
+          CloseOnEscape="true"
+          CssClass="ei-ranking-review-dialog"
+          @bind-Visible="RankingReviewVisible">
+
+    <DialogTemplates>
+
+        <Header>
+
+            @if (SelectedRanking is not null)
+            {
+                <div class="ei-review-dialog-header">
+
+                    <span class="ei-review-dialog-icon
+                                 e-icons
+                                 e-chart-2">
+                    </span>
+
+                    <div>
+                        <strong>
+                            @SelectedRanking.TaskName
+                        </strong>
+
+                        <span>
+                            Project @SelectedRanking.ProjectCode
+                            · Task @SelectedRanking.TaskId
+                        </span>
+                    </div>
+
+                </div>
+            }
+
+        </Header>
+
+        <Content>
+
+            @if (SelectedRanking is not null)
+            {
+                <section class="ei-review-dialog-content">
+
+                    <div class="ei-review-risk-summary">
+
+                        <div class="ei-risk-ring large"
+                             style="@GetRiskRingStyle(
+                                 SelectedRanking.RiskScore,
+                                 SelectedRanking.RiskBand)">
+
+                            <span>
+                                @SelectedRanking.RiskScore.ToString("N1")
+                            </span>
+
+                        </div>
+
+                        <div>
+                            <span>Current risk classification</span>
+
+                            <strong>
+                                @SelectedRanking.RiskBand risk
+                            </strong>
+
+                            <small>
+                                Rank #@SelectedRanking.Rank in the
+                                filtered intelligence portfolio
+                            </small>
+                        </div>
+
+                    </div>
+
+                    <div class="ei-review-metric-grid">
+
+                        <div>
+                            <span>Confidence</span>
+                            <strong>
+                                @FormatPercent(
+                                    SelectedRanking.Confidence)
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Completion probability</span>
+                            <strong>
+                                @FormatPercent(
+                                    SelectedRanking
+                                        .CompletionProbability)
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Forecast completion</span>
+                            <strong>
+                                @FormatRankingDate(
+                                    SelectedRanking
+                                        .ForecastCompletionAtUtc)
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Baseline due date</span>
+                            <strong>
+                                @FormatRankingDate(
+                                    SelectedRanking
+                                        .BaselineDueAtUtc)
+                            </strong>
+                        </div>
+
+                    </div>
+
+                    <div class="ei-review-explanation">
+
+                        <span class="e-icons e-info"></span>
+
+                        <div>
+                            <strong>
+                                Primary risk explanation
+                            </strong>
+
+                            <p>
+                                @(string.IsNullOrWhiteSpace(
+                                    SelectedRanking.Explanation)
+                                    ? "No primary risk explanation " +
+                                      "was supplied by the active model."
+                                    : SelectedRanking.Explanation)
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <div class="ei-review-governance-note">
+
+                        <span class="e-icons e-lock"></span>
+
+                        <p>
+                            Intelligence supports management decisions.
+                            Confirm current task, schedule, resource and
+                            workflow evidence before changing execution.
+                        </p>
+
+                    </div>
+
+                </section>
+            }
+
+        </Content>
+
+    </DialogTemplates>
+
+</SfDialog>
+<style>
+    :root {
+        --ei-purple-900: #3b0764;
+        --ei-purple-800: #581c87;
+        --ei-purple-700: #6d28d9;
+        --ei-purple-600: #7c3aed;
+        --ei-purple-100: #f3e8ff;
+        --ei-ink-950: #111827;
+        --ei-ink-700: #374151;
+        --ei-ink-500: #6b7280;
+        --ei-border: #e6e9f2;
+        --ei-surface: #ffffff;
+        --ei-canvas: #f7f8fc;
+        --ei-success: #10b981;
+        --ei-warning: #f59e0b;
+        --ei-danger: #ef4444;
+    }
+
+    .ei-page {
+        --execution-purple: var(--sh-table-bg-color, #6418c3);
+        min-height: 100%;
+        padding: 12px;
+        background: radial-gradient( circle at 0% 0%, color-mix( in srgb, var(--execution-purple) 14%, transparent ) 0, transparent 58rem ), radial-gradient( circle at 100% 12%, color-mix( in srgb, var(--execution-purple) 7%, transparent ) 0, transparent 34rem ), linear-gradient( 180deg, color-mix( in srgb, var(--execution-purple) 3%, #ffffff ) 0%, #f8f9fc 42%, #f5f6fa 100% );
+        color: var(--ei-ink-950);
+        font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .ei-page-header,
+    .ei-title-block,
+    .ei-header-actions,
+    .ei-update-meta,
+    .ei-filter-shell,
+    .ei-panel-header,
+    .ei-ranking-header,
+    .ei-ranking-summary {
+        display: flex;
+        align-items: center;
+    }
+
+    .ei-page-header {
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 8px;
+    }
+
+    .ei-title-block {
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .ei-title-icon {
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        border-radius: 15px;
+        background: linear-gradient(135deg, #f3e8ff, #ede9fe);
+        color: var(--ei-purple-700);
+        box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.08);
+        flex: 0 0 auto;
+    }
+
+        .ei-title-icon .e-icons {
+            font-size: 21px;
+        }
+
+    .ei-title-block h1 {
+        margin: 0;
+        font-size: 21px;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        font-weight: 900;
+    }
+
+    .ei-title-block p,
+    .ei-panel-header p {
+        margin: 5px 0 0;
+        color: var(--ei-ink-500);
+    }
+
+    .ei-header-actions {
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .ei-update-meta {
+        gap: 14px;
+        margin-right: 8px;
+        color: var(--ei-ink-500);
+        font-size: 0.79rem;
+    }
+
+    .ei-live-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #047857;
+        font-weight: 700;
+    }
+
+        .ei-live-indicator i {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12);
+        }
+
+    .ei-primary-button.e-btn {
+        border-color: var(--ei-purple-700) !important;
+        background: linear-gradient(135deg, #7c3aed, #5b21b6) !important;
+        box-shadow: 0 9px 20px rgba(109, 40, 217, 0.2) !important;
+    }
+
+    .ei-secondary-button.e-btn,
+    .ei-ghost-button.e-btn {
+        border-color: #d8dceb !important;
+        background: #ffffff !important;
+        color: #3f3f55 !important;
+    }
+
+    .ei-feedback {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 13px 15px;
+        margin-bottom: 16px;
+        border-radius: 12px;
+        border: 1px solid;
+    }
+
+        .ei-feedback > div {
+            display: grid;
+            gap: 2px;
+        }
+
+    .ei-feedback-success {
+        color: #065f46;
+        border-color: #a7f3d0;
+        background: #ecfdf5;
+    }
+
+    .ei-feedback-error {
+        color: #991b1b;
+        border-color: #fecaca;
+        background: #fef2f2;
+    }
+
+    .ei-filter-shell {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(150px, 1fr)) minmax(250px, 1.45fr) auto;
+        gap: 12px;
+        padding: 14px;
+        margin-bottom:8px;
+        border: 1px solid var(--ei-border);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.94);
+        box-shadow: 0 10px 30px rgba(17, 24, 39, 0.035);
+    }
+
+    .ei-filter-field,
+    .ei-filter-search {
+        min-width: 0;
+    }
+
+        .ei-filter-field label,
+        .ei-filter-search label {
+            display: block;
+            margin: 0 0 5px 2px;
+            color: var(--ei-ink-500);
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+    .ei-filter-reset {
+        align-self: end;
+    }
+
+    .ei-control.e-control-wrapper,
+    .ei-control .e-control-wrapper {
+        border-radius: 9px !important;
+    }
+
+    .ei-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .ei-kpi-card {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        min-height: 105px;
+        padding: 16px;
+        overflow: hidden;
+        border: 1px solid var(--ei-border);
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.035);
+    }
+
+        .ei-kpi-card::after {
+            content: "";
+            position: absolute;
+            right: -28px;
+            bottom: -36px;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: currentColor;
+            opacity: 0.035;
+        }
+
+    .ei-kpi-icon {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 15px;
+        flex: 0 0 auto;
+        color: currentColor;
+        background: color-mix(in srgb, currentColor 12%, white);
+    }
+
+        .ei-kpi-icon .e-icons {
+            font-size: 21px;
+        }
+
+    .ei-kpi-card > div:last-child {
+        display: grid;
+        min-width: 0;
+    }
+
+    .ei-kpi-label {
+        color: var(--ei-ink-500);
+        font-size: 0.76rem;
+        font-weight: 700;
+    }
+
+    .ei-kpi-card strong {
+        margin-top: 3px;
+        color: var(--ei-ink-950);
+        font-size: 1.5rem;
+        line-height: 1.1;
+    }
+
+        .ei-kpi-card strong small {
+            color: #9ca3af;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+    .ei-kpi-card em {
+        margin-top: 5px;
+        overflow: hidden;
+        color: currentColor;
+        font-size: 0.7rem;
+        font-style: normal;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ei-kpi-purple {
+        color: #7c3aed;
+    }
+
+    .ei-kpi-orange {
+        color: #f97316;
+    }
+
+    .ei-kpi-indigo {
+        color: #6366f1;
+    }
+
+    .ei-kpi-red {
+        color: #ef4444;
+    }
+
+    .ei-kpi-blue {
+        color: #2563eb;
+    }
+
+    .ei-kpi-violet {
+        color: #8b5cf6;
+    }
+
+    /* ================================================================
+       MAIN INTELLIGENCE WORKSPACE
+       The left column keeps its natural height.
+       The right insight rail scrolls independently.
+       ================================================================ */
+
+    .ei-main-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(330px, 0.92fr);
+        align-items: start;
+        gap: 16px;
+        min-width: 0;
+    }
+
+    .ei-main-column {
+        display: grid;
+        align-content: start;
+        align-self: start;
+        gap: 16px;
+        min-width: 0;
+        height: auto;
+        min-height: 0;
+    }
+
+    .ei-insight-column {
+        display: grid;
+        align-content: start;
+        align-self: start;
+        gap: 16px;
+        min-width: 0;
+        min-height: 0;
+        /*
+         * Keep the right-side intelligence rail inside the visible
+         * browser workspace and let it scroll independently.
+         */
+        position: sticky;
+        top: 12px;
+        max-height: calc(100vh - 24px);
+        overflow-x: hidden;
+        overflow-y: auto;
+        /*
+         * Prevent the scrollbar from sitting directly against cards.
+         */
+        padding-right: 5px;
+        scrollbar-width: thin;
+        scrollbar-color: #c8c3d1 transparent;
+    }
+
+        .ei-insight-column::-webkit-scrollbar {
+            width: 7px;
+        }
+
+        .ei-insight-column::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .ei-insight-column::-webkit-scrollbar-thumb {
+            border: 2px solid transparent;
+            border-radius: 999px;
+            background: #c8c3d1;
+            background-clip: padding-box;
+        }
+
+            .ei-insight-column::-webkit-scrollbar-thumb:hover {
+                background: #aaa2ba;
+                background-clip: padding-box;
+            }
+
+    .ei-chart-row {
+        display: grid;
+        grid-template-columns: minmax(310px, 0.82fr) minmax(450px, 1.35fr);
+        gap: 16px;
+    }
+
+    .ei-panel {
+        min-width: 0;
+        border: 1px solid var(--ei-border);
+        border-radius: 15px;
+        background: var(--ei-surface);
+        box-shadow: 0 12px 34px rgba(15, 23, 42, 0.04);
+    }
+
+    .ei-panel-header {
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 17px 8px;
+    }
+
+        .ei-panel-header h2 {
+            margin: 0;
+            color: #171725;
+            font-size: 18px;
+            letter-spacing: -0.01em;
+            font-weight: 900;
+        }
+
+        .ei-panel-header p {
+            font-size: 0.74rem;
+        }
+
+    .ei-info-dot {
+        display: grid;
+        place-items: center;
+        width: 19px;
+        height: 19px;
+        border: 1px solid #cbd5e1;
+        border-radius: 50%;
+        color: #64748b;
+        font-size: 0.68rem;
+        font-weight: 800;
+    }
+
+    .ei-scenario-chip,
+    .ei-risk-pill,
+    .ei-priority-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        font-size: 0.66rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .ei-scenario-chip {
+        padding: 6px 9px;
+        color: #5b21b6;
+        background: #f3e8ff;
+    }
+
+    .ei-heatmap {
+        display: grid;
+        grid-template-columns: 72px repeat(4, minmax(42px, 1fr));
+        gap: 4px;
+        padding: 12px 17px 9px;
+    }
+
+    .ei-heatmap-column-label,
+    .ei-heatmap-row-label {
+        display: grid;
+        place-items: center;
+        min-height: 30px;
+        color: #667085;
+        font-size: 0.65rem;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .ei-heatmap-row-label {
+        justify-items: start;
+        color: #344054;
+    }
+
+    .ei-heatmap-cell {
+        display: grid;
+        place-items: center;
+        min-height: 45px;
+        border-radius: 6px;
+        color: #1f2937;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+        .ei-heatmap-cell:hover {
+            z-index: 1;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.13);
+        }
+
+    .heat-critical-0, .heat-high-0, .heat-moderate-0, .heat-low-0 {
+        background: #f8fafc;
+    }
+
+    .heat-critical-1 {
+        background: #fee2e2;
+    }
+
+    .heat-critical-2 {
+        background: #fecaca;
+    }
+
+    .heat-critical-3 {
+        background: #f87171;
+        color: #fff;
+    }
+
+    .heat-critical-4 {
+        background: #ef4444;
+        color: #fff;
+    }
+
+    .heat-high-1 {
+        background: #ffedd5;
+    }
+
+    .heat-high-2 {
+        background: #fed7aa;
+    }
+
+    .heat-high-3 {
+        background: #fb923c;
+        color: #fff;
+    }
+
+    .heat-high-4 {
+        background: #f97316;
+        color: #fff;
+    }
+
+    .heat-moderate-1 {
+        background: #fef9c3;
+    }
+
+    .heat-moderate-2 {
+        background: #fef08a;
+    }
+
+    .heat-moderate-3 {
+        background: #facc15;
+    }
+
+    .heat-moderate-4 {
+        background: #eab308;
+        color: #fff;
+    }
+
+    .heat-low-1 {
+        background: #dcfce7;
+    }
+
+    .heat-low-2 {
+        background: #bbf7d0;
+    }
+
+    .heat-low-3 {
+        background: #4ade80;
+        color: #fff;
+    }
+
+    .heat-low-4 {
+        background: #22c55e;
+        color: #fff;
+    }
+
+    .ei-heatmap-legend,
+    .ei-scatter-legend {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        padding: 6px 16px 16px;
+        color: #667085;
+        font-size: 0.66rem;
+        flex-wrap: wrap;
+    }
+
+        .ei-heatmap-legend span,
+        .ei-scatter-legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .ei-heatmap-legend i,
+        .ei-scatter-legend i {
+            width: 8px;
+            height: 8px;
+            border-radius: 3px;
+        }
+
+    .legend-low {
+        background: #22c55e;
+    }
+
+    .legend-moderate {
+        background: #eab308;
+    }
+
+    .legend-high {
+        background: #f97316;
+    }
+
+    .legend-critical {
+        background: #ef4444;
+    }
+    .ei-ranking-panel {
+        min-width: 0;
+        min-height: 0;
+        height: auto;
+        align-self: start;
+        overflow: hidden;
+    }
+    .ei-main-column > .ei-ranking-panel {
+        flex: none;
+        height: auto;
+    }
+    .ei-ranking-header {
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .ei-ranking-title-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+        .ei-ranking-title-line > span {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            width: 27px;
+            height: 27px;
+            border-radius: 8px;
+            color: var(--ei-purple-700);
+            background: var(--ei-purple-100);
+            font-size: 13px !important;
+        }
+
+    .ei-ranking-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+        .ei-ranking-summary span {
+            padding: 5px 9px;
+            border-radius: 999px;
+            color: #5b21b6;
+            background: #f3e8ff;
+            font-size: 0.68rem;
+            font-weight: 850;
+        }
+
+    .ei-intelligence-ranking-grid.e-grid {
+        border: 0 !important;
+        border-radius: 0 !important;
+        font-family: inherit !important;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-gridheader {
+        border-top: 1px solid #edf0f5 !important;
+        border-bottom: 1px solid #e9ecf2 !important;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-headercell {
+        height: 44px !important;
+        padding: 0 8px !important;
+        border-color: #edf0f5 !important;
+        color: #475467 !important;
+        background: linear-gradient( 180deg, #fdfdff 0%, #faf9fe 100%) !important;
+        font-size: 0.66rem !important;
+        font-weight: 850 !important;
+        letter-spacing: 0.01em;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-headertext {
+        font-weight: 850 !important;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-row {
+        height: 66px !important;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-rowcell {
+        height: 66px !important;
+        padding: 7px 8px !important;
+        border-color: #edf0f5 !important;
+        color: #344054 !important;
+        background: #ffffff !important;
+        font-size: 0.7rem !important;
+        vertical-align: middle !important;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-row:hover
+    .e-rowcell {
+        background: linear-gradient( 90deg, color-mix( in srgb, var(--ei-purple-100) 34%, white), #ffffff) !important;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-selectionbackground
+    .e-rowcell,
+    .ei-intelligence-ranking-grid
+    .e-row.e-selectionbackground
+    .e-rowcell {
+        background: color-mix( in srgb, var(--ei-purple-100) 50%, white) !important;
+    }
+
+    .ei-intelligence-ranking-grid
+    .e-pager {
+        min-height: 48px !important;
+        padding: 7px 10px !important;
+        border-top: 1px solid #edf0f5 !important;
+        background: #ffffff !important;
+    }
+
+    .ei-rank-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 27px;
+        height: 27px;
+        border: 1px solid;
+        border-radius: 50%;
+        font-size: 0.7rem;
+        font-weight: 900;
+    }
+
+        .ei-rank-badge.rank-gold {
+            border-color: #f5b700;
+            color: #8a5c00;
+            background: linear-gradient( 145deg, #fff5bd, #f4c430);
+            box-shadow: 0 4px 10px rgba(245, 183, 0, 0.18);
+        }
+
+        .ei-rank-badge.rank-silver {
+            border-color: #b9c0ca;
+            color: #4b5563;
+            background: linear-gradient( 145deg, #f8fafc, #cbd5e1);
+        }
+
+        .ei-rank-badge.rank-bronze {
+            border-color: #d68a4a;
+            color: #7c3d12;
+            background: linear-gradient( 145deg, #f6d4bd, #c97a3d);
+        }
+
+        .ei-rank-badge.rank-default {
+            border-color: #e1e5ec;
+            color: #667085;
+            background: #f8fafc;
+        }
+
+    .ei-ranking-task,
+    .ei-ranking-project {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        gap: 8px;
+    }
+
+        .ei-ranking-task-icon,
+        .ei-ranking-project > span {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 27px;
+            width: 27px;
+            height: 27px;
+            border-radius: 8px;
+            color: var(--ei-purple-700);
+            background: var(--ei-purple-100);
+            font-size: 12px !important;
+        }
+
+        .ei-ranking-project > span {
+            color: #2563eb;
+            background: #eff6ff;
+        }
+
+        .ei-ranking-task > div,
+        .ei-ranking-project > div {
+            display: grid;
+            min-width: 0;
+            gap: 2px;
+        }
+
+        .ei-ranking-task strong,
+        .ei-ranking-project strong {
+            min-width: 0;
+            overflow: hidden;
+            color: #20263e;
+            font-size: 0.7rem;
+            font-weight: 850;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ei-ranking-task small,
+        .ei-ranking-project small {
+            overflow: hidden;
+            color: #98a2b3;
+            font-size: 0.56rem;
+            font-weight: 650;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .ei-risk-ring {
+        --risk-value: 0%;
+        --risk-color: #22c55e;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 39px;
+        height: 39px;
+        margin: auto;
+        border-radius: 50%;
+        background: conic-gradient( var(--risk-color) var(--risk-value), #edf0f5 0);
+    }
+
+        .ei-risk-ring::before {
+            position: absolute;
+            inset: 4px;
+            border-radius: 50%;
+            background: #ffffff;
+            content: "";
+        }
+
+        .ei-risk-ring span {
+            position: relative;
+            z-index: 1;
+            color: #344054;
+            font-size: 0.62rem;
+            font-weight: 900;
+        }
+
+        .ei-risk-ring.large {
+            width: 72px;
+            height: 72px;
+        }
+
+            .ei-risk-ring.large::before {
+                inset: 7px;
+            }
+
+            .ei-risk-ring.large span {
+                font-size: 0.85rem;
+            }
+
+    .ei-ranking-risk-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 67px;
+        padding: 4px 7px;
+        border-radius: 999px;
+        font-size: 0.6rem;
+        font-weight: 850;
+    }
+
+        .ei-ranking-risk-pill.risk-critical {
+            color: #b42318;
+            background: #fee4e2;
+        }
+
+        .ei-ranking-risk-pill.risk-high {
+            color: #c4320a;
+            background: #ffead5;
+        }
+
+        .ei-ranking-risk-pill.risk-moderate {
+            color: #b54708;
+            background: #fef0c7;
+        }
+
+        .ei-ranking-risk-pill.risk-low {
+            color: #067647;
+            background: #dcfae6;
+        }
+
+    .ei-ranking-progress {
+        display: grid;
+        gap: 5px;
+    }
+
+        .ei-ranking-progress strong {
+            color: #344054;
+            font-size: 0.67rem;
+            font-weight: 850;
+        }
+
+        .ei-ranking-progress > div {
+            position: relative;
+            height: 4px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: #edf0f5;
+        }
+
+            .ei-ranking-progress > div > span {
+                display: block;
+                height: 100%;
+                min-width: 2px;
+                border-radius: inherit;
+            }
+
+        .ei-ranking-progress span.confidence {
+            background: linear-gradient( 90deg, #10b981, #34d399);
+        }
+
+        .ei-ranking-progress span.completion {
+            background: linear-gradient( 90deg, var(--ei-purple-700), #9b5de5);
+        }
+
+    .ei-ranking-date {
+        display: grid;
+        gap: 3px;
+    }
+
+        .ei-ranking-date strong {
+            color: #344054;
+            font-size: 0.66rem;
+            font-weight: 850;
+        }
+
+        .ei-ranking-date small {
+            font-size: 0.56rem;
+            font-weight: 800;
+        }
+
+            .ei-ranking-date small.delay-critical {
+                color: #d92d20;
+            }
+
+            .ei-ranking-date small.delay-late {
+                color: #f97316;
+            }
+
+            .ei-ranking-date small.delay-on-time {
+                color: #067647;
+            }
+
+            .ei-ranking-date small.delay-early {
+                color: #2563eb;
+            }
+
+        .ei-ranking-date.due-date small {
+            color: #98a2b3;
+        }
+
+    .ei-ranking-review-button.e-btn {
+        min-height: 27px !important;
+        padding: 0 8px !important;
+        border: 1px solid #d9e4ff !important;
+        border-radius: 7px !important;
+        color: #175cd3 !important;
+        background: #eff4ff !important;
+        font-size: 0.58rem !important;
+        font-weight: 850 !important;
+        box-shadow: none !important;
+    }
+
+        .ei-ranking-review-button.e-btn:hover {
+            border-color: #2563eb !important;
+            color: #ffffff !important;
+            background: #2563eb !important;
+        }
+
+    /* Ranking review dialog */
+
+    .ei-ranking-review-dialog.e-dialog {
+        border: 0 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 22px 60px rgba(20, 12, 40, 0.22) !important;
+        overflow: hidden !important;
+    }
+
+    .ei-ranking-review-dialog
+    .e-dlg-header-content {
+        padding: 16px 18px !important;
+        border-bottom: 1px solid #ebeef3 !important;
+        background: linear-gradient( 135deg, var(--ei-purple-100), #ffffff 70%) !important;
+    }
+
+    .ei-ranking-review-dialog
+    .e-dlg-content {
+        padding: 18px !important;
+        background: #fbfbfe !important;
+    }
+
+    .ei-review-dialog-header {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        gap: 10px;
+    }
+
+    .ei-review-dialog-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        color: #ffffff;
+        background: var(--ei-purple-700);
+    }
+
+    .ei-review-dialog-header > div {
+        display: grid;
+        min-width: 0;
+        gap: 3px;
+    }
+
+    .ei-review-dialog-header strong {
+        color: #20263e;
+        font-size: 0.85rem;
+        font-weight: 900;
+    }
+
+    .ei-review-dialog-header span {
+        color: #667085;
+        font-size: 0.65rem;
+    }
+
+    .ei-review-dialog-content {
+        display: grid;
+        gap: 14px;
+    }
+
+    .ei-review-risk-summary {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px;
+        border: 1px solid #e7e9f1;
+        border-radius: 11px;
+        background: #ffffff;
+    }
+
+        .ei-review-risk-summary > div:last-child {
+            display: grid;
+            gap: 3px;
+        }
+
+            .ei-review-risk-summary > div:last-child > span {
+                color: #98a2b3;
+                font-size: 0.62rem;
+                font-weight: 750;
+            }
+
+            .ei-review-risk-summary > div:last-child > strong {
+                color: #20263e;
+                font-size: 0.9rem;
+                font-weight: 900;
+            }
+
+            .ei-review-risk-summary > div:last-child > small {
+                color: #667085;
+                font-size: 0.62rem;
+            }
+
+    .ei-review-metric-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+        .ei-review-metric-grid > div {
+            display: grid;
+            gap: 4px;
+            padding: 11px 12px;
+            border: 1px solid #e7e9f1;
+            border-radius: 9px;
+            background: #ffffff;
+        }
+
+        .ei-review-metric-grid span {
+            color: #98a2b3;
+            font-size: 0.58rem;
+            font-weight: 750;
+            text-transform: uppercase;
+        }
+
+        .ei-review-metric-grid strong {
+            color: #344054;
+            font-size: 0.75rem;
+            font-weight: 850;
+        }
+
+    .ei-review-explanation,
+    .ei-review-governance-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px;
+        border: 1px solid #ddd6fe;
+        border-radius: 10px;
+        background: #f5f3ff;
+    }
+
+        .ei-review-explanation > span,
+        .ei-review-governance-note > span {
+            color: var(--ei-purple-700);
+            font-size: 15px !important;
+        }
+
+        .ei-review-explanation > div {
+            display: grid;
+            gap: 4px;
+        }
+
+        .ei-review-explanation strong {
+            color: #4c1d95;
+            font-size: 0.68rem;
+            font-weight: 850;
+        }
+
+        .ei-review-explanation p,
+        .ei-review-governance-note p {
+            margin: 0;
+            color: #5b4b75;
+            font-size: 0.65rem;
+            line-height: 1.5;
+        }
+
+    .ei-review-governance-note {
+        border-color: #b2ddff;
+        background: #eff8ff;
+    }
+
+        .ei-review-governance-note > span {
+            color: #175cd3;
+        }
+
+        .ei-review-governance-note p {
+            color: #344054;
+        }
+
+    @@media (max-width: 900px) {
+        .ei-review-metric-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .ei-scatter-panel,
+    .ei-milestone-panel,
+    .ei-recommendation-panel,
+    .ei-driver-panel {
+        overflow: hidden;
+    }
+
+    .ei-milestone-list,
+    .ei-recommendation-list,
+    .ei-driver-list {
+        display: grid;
+        gap: 9px;
+        padding: 8px 16px 16px;
+    }
+
+    .ei-milestone-row {
+        display: grid;
+        grid-template-columns: minmax(105px, 0.85fr) minmax(130px, 1.35fr) auto;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .ei-milestone-name {
+        display: grid;
+        min-width: 0;
+    }
+
+        .ei-milestone-name strong {
+            overflow: hidden;
+            color: #344054;
+            font-size: 0.72rem;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ei-milestone-name span {
+            margin-top: 2px;
+            color: #98a2b3;
+            font-size: 0.64rem;
+        }
+
+    .ei-milestone-track {
+        position: relative;
+        height: 8px;
+        border-radius: 999px;
+        background: #eef0f6;
+    }
+
+    .ei-milestone-today {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        left: 18%;
+        width: 1px;
+        background: #3b82f6;
+    }
+
+    .ei-milestone-bar {
+        position: absolute;
+        top: 1px;
+        left: var(--timeline-left);
+        width: var(--timeline-width);
+        min-width: 9px;
+        height: 6px;
+        border-radius: 999px;
+    }
+
+    .ei-risk-pill {
+        min-width: 55px;
+        padding: 4px 7px;
+    }
+
+    .risk-critical {
+        color: #b42318;
+        background: #fee4e2;
+    }
+
+    .risk-high {
+        color: #c2410c;
+        background: #ffedd5;
+    }
+
+    .risk-moderate {
+        color: #a16207;
+        background: #fef9c3;
+    }
+
+    .risk-low {
+        color: #047857;
+        background: #d1fae5;
+    }
+
+    .ei-milestone-bar.risk-critical {
+        background: #ef4444;
+    }
+
+    .ei-milestone-bar.risk-high {
+        background: #f97316;
+    }
+
+    .ei-milestone-bar.risk-moderate {
+        background: #eab308;
+    }
+
+    .ei-milestone-bar.risk-low {
+        background: #22c55e;
+    }
+
+    .ei-recommendation-item {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: start;
+        padding: 10px;
+        border: 1px solid #edf0f6;
+        border-radius: 11px;
+        background: #fcfcfe;
+    }
+
+        .ei-recommendation-item:hover {
+            border-color: #d9ccff;
+            background: #fbf9ff;
+        }
+
+    .ei-recommendation-icon {
+        display: grid;
+        place-items: center;
+        width: 29px;
+        height: 29px;
+        border-radius: 9px;
+        color: #7c3aed;
+        background: #f3e8ff;
+    }
+
+    .ei-recommendation-item strong {
+        display: block;
+        color: #344054;
+        font-size: 0.72rem;
+    }
+
+    .ei-recommendation-item p {
+        margin: 3px 0 0;
+        color: #667085;
+        font-size: 0.66rem;
+        line-height: 1.35;
+    }
+
+    .ei-priority-chip {
+        padding: 4px 7px;
+        color: #b42318;
+        background: #fee4e2;
+    }
+
+    .ei-driver-row {
+        display: grid;
+        grid-template-columns: minmax(110px, 0.95fr) minmax(100px, 1.4fr) 42px;
+        align-items: center;
+        gap: 9px;
+        color: #475467;
+        font-size: 0.7rem;
+    }
+
+    .ei-driver-track {
+        height: 6px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #eef0f5;
+    }
+
+        .ei-driver-track i {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #7c3aed, #4f46e5);
+        }
+
+    .ei-driver-row strong {
+        color: #344054;
+        font-size: 0.68rem;
+        text-align: right;
+    }
+
+    .ei-empty-mini {
+        padding: 18px 12px;
+        border: 1px dashed #d8dce8;
+        border-radius: 10px;
+        color: #667085;
+        font-size: 0.75rem;
+        text-align: center;
+    }
+
+    @@media (max-width: 1500px) {
+        .ei-kpi-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .ei-main-layout {
+            grid-template-columns: minmax(0, 1.65fr) minmax(310px, 0.9fr);
+        }
+
+        .ei-chart-row {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (max-width: 1100px) {
+        .ei-page-header {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .ei-header-actions {
+            width: 100%;
+            justify-content: flex-start;
+        }
+
+        .ei-filter-shell {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .ei-main-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .ei-insight-column {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .ei-insight-column {
+            position: static;
+            top: auto;
+            max-height: none;
+            overflow: visible;
+            padding-right: 0;
+        }
+    }
+
+    @@media (max-width: 760px) {
+        .ei-page {
+            padding: 14px;
+        }
+
+        .ei-kpi-grid,
+        .ei-filter-shell,
+        .ei-insight-column {
+            grid-template-columns: 1fr;
+        }
+
+        .ei-update-meta {
+            width: 100%;
+        }
+
+        .ei-kpi-card {
+            min-height: 92px;
+        }
+
+        .ei-milestone-row {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 8px !important;
+            padding-right: 3px !important;
+        }
+    }
+
+    .content {
+        flex: 1;
+        overflow: auto !important;
+        padding: 0;
+        background: #f7f8fa;
+    }
+    .ei-scatter-panel {
+        min-width: 0;
+        overflow: hidden;
+    }
+
+
+</style>

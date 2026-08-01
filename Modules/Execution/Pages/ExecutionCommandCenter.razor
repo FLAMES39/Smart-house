@@ -1,0 +1,46 @@
+@page "/execution/command-center"
+@using Microsoft.AspNetCore.Components.Web
+@using SmartHouse.Modules.Execution.Application.Models
+@using SmartHouse.Modules.Execution.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Grids
+@using SmartHouse.Modules.Execution.Components.Common
+@inherits ExecutionCommandCenterBase
+
+<PageTitle>Execution Command Center</PageTitle>
+<div class="stage12-page">
+    <header class="stage12-page-header"><div><h1>Execution Command Center</h1><p>Manage task execution with version-safe enterprise commands.</p></div>
+        <SfButton CssClass="e-primary" Disabled="@(!CanRefresh)" OnClick="ReloadAsync">Refresh</SfButton>
+    </header>
+
+    <WorkspaceStateView State="LoadState" Error="Error" OnRetry="ReloadAsync" EmptyTitle="No execution tasks" />
+    @if (LoadState == WorkspaceLoadState.Ready)
+    {
+        <div class="stage12-toolbar">
+            <SfButton Disabled="@(!CanStart)" OnClick="StartSelectedAsync">Start</SfButton>
+            <SfButton Disabled="@(!CanRecordProgress)" OnClick="OpenProgressDialog">Record progress</SfButton>
+            <SfButton Disabled="@(!CanSubmitVerification)" OnClick="SubmitSelectedForVerificationAsync">Submit for verification</SfButton>
+            <SfButton Disabled="@(!CanPause)" OnClick="PauseSelectedAsync">Pause</SfButton>
+            <SfButton Disabled="@(!CanResume)" OnClick="ResumeSelectedAsync">Resume</SfButton>
+            <SfButton Disabled="@(!CanBlock)" OnClick="BlockSelectedAsync">Block</SfButton>
+            <SfButton Disabled="@(!CanUnblock)" OnClick="UnblockSelectedAsync">Unblock</SfButton>
+            <SfButton Disabled="@(!CanCancel)" OnClick="CancelSelectedAsync">Cancel</SfButton>
+            <SfButton Disabled="@(!CanRestore)" OnClick="RestoreSelectedAsync">Restore</SfButton>
+        </div>
+        <SfGrid TValue="Stage12TaskRow" DataSource="Rows" AllowSorting="true" AllowFiltering="true" AllowPaging="true" Height="560">
+            <GridEvents TValue="Stage12TaskRow" RowSelected="OnRowSelected"></GridEvents>
+            <GridPageSettings PageSize="25"></GridPageSettings>
+            <GridColumns>
+                <GridColumn Field=@nameof(Stage12TaskRow.TaskId) HeaderText="Task" Width="90"></GridColumn>
+                <GridColumn Field=@nameof(Stage12TaskRow.Name) HeaderText="Task name" Width="250"></GridColumn>
+                <GridColumn Field=@nameof(Stage12TaskRow.Progress) HeaderText="Progress" Format="N2" Width="110"></GridColumn>
+                <GridColumn Field=@nameof(Stage12TaskRow.State) HeaderText="State" Width="130"></GridColumn>
+                <GridColumn Field=@nameof(Stage12TaskRow.Phase) HeaderText="Phase" Width="130"></GridColumn>
+                <GridColumn Field=@nameof(Stage12TaskRow.VerificationStatus) HeaderText="Verification" Width="140"></GridColumn>
+                <GridColumn Field=@nameof(Stage12TaskRow.Version) HeaderText="Version" Width="100"></GridColumn>
+                <GridColumn Field=@nameof(Stage12TaskRow.EndDate) HeaderText="End date" Type="ColumnType.Date" Format="d" Width="120"></GridColumn>
+            </GridColumns>
+        </SfGrid>
+        <ExecutionValidationIssues Issues="Issues" />
+    }
+</div>

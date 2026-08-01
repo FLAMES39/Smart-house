@@ -1,0 +1,57 @@
+﻿<div class="resource-accordion-card">
+    <div class="resource-accordion-header" @onclick="OnHeaderClicked">
+        <div class="resource-accordion-icon">
+            <i class="@IconCss"></i>
+        </div>
+
+        <div class="resource-accordion-title">
+            <span>@Title</span>
+
+            <span class="resource-accordion-actions">
+                @if (ShowEditButton)
+                {
+                    <button type="button"
+                            class="resource-review-edit-btn"
+                            title="Edit"
+                            @onclick:stopPropagation="true"
+                            @onclick="OnEditClicked">
+                        <i class="fa fa-edit"></i>
+                    </button>
+                }
+
+                <i class="fa @(Expanded ? "fa-chevron-up" : "fa-chevron-down") resource-accordion-arrow"></i>
+            </span>
+        </div>
+    </div>
+
+    @if (Expanded)
+    {
+        <div class="@(CompactBody ? "resource-accordion-body compact" : "resource-accordion-body")">
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string KeyName { get; set; } = string.Empty;
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string IconCss { get; set; } = string.Empty;
+    [Parameter] public bool Expanded { get; set; }
+    [Parameter] public bool CompactBody { get; set; }
+    [Parameter] public bool ShowEditButton { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public EventCallback<string> OnToggle { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
+
+    private Task OnHeaderClicked()
+    {
+        return OnToggle.InvokeAsync(KeyName);
+    }
+
+    private Task OnEditClicked()
+    {
+        return OnEdit.InvokeAsync();
+    }
+}

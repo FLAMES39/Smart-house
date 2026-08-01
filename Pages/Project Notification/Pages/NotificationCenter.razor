@@ -1,0 +1,1916 @@
+﻿@page "/project-notifications"
+@using MudBlazor
+@using SmartHouse.Modules.Security.Authorization.Rights.Services
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Layouts
+@using SmartHouse.Modules.Security.Authentication.Notifications.Dtos
+@using Syncfusion.Blazor.RichTextEditor
+@using Syncfusion.Blazor.SplitButtons
+@inject PermissionHelper _permissionHelper
+
+<div class="notification-center-page">
+
+    <div class="notification-topbar">
+        <div class="notification-top-left-zone">
+            <div class="notification-title-block">
+                <MudIcon Icon="@Icons.Material.Filled.NotificationsActive"
+                         Class="notification-title-icon" />
+                <div>
+                    <h2>Notifications</h2>
+                </div>
+            </div>
+
+            <div class="notification-search-wrapper">
+                <SfTextBox Placeholder="Search notifications, resources, category..."
+                           Value="@SearchText"
+                           Input="OnSearchInputAsync"
+                           CssClass="notification-search-input"
+                           FloatLabelType="FloatLabelType.Never" />
+            </div>
+
+            <SfButton CssClass="@UnreadFilterButtonCss"
+                      OnClick="ToggleUnreadFilterAsync">
+                <i class="fa-solid fa-envelope-open-text"></i>
+                Unread
+                <span class="notification-count-pill">@UnreadCount</span>
+            </SfButton>
+        </div>
+
+        <div class="notification-top-right-zone">
+            @* <SfButton CssClass="notification-refresh-button"
+                      OnClick="RefreshAsync">
+                <i class="fa-solid fa-rotate-right"></i>
+                Refresh
+            </SfButton> *@
+            @if (IsNotificationAdmin)
+            {
+                <SfButton CssClass="notification-new-button"
+                          OnClick="OpenCreateNotificationAsync">
+                    <i class="fa-solid fa-plus"></i>
+                    New
+                </SfButton>
+            }
+            else
+            {
+                <SfButton CssClass="notification-new-button"
+                          OnClick="OpenComposeMessageAsync">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    New
+                </SfButton>
+            }
+        </div>
+    </div>
+    @if (IsLoading)
+    {
+        <div class="notification-loading-panel">
+            <div class="notification-loader"></div>
+            <span>Loading notification center...</span>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="notification-error-panel">
+            <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" />
+            <span>@ErrorMessage</span>
+        </div>
+    }
+    else
+    {
+        <SfSplitter Height="calc(100vh - 150px)" Width="100%" CssClass="notification-outlook-splitter">
+            <SplitterPanes>
+
+                <SplitterPane Size="@ResourcePaneSize"
+                              Min="380px"
+                              Max="380px"
+                              Collapsible="false">
+                    <ContentTemplate>
+                        <div class="resource-navigation-panel">
+                            <div class="resource-panel-toolbar">
+                                <button type="button"
+                                        class="resource-dashboard-toggle"
+                                        title="Toggle resources"
+                                        @onclick="ToggleResourcePanelAsync">
+                                    <i class="fa-solid fa-list-ul"></i>
+                                </button>
+
+                                @if (IsResourcePanelExpanded)
+                                {
+                                    <div class="resource-panel-title">
+                                        <strong>Resources</strong>
+                                        <span>@FilteredResources.Count resource(s)</span>
+                                    </div>
+                                }
+                            </div>
+                            @if (IsResourcePanelExpanded)
+                            {
+                                @if (IsNotificationAdmin)
+                                {
+                                    <!-- existing admin avatar strip + card list — NO CHANGE -->
+                             
+                                        <div class="resource-panel-search">
+                                            <SfTextBox Placeholder="Search resource..."
+                                                       Value="@ResourceSearchText"
+                                                       Input="OnResourceSearchInputAsync"
+                                                       CssClass="resource-search-input" />
+                                        </div>
+
+                                        <div class="resource-avatar-strip">
+                                            @foreach (var resource in FilteredResources)
+                                            {
+                                                <button type="button"
+                                                        class="@GetResourceAvatarCss(resource)"
+                                                        title="@resource.ResourceName"
+                                                        @onclick="() => SelectResourceAsync(resource)">
+                                                    @if (resource.HasPicture)
+                                                    {
+                                                        <img src="@GetResourceImageSource(resource)" alt="@resource.ResourceName" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <span>@GetInitials(resource.ResourceName)</span>
+                                                    }
+
+                                                    <small>@ShortenName(resource.ResourceName)</small>
+                                                </button>
+                                            }
+                                        </div>
+
+                                        <div class="resource-card-list">
+                                            @foreach (var resource in FilteredResources)
+                                            {
+                                                <button type="button"
+                                                        class="@GetResourceCardCss(resource)"
+                                                        @onclick="() => SelectResourceAsync(resource)">
+                                                    <div class="resource-card-avatar">
+                                                        @if (resource.HasPicture)
+                                                        {
+                                                            <img src="@GetResourceImageSource(resource)" alt="@resource.ResourceName" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@GetInitials(resource.ResourceName)</span>
+                                                        }
+                                                    </div>
+
+                                                    <div class="resource-card-content">
+                                                        <strong>@resource.ResourceName</strong>
+                                                        <span>@GetLastSubject(resource)</span>
+                                                        <small>@resource.LastChannelSummary</small>
+                                                    </div>
+
+                                                    <div class="@resource.StatusCssClass"></div>
+                                                </button>
+                                            }
+                                        </div>
+                                    
+                                }
+                                else
+                                {
+                                    <!-- RESOURCE VIEW: only themselves -->
+                                    <div class="resource-avatar-strip">
+                                        @if (CurrentResourceProfile is not null)
+                                        {
+                                            var resource = CurrentResourceProfile;
+                                            <button type="button"
+                                                    class="@GetResourceAvatarCss(resource)"
+                                                    title="@resource.ResourceName"
+                                                    @onclick="() => SelectResourceAsync(resource)">
+                                                @if (resource.HasPicture)
+                                                {
+                                                    <img src="@GetResourceImageSource(resource)" alt="@resource.ResourceName" />
+                                                }
+                                                else
+                                                {
+                                                    <span>@GetInitials(resource.ResourceName)</span>
+                                                }
+                                                <small>@ShortenName(resource.ResourceName)</small>
+                                            </button>
+                                        }
+                                    </div>
+
+                                    <div class="resource-card-list">
+                                        @if (CurrentResourceProfile is not null)
+                                        {
+                                            var resource = CurrentResourceProfile;
+
+                                            <div class="@GetResourceShellCss(resource)">
+
+                                                <button type="button"
+                                                        class="resource-list-card-inner"
+                                                        @onclick="() => SelectResourceAsync(resource)">
+
+                                                    <div class="resource-card-avatar">
+                                                        @if (resource.HasPicture)
+                                                        {
+                                                            <img src="@GetResourceImageSource(resource)" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@GetInitials(resource.ResourceName)</span>
+                                                        }
+                                                    </div>
+
+                                                    <div class="resource-card-content">
+                                                        <strong>@resource.ResourceName</strong>
+                                                        <span>@GetLastSubject(resource)</span>
+                                                        <small>@resource.LastChannelSummary</small>
+                                                    </div>
+
+                                                    <div class="@resource.StatusCssClass"></div>
+                                                </button>
+
+                                                @if (SelectedResource?.ResourceId == resource.ResourceId)
+                                                {
+                                                    <div class="resource-mailbox-folders">
+                                                        <button class="@GetMailboxCss(NotificationMailboxFolders.Inbox)"
+                                                                @onclick='() => SelectMailboxAsync(NotificationMailboxFolders.Inbox)'>
+                                                            <i class="fa-solid fa-inbox"></i>
+                                                            Inbox
+                                                            <span class="mailbox-badge">@GetMailboxCount(NotificationMailboxFolders.Inbox)</span>
+                                                        </button>
+
+                                                        <button class="@GetMailboxCss(NotificationMailboxFolders.Sent)"
+                                                                @onclick='() => SelectMailboxAsync(NotificationMailboxFolders.Sent)'>
+                                                            <i class="fa-solid fa-plane"></i>
+                                                            Sent
+                                                            <span class="mailbox-badge">@GetMailboxCount(NotificationMailboxFolders.Sent)</span>
+                                                        </button>
+
+                                                        <button class="@GetMailboxCss(NotificationMailboxFolders.Draft)"
+                                                                @onclick='() => SelectMailboxAsync(NotificationMailboxFolders.Draft)'>
+                                                            <i class="fa-solid fa-file-pen"></i>
+                                                            Drafts
+                                                            <span class="mailbox-badge">@GetMailboxCount(NotificationMailboxFolders.Draft)</span>
+                                                        </button>                                 
+
+               
+                                                        @* <button class="@GetMailboxCss("Deleted")" @onclick='() => SelectMailboxAsync("Deleted")'>
+                                                            <i class="fa-solid fa-trash-can"></i> Deleted
+                                                        </button> *@
+                                                        <button class="@GetMailboxCss(NotificationMailboxFolders.Deleted)"
+                                                                @onclick='() => SelectMailboxAsync(NotificationMailboxFolders.Deleted)'>
+                                                            <i class="fa-solid fa-trash-can"></i>
+                                                            Deleted
+                                                            <span class="mailbox-badge">@GetMailboxCount(NotificationMailboxFolders.Deleted)</span>
+                                                        </button>
+                                                        <button class="@GetMailboxCss(NotificationMailboxFolders.Junk)"
+                                                                @onclick='() => SelectMailboxAsync(NotificationMailboxFolders.Junk)'>
+                                                            <i class="fa-solid fa-ban"></i>
+                                                            Junk
+                                                            <span class="mailbox-badge">@GetMailboxCount(NotificationMailboxFolders.Junk)</span>
+                                                        </button>
+                                                        @* <button class="@GetMailboxCss("Junk")" @onclick='() => SelectMailboxAsync("Junk")'>
+                                                            <i class="fa-solid fa-ban"></i> Junk
+                                                        </button> *@
+                                                    </div>
+                                                }
+
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </ContentTemplate>
+                </SplitterPane>
+
+                <SplitterPane Size="400px" Min="400px" Max="400px" Collapsible="false">
+                    <ContentTemplate>
+                        <div class="notification-list-panel">
+
+                            <div class="notification-list-header">
+                                <div>
+                                    <h3>@SelectedMailbox</h3>
+                                    <span>@InboxItems.Count item(s)</span>
+                                </div>
+
+                                <div class="notification-list-actions">
+                                    @if (IsAdminViewingSpecificResource)
+                                    {
+                                        <SfButton 
+                                               CssClass="admin-return-global-button"
+                                                OnClick="ReturnToAdminGlobalViewAsync">
+                                            <i class="fa-solid fa-arrow-left"></i>
+                                            All
+                                        </SfButton>
+                                    }
+                                    <SfDropDownButton CssClass="notification-header-icon-button notification-filter-type"
+                                                      IconCss="fa-solid fa-layer-group">
+                                        <DropDownMenuItems>
+                                            <DropDownMenuItem Text="All" IconCss="fa-regular fa-envelope" />
+                                            <DropDownMenuItem Text="Unread" IconCss="fa-regular fa-envelope-open" />
+                                            <DropDownMenuItem Text="Flagged" IconCss="fa-regular fa-flag" />
+                                        </DropDownMenuItems>
+                                        <DropDownButtonEvents ItemSelected="OnInboxFilterMenuSelectedAsync" />
+                                    </SfDropDownButton>
+
+                                    <SfDropDownButton CssClass="notification-header-icon-button notification-filter-date"
+                                                      IconCss="fa-solid fa-filter">
+                                        <DropDownMenuItems>
+                                            <DropDownMenuItem Text="Today" />
+                                            <DropDownMenuItem Text="Yesterday" />
+                                            <DropDownMenuItem Text="Last week" />
+                                            <DropDownMenuItem Text="Last month" />
+                                            <DropDownMenuItem Text="Last year" />
+                                        </DropDownMenuItems>
+                                        <DropDownButtonEvents ItemSelected="OnDateFilterMenuSelectedAsync" />
+                                    </SfDropDownButton>
+
+                                    <SfDropDownButton CssClass="notification-header-icon-button notification-filter-sort"
+                                                      IconCss="fa-solid fa-arrow-down-wide-short">
+                                        <DropDownMenuItems>
+                                            <DropDownMenuItem Text="Date" />
+                                            <DropDownMenuItem Text="From" />
+                                            <DropDownMenuItem Text="Category" />
+                                            <DropDownMenuItem Text="Subject" />
+                                            <DropDownMenuItem Text="Newest on top" />
+                                            <DropDownMenuItem Text="Oldest on top" />
+                                        </DropDownMenuItems>
+                                        <DropDownButtonEvents ItemSelected="OnSortMenuSelectedAsync" />
+                                    </SfDropDownButton>
+                                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Class="notification-filter-more"
+                                             Dense="true" IconColor="Color.Success"
+                                             AnchorOrigin="Origin.BottomRight"
+                                             TransformOrigin="Origin.TopRight">
+                                        <MudMenuItem Icon="@Icons.Material.Filled.MarkEmailRead" IconColor="Color.Success"
+                                                     OnClick="ToggleUnreadFilterAsync">
+                                            Show unread only
+                                        </MudMenuItem>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.Refresh" IconColor="Color.Info"
+                                                     OnClick="RefreshAsync">
+                                            Refresh
+                                        </MudMenuItem>
+                                    </MudMenu>
+                                </div>
+                            </div>
+                            <div class="notification-card-list">
+                                @if (InboxItems.Count == 0)
+                                {
+                                    <div class="notification-empty-list">
+                                        <MudIcon Icon="@Icons.Material.Filled.MarkEmailRead" Color="Color.Secondary" />
+                                        <strong>No notifications found</strong>
+                                        <span>Try changing your search or filter.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    @foreach (var item in InboxItems)
+                                    {
+                                        <button type="button"
+                                                class="@GetInboxCardCss(item)"
+                                                @onclick="() => SelectNotificationAsync(item)">
+
+                                            <div class="notification-modern-card">
+
+                                                <div class="notification-modern-header">
+
+                                                    <div class="notification-modern-category">
+
+                                                        <i class="fa-solid fa-bullhorn"></i>
+
+                                                        <span>
+                                                            @item.CategoryName
+                                                        </span>
+
+                                                    </div>
+
+                                                    <div class="notification-modern-time">
+                                                        @item.DisplayDate
+                                                    </div>
+
+                                                </div>
+
+                                                <div class="notification-modern-subject">
+                                                    @item.Subject
+                                                </div>
+
+                                                <div class="notification-modern-preview">
+                                                    @item.BodyPreview
+                                                </div>
+
+                                                @if (item.HasAttachment)
+                                                {
+                                                    <div class="notification-modern-footer">
+
+                                                        <div class="notification-attachment-chip">
+                                                            <i class="fa-solid fa-paperclip"></i>
+                                                            Attachment
+                                                        </div>
+
+                                                    </div>
+                                                }
+
+                                            </div>
+
+                                        </button>
+                                    }
+                                    }
+                            </div>
+                        </div>
+                    </ContentTemplate>
+                </SplitterPane>
+
+                <SplitterPane Min="460px" Collapsible="true">
+                    <ContentTemplate>
+                        <div class="notification-reader-panel">
+
+                            @if (SelectedNotification is null)
+                            {
+                                <div class="notification-reader-empty">
+                                    <MudIcon Icon="@Icons.Material.Filled.Drafts" Color="Color.Secondary"/>
+                                    <MudText Style="font-weight:900; font-size:18px;">Select a notification</MudText>
+                                    <span>Choose an item from the list to preview its full content.</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="notification-reader-card">
+
+                                    <div class="notification-reader-titlebar">
+                                        @* <h2>@SelectedNotification.Subject</h2> *@
+                                        <h2>@(RootThreadMessage?.Subject ?? SelectedNotification.Subject)</h2>
+                                        <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                                                 Dense="true"
+                                                 AnchorOrigin="Origin.BottomRight"
+                                                 TransformOrigin="Origin.TopRight">
+                                            @if (CanReplySelected())
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Reply"
+                                                             OnClick="ReplySelectedMessageAsync">
+                                                    Reply
+                                                </MudMenuItem>
+                                            }
+
+                                            @if (CanForwardSelected())
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Forward"
+                                                             OnClick="ForwardSelectedMessageAsync">
+                                                    Forward
+                                                </MudMenuItem>
+                                            }
+
+                                            @if (CanEditSelected())
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                             OnClick="EditSelectedNotificationAsync">
+                                                    Edit
+                                                </MudMenuItem>
+                                            }
+
+                                            <MudMenuItem Icon="@Icons.Material.Filled.MarkEmailRead"
+                                                         OnClick="MarkSelectedAsUnreadAsync">
+                                                Mark as unread
+                                            </MudMenuItem>
+
+                                            @if (CanDeleteSelected())
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                             OnClick="DismissSelectedNotificationAsync">
+                                                    Delete / Dismiss
+                                                </MudMenuItem>
+                                            }
+                                        </MudMenu>
+
+                                    </div>
+
+                                    <div class="notification-reader-meta">
+                                        <div>
+                                            <span>From:</span>
+                                            <strong>@SelectedNotification.CreatedBy</strong>
+                                        </div>
+
+                                        <div>
+                                            <span>To:</span>
+                                            <strong>@SelectedNotification.TargetScopeName</strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Date:</span>
+                                            <strong>@FormatDate(SelectedNotification.CreatedDate)</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="notification-reader-divider"></div>
+
+                                    <div class="notification-reader-body">
+                                        @((MarkupString)(RootThreadMessage?.BodyHtml ?? SelectedNotification.BodyHtml))
+                                    </div>
+
+                                    @* @if (!string.IsNullOrWhiteSpace(SelectedNotification.AttachmentName)) *@
+                                    @if (!string.IsNullOrWhiteSpace(DisplayAttachmentName))
+                                    {
+                                        <div class="notification-attachment-card">
+                                            <div class="@GetAttachmentIconCss(DisplayAttachmentName, DisplayAttachmentContentType)">
+                                                <i class="@GetAttachmentIcon(DisplayAttachmentName, DisplayAttachmentContentType)"></i>
+                                                <span>@GetAttachmentExtension(DisplayAttachmentName, DisplayAttachmentContentType)</span>
+                                            </div>
+
+                                            <div class="notification-attachment-info">
+                                                <strong>
+                                                    @DisplayAttachmentName
+                                               </strong>
+                                                <span>@DisplayAttachmentContentType</span>
+                                            </div>
+
+                                            <SfButton CssClass="attachment-view-button"
+                                                      OnClick="OpenAttachmentAsync">
+                                                <i class="fa-solid fa-eye"></i>
+                                            </SfButton>
+                                        </div>
+                                    }
+                                    @if (ConversationThread.Count > 1)
+                                    {
+                                        <div class="conversation-thread-wrapper">
+                                            @foreach (var message in ConversationThread.OrderBy(x => x.CreatedDate))
+                                            {
+                                                @* if (string.Equals(message.MessageId, SelectedNotification.NotificationId, StringComparison.OrdinalIgnoreCase))
+                                                    continue; *@
+                                                if (RootThreadMessage is not null &&
+                                                string.Equals(message.MessageId, RootThreadMessage.MessageId, StringComparison.OrdinalIgnoreCase))
+                                                    continue;
+                                                <div class="conversation-thread-message outlook-thread-message">
+
+                                                    <div class="thread-sender-avatar">
+                                                        @GetInitials(message.SenderResourceName)
+                                                    </div>
+
+                                                    <div class="thread-message-content">
+
+                                                        <div class="thread-message-top">
+                                                            <div class="thread-message-identity" style="margin-bottom:1rem;">
+                                                                <strong>@message.SenderResourceName</strong>
+
+                                                                <span>
+                                                                    To: @SelectedNotification.CreatedBy
+                                                                </span>
+
+                                                                <small>
+                                                                    Subject: @message.Subject
+                                                                </small>
+                                                            </div>
+
+                                                            <div class="thread-message-actions">
+                                                                <SfButton CssClass="thread-icon-button"
+                                                                          title="Forward"
+                                                                          OnClick="ForwardSelectedMessageAsync">
+                                                                    <i class="fa-solid fa-share"></i>
+                                                                </SfButton>
+
+                                                                <span class="thread-message-date">
+                                                                    @FormatDate(message.CreatedDate)
+                                                                </span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="conversation-thread-body">
+                                                            @((MarkupString)message.BodyHtml)
+                                                        </div>
+
+                                                        @if (message.HasAttachment)
+                                                        {
+                                                            <div class="thread-attachment-chip">
+                                                                <i class="fa-solid fa-paperclip"></i>
+                                                                Attachment
+                                                            </div>
+                                                        }
+
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                    @if (!IsInlineReplyOpen && SelectedNotification is not null && (CanReplySelected() || CanForwardSelected()))
+                                    {
+                                        <div class="notification-reader-reply-actions">
+                                            @if (CanReplySelected())
+                                            {
+                                                <SfButton CssClass="reader-reply-button"
+                                                          OnClick="ReplySelectedMessageAsync">
+                                                    <i class="fa-solid fa-reply"></i>
+                                                    Reply
+                                                </SfButton>
+                                            }
+
+                                            @if (CanForwardSelected())
+                                            {
+                                                <SfButton CssClass="reader-forward-button"
+                                                          OnClick="ForwardSelectedMessageAsync">
+                                                    <i class="fa-solid fa-share"></i>
+                                                    Forward
+                                                </SfButton>
+                                            }
+                                        </div>
+                                    }
+
+                                    @if (IsInlineReplyOpen && SelectedNotification is not null)
+                                    {
+                                        <div class="inline-reply-box">
+                                            <div class="inline-reply-header">
+                                                <strong>From: Current resource</strong>
+
+                                                <div class="inline-reply-actions-top">
+                                                    <button type="button" @onclick="CancelInlineReplyAsync">
+                                                        <i class="fa-solid fa-xmark"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div class="inline-reply-recipient">
+                                                <span>To:</span>
+                                                <strong>@SelectedNotification.CreatedBy</strong>
+                                            </div>
+
+                                            <SfRichTextEditor @bind-Value="InlineReplyBodyHtml"
+                                                              Placeholder="Write your reply..."
+                                                              Height="260px">
+                                                <RichTextEditorToolbarSettings Items="@InlineEditorToolbarItems" />
+                                            </SfRichTextEditor>
+
+                                            <div class="inline-reply-footer">
+                                                <SfButton CssClass="compose-send-button"
+                                                          OnClick="SendInlineReplyAsync">
+                                                    <i class="fa-regular fa-paper-plane"></i>
+                                                    Send
+                                                </SfButton>
+
+                                                <SfButton CssClass="compose-save-button"
+                                                          OnClick="CancelInlineReplyAsync">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                    Discard
+                                                </SfButton>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </ContentTemplate>
+                </SplitterPane>
+
+            </SplitterPanes>
+        </SfSplitter>
+    }
+</div>
+<style>
+    .admin-return-global-button {
+        border: none;
+        background: #eef2ff;
+        color: #7c3aed;
+        font-weight: 900;
+        font-size: 12px;
+        border-radius: 8px;
+        padding: 7px 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+    }
+
+        .admin-return-global-button:hover {
+            background: #ede9fe;
+        }
+    .thread-message-identity span, .thread-message-identity small {
+        color: lightslategray;
+        font-size: 14px;
+        font-weight: 700;
+    }
+    .outlook-thread-message {
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr);
+        gap: 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        background: #ffffff;
+        padding: 14px;
+    }
+
+    .thread-sender-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: #e0f2fe;
+        color: #0369a1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+    }
+
+    .thread-message-content {
+        min-width: 0;
+    }
+
+    .thread-message-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .thread-message-identity {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+    }
+
+        .thread-message-identity strong {
+            color: #111827;
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        .thread-message-identity span,
+        .thread-message-identity small {
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+    .thread-message-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+        white-space: nowrap;
+    }
+
+    .thread-icon-button {
+        width: 30px !important;
+        height: 30px !important;
+        min-width: 30px !important;
+        border-radius: 50% !important;
+        background: transparent !important;
+        color: #2563eb !important;
+        border: none !important;
+        padding: 0 !important;
+    }
+
+    .thread-message-date {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .thread-attachment-chip {
+        margin-top: 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border-radius: 8px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 800;
+    }
+    .conversation-thread-wrapper {
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .conversation-thread-message {
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #ffffff;
+        padding: 14px;
+    }
+
+    .conversation-thread-header {
+        display: flex;
+        justify-content: space-between;
+        color: #334155;
+        font-weight: 900;
+        margin-bottom: 10px;
+    }
+
+        .conversation-thread-header span {
+            color: #64748b;
+            font-size: 12px;
+        }
+
+    .conversation-thread-body {
+        color: #111827;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+    .inline-reply-box {
+        margin-top: 18px;
+        border: 1px solid #d1d5db;
+        border-radius: 10px;
+        background: #ffffff;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.10);
+        overflow: hidden;
+    }
+
+    .inline-reply-header {
+        height: 48px;
+        padding: 0 14px;
+        border-bottom: 1px solid #e5e7eb;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #334155;
+    }
+
+    .inline-reply-actions-top button {
+        border: none;
+        background: transparent;
+        color: #64748b;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    .inline-reply-recipient {
+        padding: 12px 14px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        color: #475569;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+        .inline-reply-recipient span {
+            font-weight: 800;
+        }
+
+        .inline-reply-recipient strong {
+            color: #111827;
+        }
+
+    .inline-reply-footer {
+        padding: 12px 14px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    .notification-reader-reply-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+        margin-bottom: 12px;
+    }
+
+    .reader-reply-button,
+    .reader-forward-button {
+        height: 38px !important;
+        border-radius: 8px !important;
+        font-weight: 800 !important;
+        padding: 0 16px !important;
+        background: #ffffff !important;
+        color: #7c3aed !important;
+        border: 1px solid #ddd6fe !important;
+    }
+
+    .notification-reader-reply-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 18px;
+        margin-bottom: 12px;
+    }
+
+    .reader-reply-button,
+    .reader-forward-button {
+        height: 38px !important;
+        border-radius: 8px !important;
+        font-weight: 800 !important;
+        padding: 0 16px !important;
+        background: #ffffff !important;
+        color: #7c3aed !important;
+        border: 1px solid #ddd6fe !important;
+    }
+
+    .reader-forward-button {
+        color: #2563eb !important;
+        border-color: #bfdbfe !important;
+    }
+
+    .mailbox-badge {
+        margin-left: auto;
+        min-width: 20px;
+        height: 14px;
+        padding: 0 7px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .resource-mailbox-folders {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 8px 10px 12px 56px;
+        border-top: 1px solid #dbeafe;
+        background: #eff6ff;
+        animation: folder-slide-in 0.2s ease;
+    }
+
+    .resource-mailbox-folder {
+        width: 100%;
+        height: 3rem;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 0 14px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: #374151;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: left;
+    }
+
+        .resource-mailbox-folder i {
+            width: 18px;
+            min-width: 18px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+    @@keyframes folder-slide-in {
+        from {
+            opacity: 0;
+            transform: translateY(-6px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+
+        .resource-mailbox-folder:hover {
+            background: #f1f5f9;
+        }
+        .resource-card-shell {
+    width: 100%;
+    border: 1px solid #e5e7eb;
+    background: #ffffff;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    overflow: hidden;
+}
+
+.resource-card-shell.selected {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+
+.resource-list-card-inner {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 10px;
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) 12px;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+}
+        .resource-mailbox-folder.active {
+            background: #ede9fe;
+            color: #7c3aed;
+            font-weight: 900;
+        }
+
+        .resource-mailbox-folder i {
+            width: 16px;
+            text-align: center;
+            font-size: 13px;
+        }
+
+    .mailbox-badge {
+        margin-left: auto;
+        background: dimgrey;
+        color: #fff;
+        border-radius: 999px;
+        padding: 1px 7px;
+        font-size: 11px;
+        font-weight: 900;
+    }
+
+    .notification-attachment-info {
+        min-width: 0;
+    }
+
+        .notification-attachment-info strong {
+            display: block;
+            color: #111827;
+            font-size: 13px;
+            font-weight: 900;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .notification-attachment-info span {
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+    .attachment-file-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+    }
+
+        .attachment-file-icon i {
+            font-size: 16px;
+        }
+
+        .attachment-file-icon span {
+            font-size: 9px;
+            font-weight: 900;
+        }
+
+    .attachment-file-pdf {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .attachment-file-word {
+        background: #dbeafe;
+        color: #2563eb;
+    }
+
+    .attachment-file-excel {
+        background: #dcfce7;
+        color: #16a34a;
+    }
+
+    .attachment-file-image {
+        background: #fef3c7;
+        color: #d97706;
+    }
+
+    .attachment-file-generic {
+        background: #e2e8f0;
+        color: #475569;
+    }
+
+    .attachment-view-button {
+        margin-left: auto !important;
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        border-radius: 999px !important;
+        background: #eff6ff !important;
+        color: #2563eb !important;
+        border: 1px solid #bfdbfe !important;
+        padding: 0 !important;
+    }
+
+    .notification-message-card {
+    border: none;
+    background: transparent;
+    padding: 10px;
+    width: 100%;
+    cursor: pointer;
+}
+
+    .notification-modern-card {
+        height: 100%;
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 14px 16px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 2px 10px rgba(15,23,42,.06);
+        transition: all .2s ease;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+
+    }
+
+    .notification-message-card:hover .notification-modern-card {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(15,23,42,.12);
+    }
+
+    .notification-message-card.selected .notification-modern-card {
+        border: 2px solid #7c3aed;
+        background: #faf5ff;
+    }
+
+    .notification-modern-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        flex-shrink: 0;
+    }
+
+    .notification-modern-category {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 800;
+        min-width: 0;
+    }
+
+        .notification-modern-category span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+    ont-weight: 800;
+}
+
+    .notification-modern-time {
+        font-size: 12px;
+        font-weight: 800;
+        color: #94a3b8;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .notification-modern-subject {
+        font-size: 17px;
+        font-weight: 900;
+        color: #111827;
+        margin-bottom: 8px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-shrink: 0;
+    }
+
+    .notification-modern-preview {
+        color: #64748b;
+        font-size: 13px;
+        line-height: 1.45;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        min-height: 38px;
+        max-height: 38px;
+    }
+
+.notification-modern-footer {
+    margin-top: auto;
+    display: flex;
+    gap: 10px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    flex-shrink: 0;
+    padding-top: 10px;
+}
+
+.notification-attachment-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 800;
+    max-width: 100%;
+    white-space: nowrap;
+}
+        .notification-list-actions .notification-filter-type,
+        .notification-list-actions .notification-filter-type .e-btn-icon {
+            color: #7c3aed !important;
+        }
+
+        .notification-list-actions .notification-filter-date,
+        .notification-list-actions .notification-filter-date .e-btn-icon {
+            color: #f59e0b !important;
+        }
+
+        .notification-list-actions .notification-filter-sort,
+        .notification-list-actions .notification-filter-sort .e-btn-icon {
+            color: #2563eb !important;
+        }
+
+        .notification-list-actions .notification-filter-more .mud-icon-root {
+            color: #64748b !important;
+        }
+    .notification-header-icon-button {
+        min-width: 34px !important;
+        width: 34px !important;
+        height: 34px !important;
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+        .notification-header-icon-button .e-caret {
+            display: none !important;
+        }
+
+    /* More Actions */
+    .notification-filter-more {
+        color: #64748b !important;
+    }
+
+    .notification-header-icon-button:hover {
+        background: #f1f5f9 !important;
+        border-radius: 6px !important;
+    }
+
+    .notification-filter-type {
+        color: #7c3aed !important;
+        background: rgba(124,58,237,.10) !important;
+        border-radius: 50% !important;
+    }
+
+    .notification-filter-date {
+        color: #f59e0b !important;
+        background: rgba(245,158,11,.10) !important;
+        border-radius: 50% !important;
+    }
+
+    .notification-filter-sort {
+        color: #2563eb !important;
+        background: rgba(37,99,235,.10) !important;
+        border-radius: 50% !important;
+    }
+    .notification-center-page {
+        height: 100%;
+        width: 100%;
+        background: #f4f6f9;
+        padding: 12px;
+        overflow: hidden;
+    }
+
+    .notification-topbar {
+        height: 68px;
+        display: grid;
+        grid-template-columns: 760px 1fr;
+        gap: 12px;
+        align-items: center;
+        background: #ffffff;
+        border: 1px solid #d9e2ef;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 10px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    .notification-top-left-zone {
+        width: 760px;
+        display: grid;
+        grid-template-columns: 190px 1fr auto;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .notification-top-right-zone {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+
+    .notification-search-input.e-input-group {
+        height: 38px;
+        border-radius: 8px;
+    }
+
+    .notification-title-block {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .notification-title-icon {
+        color: orange;
+        font-size: 28px;
+    }
+
+    .notification-title-block h2 {
+        margin: 0;
+        color: #111827;
+        font-size: 17px;
+        font-weight: 900;
+        letter-spacing: 0.2px;
+    }
+
+    .notification-title-block span {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .notification-search-wrapper {
+        width: 100%;
+    }
+
+    .notification-search-input.e-input-group {
+        height: 38px;
+        border-radius: 8px;
+    }
+    .notification-filter-button,
+    .notification-refresh-button,
+    .notification-new-button {
+        height: 38px;
+        border-radius: 8px !important;
+        font-weight: 800 !important;
+        padding: 0 14px !important;
+    }
+
+    .notification-filter-button {
+        background: #f8fafc !important;
+        color: #334155 !important;
+        border: 1px solid #cbd5e1 !important;
+    }
+
+        .notification-filter-button.active {
+            background: #dbeafe !important;
+            color: #1d4ed8 !important;
+            border-color: #60a5fa !important;
+        }
+
+    .notification-refresh-button {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: #ffffff !important;
+        border-color: var(--sh-table-bg-color, #7c3aed) !important;
+    }
+
+    .notification-new-button {
+        background: #00c853 !important;
+        color: #ffffff !important;
+        border-color: #00c853 !important;
+    }
+
+    .notification-count-pill {
+        background: #ef4444;
+        color: #ffffff;
+        border-radius: 999px;
+        padding: 2px 7px;
+        font-size: 11px;
+        margin-left: 6px;
+    }
+
+    .notification-outlook-splitter {
+        border: 1px solid #d9e2ef;
+        border-radius: 10px;
+        background: #ffffff;
+        overflow: hidden;
+    }
+
+    .resource-navigation-panel,
+    .notification-list-panel,
+    .notification-reader-panel {
+        height: 100%;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    .resource-navigation-panel {
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid #d9e2ef;
+    }
+
+    .resource-panel-toolbar {
+        height: 58px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px;
+        border-bottom: 1px solid #e5e7eb;
+        background: #f8fafc;
+    }
+
+    .resource-dashboard-toggle {
+        width: 38px;
+        height: 38px;
+        border: none;
+        border-radius: 10px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .resource-panel-title {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+        .resource-panel-title strong {
+            color: #111827;
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        .resource-panel-title span {
+            color: forestgreen;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+    .resource-panel-search {
+        padding: 10px;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .resource-avatar-strip {
+        display: flex;
+        gap: 20px;
+        overflow-x: auto;
+        padding: 19px 10px;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .resource-avatar-button {
+        min-width: 72px;
+        border: none;
+        background: transparent;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        color: #334155;
+    }
+
+        .resource-avatar-button img,
+        .resource-avatar-button span {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #e0f2fe;
+            color: #0369a1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            border: 2px solid #cbd5e1;
+        }
+
+        .resource-avatar-button.selected img,
+        .resource-avatar-button.selected span {
+            border-color: var(--sh-table-bg-color, #7c3aed);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15);
+        }
+
+        .resource-avatar-button small {
+            width: 70px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+    .resource-card-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+    }
+
+    .resource-list-card {
+        width: 100%;
+        border: 1px solid #e5e7eb;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 10px;
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr) 12px;
+        align-items: center;
+        gap: 10px;
+        text-align: left;
+        cursor: pointer;
+        margin-bottom: 10px;
+    }
+
+        .resource-list-card:hover,
+        .resource-list-card.selected {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+
+    .resource-card-avatar img,
+    .resource-card-avatar span {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        object-fit: cover;
+        background: #e0f2fe;
+        color: #0369a1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+    }
+
+    .resource-card-content {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+        .resource-card-content strong {
+            color: #111827;
+            font-size: 13px;
+            font-weight: 900;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .resource-card-content span {
+            color: #475569;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .resource-card-content small {
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+    .resource-status-active,
+    .resource-status-pending,
+    .resource-status-rejected,
+    .resource-status-neutral {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+    }
+
+    .resource-status-active {
+        background: #10b981;
+    }
+
+    .resource-status-pending {
+        background: #f59e0b;
+    }
+
+    .resource-status-rejected {
+        background: #ef4444;
+    }
+
+    .resource-status-neutral {
+        background: #94a3b8;
+    }
+
+    .notification-list-panel {
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid #d9e2ef;
+    }
+
+    .notification-list-header {
+        height: 58px;
+        padding: 10px 12px;
+        border-bottom: 1px solid #e5e7eb;
+        background: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .notification-list-header h3 {
+            margin: 0;
+            color: #111827;
+            font-size: 17px;
+            font-weight: 900;
+        }
+
+        .notification-list-header span {
+            color: forestgreen;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+    .notification-card-list {
+        flex: 1;
+        overflow-y: auto;
+        background: #eef4fb;
+        padding: 12px;
+    }
+
+    .notification-message-card {
+        width: 100%;
+        height: 190px;
+        border: none;
+        background: transparent;
+        padding: 0;
+        margin-bottom: 12px;
+        cursor: pointer;
+        text-align: left;
+        display: block;
+    }
+
+
+        .notification-message-card:hover {
+            background: #f1f5f9;
+        }
+
+        .notification-message-card.selected {
+            background: #dbeafe;
+            /* outline: 1px solid #3b82f6; */
+            padding: 10px;
+        }
+
+        .notification-message-card.unread {
+            background: #eff6ff;
+        }
+
+    .notification-unread-line {
+        width: 4px;
+        background: transparent;
+    }
+
+    .notification-message-card.unread .notification-unread-line {
+        background: #2563eb;
+    }
+
+    .notification-card-main {
+        padding: 12px;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .notification-card-title-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+        .notification-card-title-row strong {
+            color: #111827;
+            font-size: 14px;
+            font-weight: 900;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .notification-card-title-row small {
+            color: #2563eb;
+            font-size: 11px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+
+    .notification-card-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .notification-card-main p {
+        margin: 6px 0 0;
+        color: #475569;
+        font-size: 12px;
+        line-height: 1.35;
+        max-height: 34px;
+        overflow: hidden;
+    }
+
+    .notification-reader-panel {
+        overflow-y: auto;
+        background: #ffffff;
+    }
+
+    .notification-reader-empty {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        color: #64748b;
+        gap: 8px;
+    }
+
+        .notification-reader-empty .mud-icon-root {
+            font-size: 56px;
+            color: #cbd5e1;
+        }
+
+        .notification-reader-empty h3 {
+            margin: 0;
+            color: #111827;
+            font-weight: 700;
+        }
+
+    .notification-reader-card {
+        padding: 24px;
+    }
+
+    .notification-reader-titlebar {
+        /* min-height: 58px; */
+        background: lightgrey;
+        color: #ffffff;
+        padding: 2px 6px;
+        border-radius: 8px 8px 0 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .notification-reader-titlebar h2 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 900;
+        }
+
+        .notification-reader-titlebar .mud-icon-root {
+            color: #ffffff;
+        }
+
+    .notification-reader-meta {
+        padding: 16px;
+        border: 1px solid #e5e7eb;
+        border-top: none;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 6px;
+        background: #ffffff;
+    }
+
+        .notification-reader-meta div {
+            display: grid;
+            grid-template-columns: 70px 1fr;
+            gap: 8px;
+        }
+
+        .notification-reader-meta span {
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .notification-reader-meta strong {
+            color: #111827;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+    .notification-reader-divider {
+        height: 1px;
+        background: #e5e7eb;
+        margin: 18px 0;
+    }
+
+    .notification-reader-body {
+        color: #111827;
+        font-size: 14px;
+        line-height: 1.55;
+        min-height: 220px;
+    }
+
+    .notification-attachment-card {
+        margin-top: 22px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 12px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        cursor: pointer;
+        background: #f8fafc;
+    }
+    .notification-attachment-info {
+    flex: 1;
+    min-width: 0;
+    }
+        .notification-attachment-card:hover {
+            background: #eff6ff;
+            border-color: #60a5fa;
+        }
+
+    .attachment-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 8px;
+        background: #dbeafe;
+        color: #2563eb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .notification-attachment-card strong {
+        display: block;
+        color: #111827;
+        font-size: 13px;
+        font-weight: 900;
+    }
+
+    .notification-attachment-card span {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .notification-loading-panel,
+    .notification-error-panel,
+    .notification-empty-list {
+        height: calc(100vh - 160px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 12px;
+        color: #64748b;
+        font-weight: 800;
+    }
+
+    .notification-error-panel {
+        color: #dc2626;
+    }
+
+    .e-dropdown-popup ul {
+        background: white !important;
+    }
+    .notification-loader {
+        width: 34px;
+        height: 34px;
+        border: 4px solid #e5e7eb;
+        border-top-color: var(--sh-table-bg-color, #7c3aed);
+        border-radius: 50%;
+        animation: notification-spin 0.9s linear infinite;
+    }
+
+    .notification-list-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+
+        .notification-header-icon-button:hover {
+            background: #e2e8f0 !important;
+            color: var(--sh-table-bg-color, #7c3aed) !important;
+        }
+
+        .notification-header-icon-button .e-btn-icon {
+            font-size: 15px !important;
+            margin: 0 !important;
+        }
+
+        .notification-header-icon-button .e-caret {
+            display: none !important;
+        }
+
+    @@keyframes notification-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 2px!important;
+            padding-right: 2px !important;
+        }
+    }
+    @@media (min-width: 1200px) {
+        .h3, h3 {
+            font-size: 17px !important;
+        }
+    }
+
+    .mud-typography-body1 {
+        font-size: 16px !important;
+        font-weight: 600 !important;
+    }
+
+
+</style>

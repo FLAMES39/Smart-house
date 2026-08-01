@@ -1,0 +1,403 @@
+﻿@page "/resource/child-creation-approvals"
+
+@using MudBlazor
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+
+@inherits ChildResourceCreationApprovalsBase
+
+<PageTitle>Resource Creation Requests</PageTitle>
+
+<SfToast @ref="_toast" Timeout="4500" ShowCloseButton="true">
+    <ToastPosition X="Right" Y="Top"></ToastPosition>
+</SfToast>
+
+<div class="resource-creation-approval-page">
+    <MudTabs ActivePanelIndex="@_selectedTab"
+             MinimumTabWidth="150px"
+             Elevation="0"
+             Rounded="false"
+             Class="resource-creation-tabs">
+
+        <MudTabPanel Style="text-transform: capitalize;">
+            <TabContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.ListAlt" Size="Size.Small" />
+                    <MudText Typo="Typo.body1">Requests</MudText>
+                </MudStack>
+            </TabContent>
+
+            <ChildContent>
+                <div class="resource-creation-content">
+                    <div class="resource-creation-filter-row">
+                        <SfTextBox Value="@_searchText"
+                                   Placeholder="Search requests..."
+                                   Width="320px"
+                                   CssClass="resource-creation-search"
+                                   Input="OnSearchInputAsync">
+                        </SfTextBox>
+
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Refresh"
+                                   OnClick="LoadPageAsync">
+                            Refresh
+                        </MudButton>
+                    </div>
+
+                    <div class="resource-review-grid">
+                        <SfGrid TValue="ChildResourceCreationListItem"
+                                DataSource="@_filteredAllItems"
+                                AllowPaging="true"
+                                AllowSorting="true"
+                                AllowResizing="true"
+                                EnableHover="true"
+                                GridLines="GridLine.Both"
+                                Height="600px"
+                                Width="100%">
+                            <GridPageSettings PageSize="10"
+                                              PageSizes="@(new int[] { 10, 20, 50 })" />
+
+                            <GridColumns>
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.RequestNo)"
+                                            HeaderText="Request No"
+                                            Width="140" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.ResourceId)"
+                                            HeaderText="Resource ID"
+                                            Width="120"
+                                            TextAlign="TextAlign.Center" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.ResourceName)"
+                                            HeaderText="Resource Name"
+                                            Width="220" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.ProjectCode)"
+                                            HeaderText="Project"
+                                            Width="100"
+                                            TextAlign="TextAlign.Center" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.RequestedByName)"
+                                            HeaderText="Requested By"
+                                            Width="180" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.Status)"
+                                            HeaderText="Status"
+                                            Width="130"
+                                            TextAlign="TextAlign.Center">
+                                    <Template Context="context">
+                                        @{
+                                            var row = (ChildResourceCreationListItem)context;
+                                        }
+
+                                        <span class="@GetStatusChipClass(row.Status)">
+                                            @DisplayValue(row.Status)
+                                        </span>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.RequestDate)"
+                                            HeaderText="Request Date"
+                                            Width="170">
+                                    <Template Context="context">
+                                        @{
+                                            var row = (ChildResourceCreationListItem)context;
+                                        }
+
+                                        @FormatDate(row.RequestDate)
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn HeaderText="Action"
+                                            Width="120"
+                                            TextAlign="TextAlign.Center">
+                                    <Template Context="context">
+                                        @{
+                                            var row = (ChildResourceCreationListItem)context;
+                                        }
+
+                                        <MudButton Variant="Variant.Text"
+                                                   Color="Color.Info"
+                                                   Size="Size.Small"
+                                                   StartIcon="@Icons.Material.Filled.Visibility"
+                                                   OnClick="@(() => OpenReviewDialogAsync(row, false))">
+                                            View
+                                        </MudButton>
+                                    </Template>
+                                </GridColumn>
+                            </GridColumns>
+
+                            <GridTemplates>
+                                <EmptyRecordTemplate>
+                                    <div class="resource-creation-empty">
+                                        <i class="fa-solid fa-circle-info"></i>
+                                        <span>No resource creation requests found.</span>
+                                    </div>
+                                </EmptyRecordTemplate>
+                            </GridTemplates>
+                        </SfGrid>
+                    </div>
+                </div>
+            </ChildContent>
+        </MudTabPanel>
+
+        <MudTabPanel Style="text-transform: capitalize;">
+            <TabContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.PendingActions" Size="Size.Small" />
+                    <MudText Typo="Typo.body1">Pending</MudText>
+
+                    <MudBadge Content="@_filteredPendingItems.Count"
+                              Color="Color.Error"
+                              Bordered="true" />
+                </MudStack>
+            </TabContent>
+
+            <ChildContent>
+                <div class="resource-creation-content">
+                    <div class="resource-creation-filter-row">
+                        <SfTextBox Value="@_searchText"
+                                   Placeholder="Search pending requests..."
+                                   Width="320px"
+                                   CssClass="resource-creation-search"
+                                   Input="OnSearchInputAsync">
+                        </SfTextBox>
+
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Refresh"
+                                   OnClick="LoadPageAsync">
+                            Refresh
+                        </MudButton>
+                    </div>
+
+                    <div class="resource-review-grid">
+                        <SfGrid TValue="ChildResourceCreationListItem"
+                                DataSource="@_filteredPendingItems"
+                                AllowPaging="true"
+                                AllowSorting="true"
+                                AllowResizing="true"
+                                EnableHover="true"
+                                GridLines="GridLine.Both"
+                                Height="600px"
+                                Width="100%">
+                            <GridPageSettings PageSize="10"
+                                              PageSizes="@(new int[] { 10, 20, 50 })" />
+
+                            <GridColumns>
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.RequestNo)"
+                                            HeaderText="Request No"
+                                            Width="140" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.ResourceId)"
+                                            HeaderText="Resource ID"
+                                            Width="120"
+                                            TextAlign="TextAlign.Center" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.ResourceName)"
+                                            HeaderText="Resource Name"
+                                            Width="220" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.ProjectCode)"
+                                            HeaderText="Project"
+                                            Width="100"
+                                            TextAlign="TextAlign.Center" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.RequestedByName)"
+                                            HeaderText="Requested By"
+                                            Width="180" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.WorkflowCode)"
+                                            HeaderText="Workflow"
+                                            Width="150" />
+
+                                <GridColumn Field="@nameof(ChildResourceCreationListItem.RequestDate)"
+                                            HeaderText="Request Date"
+                                            Width="170">
+                                    <Template Context="context">
+                                        @{
+                                            var row = (ChildResourceCreationListItem)context;
+                                        }
+
+                                        @FormatDate(row.RequestDate)
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn HeaderText="Action"
+                                            Width="140"
+                                            TextAlign="TextAlign.Center">
+                                    <Template Context="context">
+                                        @{
+                                            var row = (ChildResourceCreationListItem)context;
+                                        }
+
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Success"
+                                                   Size="Size.Small"
+                                                   StartIcon="@Icons.Material.Filled.RateReview"
+                                                   OnClick="@(() => OpenReviewDialogAsync(row, true))">
+                                            Review
+                                        </MudButton>
+                                    </Template>
+                                </GridColumn>
+                            </GridColumns>
+
+                            <GridTemplates>
+                                <EmptyRecordTemplate>
+                                    <div class="resource-creation-empty">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        <span>No pending resource creation requests found.</span>
+                                    </div>
+                                </EmptyRecordTemplate>
+                            </GridTemplates>
+                        </SfGrid>
+                    </div>
+                </div>
+            </ChildContent>
+        </MudTabPanel>
+
+    </MudTabs>
+</div>
+
+@code {
+    private static string GetStatusChipClass(string? status)
+    {
+        return status?.Trim() switch
+        {
+            "Approved" => "resource-creation-status-chip approved",
+            "Rejected" => "resource-creation-status-chip rejected",
+            "Pending" => "resource-creation-status-chip pending",
+            _ => "resource-creation-status-chip pending"
+        };
+    }
+}
+
+<style>
+    .top-row[b-f64xr4cdcw],
+    article[b-f64xr4cdcw] {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+
+    mud-tabs-tabbar-content {
+        width: 100%;
+        flex: 1 1 auto;
+        display: inline-block;
+        position: relative;
+        white-space: nowrap;
+        overflow: hidden;
+        margin-left: 1rem;
+    }
+
+    .resource-creation-approval-page {
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 0;
+        margin-top: 1rem;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .resource-creation-tabs {
+        background: #ffffff;
+        border-radius: 10px;
+    }
+
+    .resource-creation-content {
+        padding-top: 1rem;
+    }
+
+    .resource-creation-filter-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+        padding: 0 14px;
+    }
+
+    .resource-creation-search {
+        width: 320px !important;
+    }
+
+    .resource-review-grid {
+        padding: 0 14px 14px;
+    }
+
+        .resource-review-grid .e-grid .e-gridheader,
+        .resource-review-grid .e-grid .e-headercontent {
+            background: var(--sh-table-bg-color, #58b51c) !important;
+        }
+
+        .resource-review-grid .e-grid .e-headercell,
+        .resource-review-grid .e-grid .e-stackedheadercell {
+            background: var(--sh-table-bg-color, #58b51c) !important;
+            color: var(--sh-fore-color, #ffffff) !important;
+            font-weight: 900 !important;
+            height: 30px !important;
+            padding: 3px 8px !important;
+        }
+
+        .resource-review-grid .e-grid .e-headercelldiv {
+            color: var(--sh-fore-color, #ffffff) !important;
+            line-height: 20px !important;
+            font-weight: 900 !important;
+            font-size: 12px !important;
+        }
+
+        .resource-review-grid .e-grid .e-rowcell,
+        .resource-review-grid .e-grid .e-emptyrow {
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            padding: 7px 8px !important;
+            border-color: #edf1f7 !important;
+            vertical-align: middle !important;
+        }
+
+        .resource-review-grid .e-grid .e-row:hover {
+            background-color: #f8fafc !important;
+        }
+
+    .resource-creation-status-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 72px;
+        height: 22px;
+        padding: 0 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 900;
+        white-space: nowrap;
+    }
+
+        .resource-creation-status-chip.pending {
+            background: #fff7ed;
+            color: #ea580c;
+        }
+
+        .resource-creation-status-chip.approved {
+            background: #ecfdf3;
+            color: #027a48;
+        }
+
+        .resource-creation-status-chip.rejected {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+    .resource-creation-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 24px;
+        color: #64748b;
+        font-weight: 800;
+    }
+
+    .mud-typography-body1 {
+        font-size: 14px !important;
+        font-weight: 700 !important;
+    }
+</style>

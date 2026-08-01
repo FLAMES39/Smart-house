@@ -1,0 +1,4835 @@
+@page "/execution/operations/events/{EventId:guid}"
+
+@using Microsoft.AspNetCore.Components.Web
+@using SmartHouse.Modules.Execution.Ai.Constants
+@using SmartHouse.Modules.Execution.Application.Models
+@using SmartHouse.Modules.Execution.Components.Common
+@using SmartHouse.Modules.Execution.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Navigations
+
+@inherits ExecutionEventDetailsBase
+
+<PageTitle>@EventName - Execution Operations</PageTitle>
+
+<div class="execution-event-page @(CopilotOpen ? "copilot-open" : string.Empty)">
+
+    <nav class="execution-event-breadcrumb"
+         aria-label="Execution event breadcrumb">
+
+        <SfButton CssClass="execution-breadcrumb-button"
+                  IconCss="e-icons e-chevron-left"
+                  OnClick="NavigateBack">
+            Execution Operations
+        </SfButton>
+
+        <span class="execution-breadcrumb-separator"></span>
+        <span>Outbox Events</span>
+        <span class="execution-breadcrumb-separator"></span>
+        <strong>Selected Event</strong>
+    </nav>
+
+    @if (Feedback is not null)
+    {
+        <div class="execution-feedback @(Feedback.Succeeded ? "success" : "error")"
+             role="alert">
+
+            <span class="e-icons @(Feedback.Succeeded
+                                  ? "e-check"
+                                  : "e-close")">
+            </span>
+
+            <div>
+                <strong>@Feedback.Code</strong>
+                <span>@Feedback.Message</span>
+            </div>
+        </div>
+    }
+
+    <WorkspaceStateView State="LoadState"
+                        Error="Error"
+                        OnRetry="ReloadAsync" />
+
+    @if (LoadState == WorkspaceLoadState.Ready &&
+        Event is not null &&
+        Details is not null)
+    {
+        <section class="execution-event-identity">
+
+            <div class="execution-event-identity-header">
+
+                <div class="execution-event-title-area">
+
+                    <span class="execution-state-indicator @EventDotCss()">
+                        <i></i>
+                    </span>
+
+                    <span class="execution-event-type-icon e-icons e-repeat">
+                    </span>
+
+                    <div class="execution-event-title-copy">
+
+                        <div class="execution-event-title-line">
+                            <h1 title="@EventName">@EventName</h1>
+
+                            <span class="execution-status-pill @StatusCss(EventStatus)">
+                                @StatusLabel(EventStatus)
+                            </span>
+                        </div>
+
+                        <div class="execution-main-event-id">
+                            <span>@EventId.ToString("D")</span>
+
+                            <SfButton CssClass="execution-copy-button"
+                                      IconCss="e-icons e-copy"
+                                      OnClick="CopyEventIdAsync">
+                                <span class="execution-screen-reader-only">
+                                    Copy event ID
+                                </span>
+                            </SfButton>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="execution-event-identifiers">
+
+                    <div class="execution-identifier-row">
+                        <span>Event ID</span>
+
+                        <strong title="@EventId.ToString("D")">
+                            @EventId.ToString("D")
+                        </strong>
+
+                        <SfButton CssClass="execution-copy-button"
+                                  IconCss="e-icons e-copy"
+                                  OnClick="CopyEventIdAsync">
+                            <span class="execution-screen-reader-only">
+                                Copy event ID
+                            </span>
+                        </SfButton>
+                    </div>
+
+                    <div class="execution-identifier-row correlation">
+
+                        <span>Correlation ID</span>
+
+                        <strong title="@Details.CorrelationId.ToString("D")">
+                            @Details.CorrelationId.ToString("D")
+                        </strong>
+
+                        <SfButton CssClass="execution-copy-button"
+                                  IconCss="e-icons e-copy"
+                                  OnClick="CopyCorrelationIdAsync">
+                            <span class="execution-screen-reader-only">
+                                Copy correlation ID
+                            </span>
+                        </SfButton>
+                    </div>
+                </div>
+            </div>
+
+            <div class="execution-event-facts">
+
+                <div class="execution-event-fact">
+                    <span>Aggregate</span>
+                    <strong title="@Details.AggregateType">
+                        @Details.AggregateType
+                    </strong>
+                </div>
+
+                <div class="execution-event-fact">
+                    <span>Aggregate ID</span>
+                    <strong title="@Details.AggregateId">
+                        @Details.AggregateId
+                    </strong>
+                </div>
+
+                <div class="execution-event-fact occurred">
+                    <span>Occurred</span>
+
+                    <strong title="@OccurredText">
+                        @OccurredText
+                        <small>@OccurredRelativeText</small>
+                    </strong>
+                </div>
+
+                <div class="execution-event-fact">
+                    <span>Attempts</span>
+                    <strong>@Details.AttemptCount</strong>
+                </div>
+
+                <div class="execution-event-fact handler">
+                    <span>Current Handler</span>
+
+                    <strong title="@CurrentHandlerText">
+                        @CurrentHandlerText
+                    </strong>
+                </div>
+
+                <div class="execution-event-fact">
+                    <span>Lease Expires In</span>
+
+                    <strong class="@LeaseCss(Event.LockedUntilUtc)">
+                        @LeaseText(Event.LockedUntilUtc)
+                    </strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="execution-event-command-strip">
+
+            <div class="execution-command-buttons">
+
+                <SfButton CssClass="execution-command-button primary"
+                          IconCss="e-icons e-refresh"
+                          Disabled="@(!CanRequeue)"
+                          OnClick="RequeueDeadLetterAsync">
+                    Requeue
+                </SfButton>
+
+                <SfButton CssClass="execution-command-button"
+                          IconCss="e-icons e-repeat"
+                          Disabled="@(!CanReplayHandler)"
+                          OnClick="ReplaySelectedHandlerAsync">
+                    Replay handler
+                </SfButton>
+
+                <SfButton CssClass="execution-command-button"
+                          IconCss="e-icons e-unlock"
+                          Disabled="@(!CanReleaseLease)"
+                          OnClick="ReleaseExpiredLeaseAsync">
+                    Release lease
+                </SfButton>
+
+                <SfButton CssClass="execution-command-button danger"
+                          IconCss="e-icons e-close"
+                          Disabled="@(!CanIgnore)"
+                          OnClick="IgnoreSelectedEventAsync">
+                    Ignore
+                </SfButton>
+            </div>
+
+            <div class="execution-state-guidance">
+                <span class="e-icons e-info"></span>
+                <strong>@SelectedEventActionHint</strong>
+            </div>
+        </section>
+
+        <section class="execution-event-workbench">
+
+            @* ============================================================
+               COLUMN 1: EVENT SNAPSHOT
+               ============================================================ *@
+
+            <article class="execution-workbench-column snapshot-column">
+
+                <header class="execution-column-header">
+
+                    <span class="execution-column-number">1</span>
+
+                    <div>
+                        <h2>Event snapshot</h2>
+                        <p>
+                            Understand the event, its current state,
+                            and operational history.
+                        </p>
+                    </div>
+                </header>
+
+                <div class="execution-snapshot-list">
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-info">
+                        </span>
+                        <span>Event type</span>
+                        <strong title="@EventName">@EventName</strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-check">
+                        </span>
+                        <span>Status</span>
+
+                        <strong>
+                            <i class="execution-status-pill @StatusCss(EventStatus)">
+                                @StatusLabel(EventStatus)
+                            </i>
+                        </strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-info">
+                        </span>
+                        <span>Aggregate</span>
+
+                        <strong title="@Details.AggregateType">
+                            @Details.AggregateType
+                        </strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-link">
+                        </span>
+                        <span>Aggregate ID</span>
+
+                        <strong title="@Details.AggregateId">
+                            @Details.AggregateId
+                        </strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-calendar">
+                        </span>
+                        <span>Occurred</span>
+                        <strong title="@OccurredText">@OccurredText</strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-repeat">
+                        </span>
+                        <span>Attempts</span>
+                        <strong>@Details.AttemptCount</strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-user">
+                        </span>
+                        <span>Current handler</span>
+
+                        <strong title="@CurrentHandlerText">
+                            @CurrentHandlerText
+                        </strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-clock">
+                        </span>
+                        <span>Lease expires in</span>
+
+                        <strong class="@LeaseCss(Event.LockedUntilUtc)">
+                            @LeaseText(Event.LockedUntilUtc)
+                        </strong>
+                    </div>
+
+                    <div class="execution-snapshot-row">
+                        <span class="execution-snapshot-icon e-icons e-link">
+                        </span>
+                        <span>Correlation ID</span>
+
+                        <strong title="@Details.CorrelationId.ToString("D")">
+                            @Details.CorrelationId.ToString("D")
+                        </strong>
+                    </div>
+                </div>
+
+                <SfAccordion CssClass="execution-remediation-accordion">
+
+                    <AccordionItems>
+
+                        <AccordionItem Expanded="true">
+
+                            <HeaderTemplate>
+                                <div class="execution-accordion-header">
+                                    <strong>
+                                        Why is this event in this state?
+                                    </strong>
+                                </div>
+                            </HeaderTemplate>
+
+                            <ContentTemplate>
+
+                                <div class="execution-state-content">
+
+                                    <p>@EventStateExplanation</p>
+
+                                    @if (HasActualError)
+                                    {
+                                        <div class="execution-error-evidence">
+
+                                            <span>Most recent error</span>
+
+                                            <strong>
+                                                @(string.IsNullOrWhiteSpace(
+                                                                                        Details.LastErrorCode)
+                                                                                        ? "Delivery failure"
+                                                                                        : Details.LastErrorCode)
+                                            </strong>
+
+                                            @if (!string.IsNullOrWhiteSpace(
+                                                                                Details.LastError))
+                                            {
+                                                <p>@Details.LastError</p>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </ContentTemplate>
+                        </AccordionItem>
+                    </AccordionItems>
+                </SfAccordion>
+
+                <div class="execution-snapshot-timeline">
+
+                    @foreach (var item in Timeline.Take(3))
+                    {
+                        <div class="execution-snapshot-timeline-item @item.CssClass">
+
+                            <span class="execution-timeline-marker"></span>
+
+                            <div>
+                                <strong>@item.Title</strong>
+                                <small>@item.Timestamp</small>
+                                <p>@item.Description</p>
+                            </div>
+                        </div>
+                    }
+            </div>
+        </article>
+
+        @* ============================================================
+               COLUMN 2: REMEDIATION CONTROLS
+               ============================================================ *@
+
+        <article class="execution-workbench-column remediation-column">
+
+            <header class="execution-column-header">
+
+                <span class="execution-column-number">2</span>
+
+                <div>
+                    <h2>Remediation controls</h2>
+                    <p>
+                        Choose the safest authorized response
+                        for the current event state.
+                    </p>
+                </div>
+            </header>
+
+            <section class="execution-recommendation-card
+                execution-ai-copilot-card">
+
+                <div class="execution-recommendation-title">
+
+                    <div class="execution-ai-title-copy">
+                        <span class="execution-ai-symbol
+                         e-icons
+                         e-bulb">
+                        </span>
+
+                        <div>
+                            <strong>AI Operations Copilot</strong>
+                            <small>
+                                Evidence-grounded and policy-controlled
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="execution-ai-heading-actions">
+
+                        <span class="execution-ai-source-chip">
+                            @RemediationSourceLabel
+                        </span>
+
+                        <span class="execution-ai-confidence-chip
+                         @RemediationStatusCss">
+                            @RemediationConfidenceLabel
+                        </span>
+                        <SfButton CssClass="execution-ai-chat-button"
+                                  IconCss="e-icons e-comment-show"
+                                  Disabled="@(Details is null)"
+                                  OnClick="OpenCopilot">
+                            Ask AI
+                        </SfButton>
+                        <SfButton CssClass="execution-ai-refresh-button"
+                                  IconCss="e-icons e-refresh"
+                                  Disabled="@RemediationRefreshing"
+                                  OnClick="RefreshRemediationAssessmentAsync">
+                            @(RemediationRefreshing
+                                                        ? "Analyzing"
+                                                        : "Refresh")
+                            </SfButton>
+                        </div>
+                    </div>
+
+                    @if (RemediationAssessment is null)
+                    {
+                        <div class="execution-ai-loading-state">
+                            <span class="e-icons e-clock"></span>
+
+                            <div>
+                                <strong>Assessment unavailable</strong>
+                                <p>
+                                    SmartHouse has not produced an operational
+                                    assessment for this event.
+                                </p>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="execution-ai-diagnosis">
+
+                            <span class="execution-ai-diagnosis-icon
+                                         e-icons
+                                         e-info">
+                            </span>
+
+                            <div>
+                                <small>PRIMARY DIAGNOSIS</small>
+                                <strong>
+                                    @RemediationAssessment.PrimaryDiagnosis
+                                </strong>
+                                <p>@RemediationAssessment.Summary</p>
+                            </div>
+                        </div>
+
+                        <div class="execution-ai-metadata">
+
+                            <span>
+                                <small>Disposition</small>
+                                <strong>
+                                    @RemediationAssessment.Disposition
+                                </strong>
+                            </span>
+
+                            <span>
+                                <small>Assessment ID</small>
+                                <strong title="@RemediationAssessment.AssessmentId">
+                                    @RemediationAssessment.AssessmentId
+                                    .ToString("D")[..8]
+                                </strong>
+                            </span>
+
+                            <span>
+                                <small>Model</small>
+                                <strong>
+                                    @(string.IsNullOrWhiteSpace(
+                                                                RemediationAssessment.ModelCode)
+                                                                ? "Policy engine"
+                                                                : RemediationAssessment.ModelCode)
+                                </strong>
+                            </span>
+
+                            <span>
+                                <small>Generated</small>
+                                <strong>
+                                    @RemediationAssessment.GeneratedAtUtc
+                                    .ToLocalTime()
+                                    .ToString("dd MMM HH:mm")
+                                </strong>
+                            </span>
+                        </div>
+
+                        <div class="execution-recommendation-list">
+
+                            @foreach (var recommendation in
+                                                SafeRecommendations.Take(5))
+                            {
+                                <div class="execution-recommendation-item
+                                                    @(recommendation.AiRecommendsAction
+                                                                                                          ? "recommended"
+                                                                                                          : "advisory")">
+
+                                    <span class="execution-recommendation-icon
+                                                         e-icons
+                                                         @recommendation.IconCss">
+                                    </span>
+
+                                    <div class="execution-ai-recommendation-copy">
+
+                                        <div class="execution-ai-recommendation-heading">
+                                            <strong>@recommendation.Title</strong>
+
+                                            <span class="execution-ai-risk
+                                                                 @recommendation.RiskLevel
+                                                                     .ToLowerInvariant()">
+                                                @recommendation.RiskLevel
+                                            </span>
+                                        </div>
+
+                                        <p>@recommendation.Description</p>
+
+                                        <div class="execution-ai-recommendation-footer">
+
+                                            <span>
+                                                @recommendation.ActionCode
+                                            </span>
+
+                                            @if (
+                                                                            ExecutionRemediationActionCodes.IsSystemOperation(recommendation.ActionCode))
+                                            {
+                                                <span class="@(
+                                                      recommendation.PolicyAllowsAction
+                                                          ? "policy-allowed"
+                                                          : "policy-blocked")">
+
+                                                    @(recommendation.PolicyAllowsAction
+                                                                                        ? "Policy allows"
+                                                                                        : "Policy blocks")
+                                                </span>
+                                            }
+
+                                            @if (
+                                                                            recommendation
+                                                                            .AiRecommendsAction)
+                                            {
+                                                <span class="ai-recommended">
+                                                    Recommended
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <SfAccordion CssClass="execution-ai-evidence-accordion
+                                       execution-ai-remediation-accordion">
+
+                            <AccordionItems>
+
+                                @* ============================================================
+           EVIDENCE USED
+           ============================================================ *@
+
+                                <AccordionItem Expanded="false">
+
+                                    <HeaderTemplate>
+                                        <div class="execution-remediation-accordion-header">
+
+                                            <span class="execution-remediation-header-icon
+                                                 e-icons
+                                                 e-search">
+                                            </span>
+
+                                            <div class="execution-remediation-header-copy">
+                                                <strong>Evidence used</strong>
+
+                                                <small>
+                                                    @RemediationAssessment.Evidence.Count
+                                                    verified item(s)
+                                                </small>
+                                            </div>
+
+                                        </div>
+                                    </HeaderTemplate>
+
+                                    <ContentTemplate>
+                                        <div class="execution-remediation-accordion-body">
+
+                                            @if (RemediationAssessment.Evidence.Count == 0)
+                                            {
+                                                <div class="execution-remediation-empty-state">
+
+                                                    <span class="e-icons e-info"></span>
+
+                                                    <div>
+                                                        <strong>No evidence was recorded</strong>
+
+                                                        <p>
+                                                            The assessment did not return any verified
+                                                            evidence items for this event.
+                                                        </p>
+                                                    </div>
+
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div class="execution-remediation-evidence-list">
+
+                                                    @foreach (var evidence in
+                                                                                            RemediationAssessment.Evidence)
+                                                    {
+                                                        <article class="execution-remediation-evidence-item">
+
+                                                            <span class="execution-remediation-evidence-icon
+                                                                                 e-icons
+                                                                                 e-check">
+                                                            </span>
+
+                                                            <div class="execution-remediation-evidence-copy">
+
+                                                                <small>@evidence.Label</small>
+
+                                                                <strong title="@evidence.Value">
+                                                                    @evidence.Value
+                                                                </strong>
+
+                                                            </div>
+
+                                                        </article>
+                                                    }
+
+                                                </div>
+                                            }
+
+                                        </div>
+                                    </ContentTemplate>
+
+                                </AccordionItem>
+
+                                @* ============================================================
+           INVESTIGATION PLAN
+           ============================================================ *@
+
+                                <AccordionItem Expanded="true">
+
+                                    <HeaderTemplate>
+                                        <div class="execution-remediation-accordion-header">
+
+                                            <span class="execution-remediation-header-icon
+                                                 e-icons
+                                                 e-list-unordered">
+                                            </span>
+
+                                            <div class="execution-remediation-header-copy">
+                                                <strong>Investigation plan</strong>
+
+                                                <small>
+                                                    @RemediationAssessment.InvestigationSteps.Count
+                                                    step(s)
+                                                </small>
+                                            </div>
+
+                                        </div>
+                                    </HeaderTemplate>
+
+                                    <ContentTemplate>
+                                        <div class="execution-remediation-accordion-body">
+
+                                            @if (RemediationAssessment.InvestigationSteps.Count == 0)
+                                            {
+                                                <div class="execution-remediation-empty-state">
+
+                                                    <span class="e-icons e-info"></span>
+
+                                                    <div>
+                                                        <strong>No investigation steps available</strong>
+
+                                                        <p>
+                                                            No structured investigation plan was
+                                                            generated for this event.
+                                                        </p>
+                                                    </div>
+
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div class="execution-remediation-step-list">
+
+                                                    @{
+                                                        var investigationSteps =
+                                                        RemediationAssessment
+                                                        .InvestigationSteps
+                                                        .ToArray();
+                                                    }
+
+                                                    @for (var index = 0;
+                                                                                            index < investigationSteps.Length;
+                                                                                            index++)
+                                                    {
+                                                        var step = investigationSteps[index];
+
+                                                        var fields =
+                                                        GetInvestigationStepFields(step);
+
+                                                        <article class="execution-remediation-step-card">
+
+                                                            <span class="execution-remediation-step-number">
+                                                                @(index + 1)
+                                                            </span>
+
+                                                            <div class="execution-remediation-step-content">
+
+                                                                @if (fields.Count == 0)
+                                                                {
+                                                                    <div class="execution-remediation-field">
+
+                                                                        <small>
+                                                                            Investigation step
+                                                                        </small>
+
+                                                                        <strong>
+                                                                            The step contains no
+                                                                            displayable information.
+                                                                        </strong>
+
+                                                                    </div>
+                                                                }
+                                                                else
+                                                                {
+                                                                    @foreach (var field in fields)
+                                                                    {
+                                                                        <div class="execution-remediation-field">
+
+                                                                            <small>
+                                                                                @field.Label
+                                                                            </small>
+
+                                                                            <strong title="@field.Value">
+                                                                                @field.Value
+                                                                            </strong>
+
+                                                                        </div>
+                                                                    }
+                                                                }
+
+                                                            </div>
+
+                                                        </article>
+                                                    }
+
+                                                </div>
+                                            }
+
+                                        </div>
+                                    </ContentTemplate>
+
+                                </AccordionItem>
+
+                                @* ============================================================
+           UNCERTAINTIES AND LIMITATIONS
+           ============================================================ *@
+
+                                @if (RemediationAssessment.Uncertainties.Count > 0)
+                                {
+                                    <AccordionItem Expanded="false">
+
+                                        <HeaderTemplate>
+                                            <div class="execution-remediation-accordion-header">
+
+                                                <span class="execution-remediation-header-icon
+                                                             warning
+                                                             e-icons
+                                                             e-warning">
+                                                </span>
+
+                                                <div class="execution-remediation-header-copy">
+                                                    <strong>Uncertainty and limitations</strong>
+
+                                                    <small>
+                                                        @RemediationAssessment.Uncertainties.Count
+                                                        item(s)
+                                                    </small>
+                                                </div>
+
+                                            </div>
+                                        </HeaderTemplate>
+
+                                        <ContentTemplate>
+                                            <div class="execution-remediation-accordion-body">
+
+                                                <div class="execution-remediation-uncertainty-list">
+
+                                                    @foreach (var uncertainty in
+                                                                                            RemediationAssessment.Uncertainties)
+                                                    {
+                                                        <article class="execution-remediation-uncertainty-item">
+
+                                                            <span class="execution-remediation-uncertainty-icon
+                                                                                 e-icons
+                                                                                 e-warning">
+                                                            </span>
+
+                                                            <p>@uncertainty</p>
+
+                                                        </article>
+                                                    }
+
+                                                </div>
+
+                                            </div>
+                                        </ContentTemplate>
+
+                                    </AccordionItem>
+                                }
+
+                            </AccordionItems>
+
+                        </SfAccordion>
+                    }
+                </section>
+                <div class="execution-action-heading">
+                    <strong>Choose your action</strong>
+
+                    <span>
+                        Actions remain disabled until all operational
+                        requirements are complete.
+                    </span>
+                </div>
+
+                <div class="execution-action-grid">
+
+                    <SfButton CssClass="@RequeueActionCss"
+                              Disabled="@(!CanRequeue)"
+                              OnClick="RequeueDeadLetterAsync">
+
+                        <span class="execution-action-icon
+                                         e-icons
+                                         e-refresh">
+                        </span>
+
+                        <span class="execution-action-copy">
+                            <strong>Requeue</strong>
+                            <small>
+                                Place this dead-letter event back on the
+                                queue for another controlled attempt.
+                            </small>
+                        </span>
+                    </SfButton>
+
+                    <SfButton CssClass="@ReplayActionCss"
+                              Disabled="@(!CanReplayHandler)"
+                              OnClick="ReplaySelectedHandlerAsync">
+
+                        <span class="execution-action-icon
+                                         e-icons
+                                         e-repeat">
+                        </span>
+
+                        <span class="execution-action-copy">
+                            <strong>Replay handler</strong>
+                            <small>
+                                Replay only the selected failed or retrying
+                                handler.
+                            </small>
+                        </span>
+                    </SfButton>
+
+                    <SfButton CssClass="@ReleaseActionCss"
+                              Disabled="@(!CanReleaseLease)"
+                              OnClick="ReleaseExpiredLeaseAsync">
+
+                        <span class="execution-action-icon
+                                         e-icons
+                                         e-unlock">
+                        </span>
+
+                        <span class="execution-action-copy">
+                            <strong>Release lease</strong>
+                            <small>
+                                Release an expired processing lease so
+                                another worker can resume safely.
+                            </small>
+                        </span>
+                    </SfButton>
+
+                    <SfButton CssClass="@IgnoreActionCss"
+                              Disabled="@(!CanIgnore)"
+                              OnClick="IgnoreSelectedEventAsync">
+
+                        <span class="execution-action-icon
+                                         e-icons
+                                         e-close">
+                        </span>
+
+                        <span class="execution-action-copy">
+                            <strong>Ignore event</strong>
+                            <small>
+                                Stop further attempts only when replay would
+                                be incorrect or unsafe.
+                            </small>
+                        </span>
+                    </SfButton>
+                </div>
+
+                <SfAccordion CssClass="execution-remediation-accordion">
+
+                    <AccordionItems>
+
+                        <AccordionItem Expanded="false">
+
+                            <HeaderTemplate>
+
+                                <div class="execution-advanced-header">
+
+                                    <div>
+                                        <strong>Advanced options</strong>
+                                        <span>@OperationReadinessText</span>
+                                    </div>
+                                </div>
+                            </HeaderTemplate>
+
+                            <ContentTemplate>
+
+                                @if (!HasStateEligibleOperation)
+                                {
+                                    <div class="execution-readonly-message">
+                                        <span class="e-icons e-info"></span>
+                                        <p>@SelectedEventActionHint</p>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="execution-advanced-content">
+
+                                        <div class="execution-justification-heading">
+
+                                            <div>
+                                                <strong>
+                                                    Operational justification
+                                                </strong>
+
+                                                <span>
+                                                    Required for every
+                                                    controlled remediation.
+                                                </span>
+                                            </div>
+
+                                            <span class="@(OperationCommentCount >
+                                                                                                  MaximumCommentLength
+                                                                                                      ? "over-limit"
+                                                                                                      : string.Empty)">
+                                                @OperationCommentCount /
+                                                @MaximumCommentLength
+                                            </span>
+                                        </div>
+
+                                        <SfTextBox @bind-Value="OperationComment"
+                                                   Multiline="true"
+                                                   MaxLength="@MaximumCommentLength"
+                                                   Enabled="@CanPrepareOperation"
+                                                   CssClass="execution-justification-input"
+                                                   Placeholder="Explain the operational reason, evidence reviewed, expected result, and impact." />
+
+                                        <div class="execution-confirmation-row">
+
+                                            <SfCheckBox TChecked="bool"
+                                                        @bind-Checked="OperationConfirmed"
+                                                        Disabled="@(!CanPrepareOperation)"
+                                                        Label="I reviewed the event, handler state, delivery history, and operational impact." />
+                                        </div>
+                                    </div>
+                                }
+                            </ContentTemplate>
+                        </AccordionItem>
+                    </AccordionItems>
+                </SfAccordion>
+
+                <div class="execution-audit-notice">
+
+                    <span class="e-icons e-info"></span>
+
+                    <p>
+                        All actions are permission-controlled,
+                        concurrency-safe, and recorded in the operation audit.
+                    </p>
+                </div>
+            </article>
+
+            @* ============================================================
+               COLUMN 3: EVIDENCE AND DELIVERY
+               ============================================================ *@
+
+            <article class="execution-workbench-column evidence-column">
+
+                <header class="execution-column-header">
+
+                    <span class="execution-column-number">3</span>
+
+                    <div>
+                        <h2>Evidence &amp; delivery</h2>
+                        <p>
+                            Use handler evidence and audited history
+                            to support the operational decision.
+                        </p>
+                    </div>
+                </header>
+
+                <section class="execution-evidence-card handler-evidence-card">
+
+                    <div class="execution-evidence-header">
+
+                        <div>
+                            <strong>Delivery details</strong>
+                            <span>
+                                Handler state and most recent delivery outcome
+                            </span>
+                        </div>
+
+                        <span class="execution-record-count">
+                            @Details.Handlers.Count record(s)
+                        </span>
+                    </div>
+
+                    @if (Details.Handlers.Count == 0)
+                    {
+                        <div class="execution-empty-evidence">
+
+                            <span class="e-icons e-info"></span>
+                            <strong>No handler deliveries recorded</strong>
+                            <p>
+                                Handler delivery evidence will appear here
+                                after dispatch begins.
+                            </p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="execution-grid-container">
+
+                            <SfGrid TValue="OperationHandlerRow"
+                                    DataSource="Details.Handlers"
+                                    AllowSorting="true"
+                                    AllowResizing="true"
+                                    GridLines="GridLine.Horizontal"
+                                    RowHeight="38"
+                                    Height="174"
+                                    Width="100%">
+
+                                <GridSelectionSettings Type="Syncfusion.Blazor.Grids.SelectionType.Single"
+                                                       Mode="Syncfusion.Blazor.Grids.SelectionMode.Row" />
+
+                                <GridEvents TValue="OperationHandlerRow"
+                                            RowSelected="OnHandlerSelected" />
+
+                                <GridColumns>
+
+                                    <GridColumn Field="@nameof(
+                                                                                                    OperationHandlerRow.HandlerName)"
+                                        HeaderText="Handler"
+                                        Width="190" />
+
+                                    <GridColumn Field="@nameof(
+                                                                                            OperationHandlerRow.Status)"
+                                        HeaderText="Status"
+                                        Width="105">
+
+                                        <Template Context="handlerStatusContext">
+
+                                    @{
+                                                var row =
+                                                (OperationHandlerRow)
+                                                handlerStatusContext;
+                                            }
+
+                                            <span class="execution-status-pill
+                                                                 @StatusCss(row.Status)">
+                                                @StatusLabel(row.Status)
+                                            </span>
+                                        </Template>
+                                    </GridColumn>
+
+                                    <GridColumn Field="@nameof(
+                                                                                                    OperationHandlerRow.AttemptCount)"
+                                        HeaderText="Attempts"
+                                        TextAlign="TextAlign.Center"
+                                        Width="85" />
+
+                                    <GridColumn Field="@nameof(
+                                                                                            OperationHandlerRow.LastErrorCode)"
+                                        HeaderText="Error"
+                                        Width="155">
+
+                                        <Template Context="handlerErrorContext">
+
+                                    @{
+                                                var row =
+                                                (OperationHandlerRow)
+                                                handlerErrorContext;
+                                            }
+
+                                    <span class="execution-grid-error"
+                                          title="@row.LastErrorCode">
+                                        @(string.IsNullOrWhiteSpace(
+                                                                                row.LastErrorCode)
+                                                                                ? "—"
+                                                                                : row.LastErrorCode)
+                                            </span>
+                                        </Template>
+                                    </GridColumn>
+                                </GridColumns>
+                            </SfGrid>
+                        </div>
+                    }
+                </section>
+
+                <section class="execution-evidence-card history-evidence-card">
+
+                    <div class="execution-evidence-header">
+
+                        <div>
+                            <strong>Delivery history</strong>
+                            <span>
+                                Audited manual operations for this event
+                            </span>
+                        </div>
+
+                        <span class="execution-record-count">
+                            @Details.Operations.Count record(s)
+                        </span>
+                    </div>
+
+                    @if (Details.Operations.Count == 0)
+                    {
+                        <div class="execution-empty-evidence">
+
+                            <span class="e-icons e-info"></span>
+                            <strong>No operations recorded</strong>
+                            <p>
+                                Controlled operator actions will appear here.
+                            </p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="execution-grid-container">
+
+                            <SfGrid TValue="OperationAuditRow"
+                                    DataSource="Details.Operations"
+                                    AllowSorting="true"
+                                    AllowResizing="true"
+                                    GridLines="GridLine.Horizontal"
+                                    RowHeight="38"
+                                    Height="174"
+                                    Width="100%">
+
+                                <GridColumns>
+
+                                    <GridColumn Field="@nameof(
+                                                                                                    OperationAuditRow.OperationType)"
+                                        HeaderText="Operation"
+                                        Width="150" />
+
+                                    <GridColumn Field="@nameof(
+                                                                                            OperationAuditRow.Status)"
+                                        HeaderText="Status"
+                                        Width="105">
+
+                                        <Template Context="auditStatusContext">
+
+                                    @{
+                                                var row =
+                                                (OperationAuditRow)
+                                                auditStatusContext;
+                                            }
+
+                                            <span class="execution-status-pill
+                                                                 @StatusCss(row.Status)">
+                                                @StatusLabel(row.Status)
+                                            </span>
+                                        </Template>
+                                    </GridColumn>
+
+                                    <GridColumn Field="@nameof(
+                                                                                                    OperationAuditRow.ActorUserId)"
+                                        HeaderText="Actor"
+                                        Width="135" />
+
+                                    <GridColumn Field="@nameof(
+                                                                                            OperationAuditRow.CreatedAtUtc)"
+                                        HeaderText="When"
+                                        Type="ColumnType.DateTime"
+                                        Format="dd MMM HH:mm"
+                                        Width="125" />
+                        </GridColumns>
+                    </SfGrid>
+                </div>
+                                }
+                </section>
+
+                <SfAccordion CssClass="execution-remediation-accordion">
+
+                    <AccordionItems>
+
+                        <AccordionItem Expanded="false">
+
+                            <HeaderTemplate>
+
+                                <div class="execution-timeline-header">
+
+                                    <div>
+                                        <span class="e-icons e-clock"></span>
+                                        <strong>Event timeline</strong>
+                                    </div>
+
+                                    <span>@Timeline.Count item(s)</span>
+                                </div>
+                            </HeaderTemplate>
+
+                            <ContentTemplate>
+
+                                <div class="execution-full-timeline">
+
+                                    @foreach (var item in Timeline)
+                                    {
+                                        <div class="execution-full-timeline-item
+                                                            @item.CssClass">
+
+                                            <span></span>
+
+                                            <div>
+                                                <strong>@item.Title</strong>
+                                                <small>@item.Timestamp</small>
+                                                <p>@item.Description</p>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </ContentTemplate>
+                        </AccordionItem>
+                    </AccordionItems>
+                </SfAccordion>
+            </article>
+        </section>
+    }
+</div>
+<SfSidebar ID="execution-event-ai-copilot"
+           @bind-IsOpen="CopilotOpen"
+           Width="360px"
+           Position="SidebarPosition.Right"
+           Type="SidebarType.Over"
+           ShowBackdrop="false"
+           EnableGestures="false">
+
+    <ChildContent>
+
+        <aside class="execution-copilot-shell"
+               aria-label="AI Copilot">
+
+            <div class="execution-copilot-top">
+
+                <header class="execution-copilot-header">
+
+                    <div class="execution-copilot-brand">
+                        <span class="execution-copilot-logo" aria-hidden="true">?</span>
+
+                        <h2>AI Copilot</h2>
+
+                        <span class="execution-copilot-beta">BETA</span>
+                    </div>
+
+                    <SfButton CssClass="execution-copilot-close"
+                              IconCss="e-icons e-close"
+                              OnClick="CloseCopilot">
+                        <span class="execution-screen-reader-only">
+                            Close AI Copilot
+                        </span>
+                    </SfButton>
+
+                </header>
+
+                <section class="execution-copilot-introduction">
+                    <strong>Hi admin! I'm your AI Copilot.</strong>
+                    <p>
+                        I can help you analyze this event, explain issues,
+                        and recommend next steps.
+                    </p>
+                </section>
+
+                <section class="execution-copilot-prompts"
+                         aria-label="Suggested questions">
+
+                    <div class="execution-copilot-prompt-list">
+
+                        @foreach (var question in CopilotSuggestedQuestions.Take(4))
+                        {
+                            <SfButton CssClass="execution-copilot-prompt"
+                                      Disabled="@CopilotBusy"
+                                      OnClick="@(
+                                      (MouseEventArgs _) =>
+                                          AskCopilotSuggestionAsync(question))">
+                            @question
+                        </SfButton>
+                                                }
+
+                    </div>
+
+                </section>
+
+            </div>
+
+            <section class="execution-copilot-conversation"
+                     aria-live="polite">
+
+                @foreach (var message in CopilotMessages)
+                {
+                    var isUserMessage = string.Equals(
+                    message.Role,
+                    "user",
+                    StringComparison.OrdinalIgnoreCase);
+
+                    <article class="execution-copilot-message
+                                        @message.Role
+                                        @(message.IsError ? "error" : string.Empty)">
+
+                        <div class="execution-copilot-message-meta">
+
+                            <span class="execution-copilot-message-author">
+                                @if (!isUserMessage)
+                                {
+                                    <i class="execution-copilot-author-symbol"
+                                       aria-hidden="true">?</i>
+                                }
+
+                                @(isUserMessage ? "You" : "AI Copilot")
+                            </span>
+
+                            <time>
+                                @message.CreatedAtUtc
+                                .ToLocalTime()
+                                .ToString("hh:mm tt")
+                            </time>
+
+                        </div>
+
+                        <div class="execution-copilot-message-body">
+                            @message.Content
+
+                            @if (!isUserMessage &&
+                                                    message.EvidenceReferences.Count > 0)
+                            {
+                                <div class="execution-copilot-evidence">
+                                    <strong>Sources</strong>
+
+                                    <button type="button"
+                                            class="execution-copilot-source-chip">
+                                        Evidence used (@message.EvidenceReferences.Count)
+                                    </button>
+                                </div>
+                            }
+
+                            @if (!isUserMessage)
+                            {
+                                <div class="execution-copilot-response-actions"
+                                     aria-label="AI response actions">
+
+                                    <button type="button"
+                                            class="execution-copilot-response-action"
+                                            title="Helpful"
+                                            aria-label="Mark response as helpful">
+                                        ?
+                                    </button>
+
+                                    <button type="button"
+                                            class="execution-copilot-response-action"
+                                            title="Not helpful"
+                                            aria-label="Mark response as not helpful">
+                                        ?
+                                    </button>
+
+                                    <button type="button"
+                                            class="execution-copilot-response-action"
+                                            title="Copy response"
+                                            aria-label="Copy response">
+                                        ?
+                                    </button>
+
+                                </div>
+                            }
+                        </div>
+
+                        @if (message.SuggestedQuestions.Count > 0)
+                        {
+                            <div class="execution-copilot-followups">
+
+                                @foreach (var suggestion in
+                                                        message.SuggestedQuestions.Take(3))
+                                {
+                                    <SfButton CssClass="execution-copilot-followup"
+                                              Disabled="@CopilotBusy"
+                                              OnClick="@(
+                                              (MouseEventArgs _) =>
+                                                  AskCopilotSuggestionAsync(suggestion))">
+                            @suggestion
+                        </SfButton>
+                                                }
+
+                            </div>
+                        }
+
+                    </article>
+                }
+
+                @if (CopilotBusy)
+                {
+                    <article class="execution-copilot-message assistant loading">
+
+                        <div class="execution-copilot-message-meta">
+                            <span class="execution-copilot-message-author">
+                                <i class="execution-copilot-author-symbol"
+                                   aria-hidden="true">?</i>
+                                AI Copilot
+                            </span>
+                            <span>Analyzing evidence</span>
+                        </div>
+
+                        <div class="execution-copilot-typing"
+                             aria-label="AI Copilot is responding">
+                            <i></i>
+                            <i></i>
+                            <i></i>
+                        </div>
+
+                    </article>
+                }
+
+            </section>
+
+            <footer class="execution-copilot-composer">
+
+                @if (!string.IsNullOrWhiteSpace(CopilotError))
+                {
+                    <div class="execution-copilot-error"
+                         role="alert">
+                        <span class="e-icons e-warning"></span>
+                        <span>@CopilotError</span>
+                    </div>
+                }
+
+                <div class="execution-copilot-input-shell">
+
+                    <SfTextBox @bind-Value="CopilotQuestion"
+                               Multiline="true"
+                               MaxLength="@MaximumCopilotQuestionLength"
+                               CssClass="execution-copilot-input"
+                               Placeholder="Ask anything about this event...">
+                    </SfTextBox>
+
+                    <SfButton CssClass="execution-copilot-send"
+                              IconCss="e-icons e-send"
+                              Disabled="@(!CanSendCopilotQuestion)"
+                              OnClick="SendCopilotQuestionAsync">
+                        <span class="execution-screen-reader-only">
+                            Send question
+                        </span>
+                    </SfButton>
+
+                </div>
+
+                <p class="execution-copilot-disclaimer">
+                    AI responses may be inaccurate. Verify before taking action.
+                </p>
+
+            </footer>
+
+        </aside>
+
+    </ChildContent>
+
+</SfSidebar>
+<style>
+    .execution-event-page {
+        --execution-purple: var(--sh-table-bg-color, #6418c3);
+        --execution-background: #f7f8fc;
+        width: 100%;
+        min-width: 0;
+        min-height: 100%;
+        padding: 12px 16px 18px;
+        color: var(--execution-text);
+        background: radial-gradient( circle at 0% 0%, color-mix( in srgb, var(--execution-purple) 14%, transparent ) 0, transparent 58rem ), radial-gradient( circle at 100% 12%, color-mix( in srgb, var(--execution-purple) 7%, transparent ) 0, transparent 34rem ), linear-gradient( 180deg, color-mix( in srgb, var(--execution-purple) 3%, #ffffff ) 0%, #f8f9fc 42%, #f5f6fa 100% );
+        font-family: "Segoe UI", Arial, sans-serif;
+        font-size: 14px;
+    }
+
+        .execution-event-page *,
+        .execution-event-page *::before,
+        .execution-event-page *::after {
+            box-sizing: border-box;
+        }
+
+    .execution-screen-reader-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        border: 0;
+        white-space: nowrap;
+    }
+
+    .ei-panel-header h2 {
+        margin: 0;
+        color: #171725;
+        font-size: 18px;
+        letter-spacing: -0.01em;
+        font-weight: 900;
+    }
+    /* ================================================================
+           BREADCRUMB
+           ================================================================ */
+
+    .execution-event-breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 28px;
+        margin-bottom: 8px;
+        color: var(--execution-muted);
+        font-size: 12px;
+    }
+
+        .execution-event-breadcrumb > strong {
+            color: var(--execution-ink);
+            font-weight: 700;
+        }
+
+    .execution-breadcrumb-separator {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: #c5cad3;
+    }
+
+    .execution-event-page .execution-breadcrumb-button.e-btn {
+        min-height: 26px;
+        padding: 0 !important;
+        border: 0 !important;
+        color: var(--execution-purple) !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+    }
+
+        .execution-event-page
+        .execution-breadcrumb-button.e-btn
+        .e-btn-icon {
+            font-size: 13px !important;
+        }
+
+    /* ================================================================
+           FEEDBACK
+           ================================================================ */
+
+    .execution-feedback {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 10px;
+        padding: 10px 13px;
+        border: 1px solid;
+        border-radius: 10px;
+        font-size: 12px;
+    }
+
+        .execution-feedback > .e-icons {
+            margin-top: 2px;
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        .execution-feedback > div {
+            display: grid;
+            gap: 2px;
+        }
+
+        .execution-feedback strong {
+            font-size: 13px;
+        }
+
+        .execution-feedback.success {
+            border-color: #a6f4c5;
+            color: #067647;
+            background: #ecfdf3;
+        }
+
+        .execution-feedback.error {
+            border-color: #fecdca;
+            color: #b42318;
+            background: #fef3f2;
+        }
+
+    /* ================================================================
+           SHARED SURFACES
+           ================================================================ */
+
+    .execution-event-identity,
+    .execution-event-command-strip,
+    .execution-workbench-column {
+        border: 1px solid var(--execution-border);
+        border-radius: 13px;
+        background: #ffffff;
+        box-shadow: 0 3px 12px rgba(16, 24, 40, 0.045);
+    }
+
+    /* ================================================================
+           EVENT IDENTITY
+           ================================================================ */
+
+    .execution-event-identity {
+        margin-bottom: 10px;
+        overflow: hidden;
+    }
+
+    .execution-event-identity-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 22px;
+        min-height: 76px;
+        padding: 14px 16px 12px;
+    }
+
+    .execution-event-title-area {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        gap: 11px;
+    }
+
+    .execution-state-indicator {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border: 1px solid #b7ead3;
+        border-radius: 50%;
+        background: #effbf5;
+    }
+
+        .execution-state-indicator > i {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: currentColor;
+            box-shadow: 0 0 0 4px rgba(18, 183, 106, 0.11);
+        }
+
+    .execution-event-type-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        flex: 0 0 28px;
+        color: var(--execution-purple);
+        font-size: 22px !important;
+        line-height: 1 !important;
+    }
+
+    .execution-event-title-copy {
+        min-width: 0;
+    }
+
+    .execution-event-title-line {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+        .execution-event-title-line h1 {
+            min-width: 0;
+            margin: 0;
+            overflow: hidden;
+            color: var(--execution-ink);
+            font-size: 21px;
+            font-weight: 750;
+            line-height: 1.2;
+            letter-spacing: -0.025em;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .execution-main-event-id {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 5px;
+        color: #7a8495;
+        font-size: 11px;
+    }
+
+    .execution-event-page .execution-copy-button.e-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 25px;
+        min-width: 25px;
+        height: 25px;
+        min-height: 25px;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 6px !important;
+        color: #7c8799 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+        .execution-event-page .execution-copy-button.e-btn:hover {
+            color: var(--execution-purple) !important;
+            background: var(--execution-purple-soft) !important;
+        }
+
+        .execution-event-page
+        .execution-copy-button.e-btn
+        .e-btn-icon {
+            margin: 0 !important;
+            font-size: 13px !important;
+            line-height: 1 !important;
+        }
+
+    .execution-event-identifiers {
+        display: grid;
+        gap: 6px;
+        width: min(420px, 42%);
+        min-width: 350px;
+    }
+
+    .execution-identifier-row {
+        display: grid;
+        grid-template-columns: 86px minmax(0, 1fr) 25px;
+        align-items: center;
+        gap: 8px;
+        min-height: 30px;
+        padding: 4px 7px 4px 10px;
+        border: 1px solid var(--execution-border-light);
+        border-radius: 7px;
+        background: #fbfcfe;
+    }
+
+        .execution-identifier-row.correlation {
+            border-color: #eadffd;
+            background: linear-gradient(90deg, #fbf9ff, #f4edff);
+        }
+
+        .execution-identifier-row > span {
+            color: var(--execution-muted);
+            font-size: 11px;
+        }
+
+        .execution-identifier-row > strong {
+            min-width: 0;
+            overflow: hidden;
+            color: #344054;
+            font-size: 11px;
+            font-weight: 700;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .execution-event-facts {
+        display: grid;
+        grid-template-columns: minmax(130px, 1fr) minmax(130px, 1fr) minmax(210px, 1.45fr) minmax(90px, 0.65fr) minmax(190px, 1.2fr) minmax(125px, 0.85fr);
+        border-top: 1px solid var(--execution-border-light);
+    }
+
+    .execution-event-fact {
+        display: grid;
+        align-content: center;
+        gap: 5px;
+        min-width: 0;
+        min-height: 58px;
+        padding: 9px 14px;
+        border-right: 1px solid var(--execution-border-light);
+    }
+
+        .execution-event-fact:last-child {
+            border-right: 0;
+        }
+
+        .execution-event-fact > span {
+            color: #7c8799;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .execution-event-fact > strong {
+            min-width: 0;
+            overflow: hidden;
+            color: #20263e;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.35;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+            .execution-event-fact > strong > small {
+                margin-left: 4px;
+                color: var(--execution-faint);
+                font-size: 10px;
+                font-weight: 500;
+            }
+
+    /* ================================================================
+           STATUS
+           ================================================================ */
+
+    .execution-status-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 62px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-style: normal;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .status-published {
+        color: #067647;
+        background: var(--execution-green-soft);
+    }
+
+    .status-pending {
+        color: #175cd3;
+        background: #eaf2ff;
+    }
+
+    .status-processing {
+        color: #5925dc;
+        background: #eee8ff;
+    }
+
+    .status-retry {
+        color: #b54708;
+        background: #fff1d6;
+    }
+
+    .status-dead-letter {
+        color: #b42318;
+        background: #fee4e2;
+    }
+
+    .status-ignored {
+        color: #475467;
+        background: #eaecf0;
+    }
+
+    .status-neutral {
+        color: #475467;
+        background: #f2f4f7;
+    }
+
+    .event-dot-success {
+        color: var(--execution-green);
+    }
+
+    .event-dot-warning {
+        color: var(--execution-orange);
+    }
+
+    .event-dot-danger {
+        color: var(--execution-red);
+    }
+
+    .event-dot-violet {
+        color: var(--execution-purple);
+    }
+
+    .event-dot-blue {
+        color: var(--execution-blue);
+    }
+
+    .event-dot-neutral {
+        color: #98a2b3;
+    }
+
+    .lease-healthy {
+        color: #067647 !important;
+    }
+
+    .lease-warning {
+        color: #b54708 !important;
+    }
+
+    .lease-expired {
+        color: #b42318 !important;
+    }
+
+    .lease-neutral {
+        color: #98a2b3 !important;
+    }
+
+    /* ================================================================
+           TOP COMMAND STRIP
+           ================================================================ */
+
+    .execution-event-command-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        min-height: 54px;
+        margin-bottom: 10px;
+        padding: 8px 12px;
+    }
+
+    .execution-command-buttons {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .execution-event-page .execution-command-button.e-btn {
+        min-width: 112px;
+        min-height: 36px;
+        padding: 7px 14px !important;
+        border: 1px solid #d8dce5 !important;
+        border-radius: 8px !important;
+        color: #344054 !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+    }
+
+        .execution-event-page
+        .execution-command-button.e-btn
+        .e-btn-icon {
+            font-size: 15px !important;
+            line-height: 1 !important;
+        }
+
+    .execution-event-page
+    .execution-command-button.primary.e-btn:not(.e-disabled) {
+        border-color: var(--execution-purple) !important;
+        color: #ffffff !important;
+        background: linear-gradient( 135deg, #7728d6, #5414ae ) !important;
+        box-shadow: 0 5px 12px rgba(100, 24, 195, 0.18) !important;
+    }
+
+    .execution-event-page
+    .execution-command-button.danger.e-btn:not(.e-disabled) {
+        border-color: #fecdca !important;
+        color: #b42318 !important;
+        background: #fffafa !important;
+    }
+
+    .execution-event-page
+    .execution-command-button.e-btn.e-disabled,
+    .execution-event-page
+    .execution-command-button.e-btn:disabled {
+        opacity: 1 !important;
+        border-color: #e4e7ec !important;
+        color: #98a2b3 !important;
+        background: #f8f9fb !important;
+        box-shadow: none !important;
+        cursor: not-allowed !important;
+    }
+
+    .execution-state-guidance {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: min(450px, 43%);
+        min-height: 35px;
+        padding: 8px 12px;
+        border: 1px solid #e2d4fa;
+        border-radius: 8px;
+        color: #5925dc;
+        background: linear-gradient(90deg, #fbf9ff, #f3edff);
+    }
+
+        .execution-state-guidance > .e-icons {
+            flex: 0 0 auto;
+            font-size: 15px !important;
+            line-height: 1 !important;
+        }
+
+        .execution-state-guidance > strong {
+            font-size: 11px;
+            font-weight: 650;
+            line-height: 1.35;
+        }
+
+    .execution-event-workbench {
+        display: grid;
+        grid-template-columns: minmax(300px, 0.88fr) minmax(500px, 1.34fr) minmax(400px, 1.08fr);
+        gap: 10px;
+        width: 100%;
+        /*
+             * Constrain the workbench to the available viewport height.
+             * The three columns will scroll internally instead of extending
+             * the entire page endlessly.
+             */
+        height: clamp(510px, calc(100dvh - 303px), 650px);
+        min-height: 510px;
+        max-height: 650px;
+        align-items: stretch;
+        overflow: hidden;
+    }
+
+    .execution-workbench-column {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        height: 100%;
+        max-height: 100%;
+        padding: 13px;
+        /*
+             * Only vertical content inside each column scrolls.
+             * Horizontal overflow is prevented.
+             */
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+    }
+
+    .remediation-column {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+        .remediation-column > * {
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+            flex: 0 0 auto;
+            box-sizing: border-box;
+        }
+
+        .remediation-column section,
+        .remediation-column article,
+        .remediation-column div,
+        .remediation-column .e-accordion,
+        .remediation-column .e-acrdn-item,
+        .remediation-column .e-acrdn-panel,
+        .remediation-column .e-acrdn-content {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .remediation-column p,
+        .remediation-column small,
+        .remediation-column .e-acrdn-content {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+    .execution-column-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        flex: 0 0 auto;
+        margin-bottom: 11px;
+    }
+
+    .execution-column-number {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        flex: 0 0 22px;
+        border-radius: 50%;
+        color: #ffffff;
+        background: linear-gradient(135deg, #7828d8, #5214a9);
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .execution-column-header h2 {
+        margin: 1px 0 0;
+        color: var(--execution-ink);
+        font-size: 16px;
+        font-weight: 750;
+        line-height: 1.25;
+    }
+
+    .execution-column-header p {
+        margin: 3px 0 0;
+        color: var(--execution-muted);
+        font-size: 13px;
+        line-height: 1.35;
+        font-weight: 500;
+    }
+
+    .execution-snapshot-list {
+        display: grid;
+        flex: 0 0 auto;
+        gap: 1px;
+    }
+
+    .execution-snapshot-row {
+        display: grid;
+        grid-template-columns: 20px minmax(92px, 0.8fr) minmax(0, 1.25fr);
+        align-items: center;
+        gap: 6px;
+        min-height: 27px;
+    }
+
+    .execution-snapshot-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 17px;
+        height: 17px;
+        color: var(--execution-purple);
+        font-size: 12px !important;
+        line-height: 1 !important;
+    }
+
+    .execution-snapshot-row > span:nth-child(2) {
+        color: var(--execution-muted);
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    .execution-snapshot-row > strong {
+        min-width: 0;
+        overflow: hidden;
+        color: #20263e;
+        font-size: 13px;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .execution-event-page
+    .execution-state-accordion.e-accordion,
+    .execution-event-page
+    .execution-advanced-accordion.e-accordion,
+    .execution-event-page
+    .execution-timeline-accordion.e-accordion {
+        border: 1px solid var(--execution-purple-border) !important;
+        border-radius: 9px !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        overflow: hidden;
+    }
+
+    .execution-event-page
+    .execution-state-accordion.e-accordion {
+        flex: 0 0 auto;
+        margin-top: 9px;
+        background: linear-gradient( 135deg, #fbf9ff, #f4efff ) !important;
+    }
+
+    .execution-event-page
+    .execution-state-accordion
+    .e-acrdn-item,
+    .execution-event-page
+    .execution-advanced-accordion
+    .e-acrdn-item,
+    .execution-event-page
+    .execution-timeline-accordion
+    .e-acrdn-item {
+        border: 0 !important;
+        background: transparent !important;
+    }
+
+    .execution-event-page
+    .execution-state-accordion
+    .e-acrdn-header,
+    .execution-event-page
+    .execution-advanced-accordion
+    .e-acrdn-header,
+    .execution-event-page
+    .execution-timeline-accordion
+    .e-acrdn-header {
+        min-height: 38px !important;
+        padding: 0 10px !important;
+        background: transparent !important;
+    }
+
+    .execution-event-page
+    .execution-state-accordion
+    .e-acrdn-header-content,
+    .execution-event-page
+    .execution-advanced-accordion
+    .e-acrdn-header-content,
+    .execution-event-page
+    .execution-timeline-accordion
+    .e-acrdn-header-content {
+        width: 100%;
+    }
+
+    .execution-event-page
+    .execution-state-accordion
+    .e-toggle-icon,
+    .execution-event-page
+    .execution-advanced-accordion
+    .e-toggle-icon,
+    .execution-event-page
+    .execution-timeline-accordion
+    .e-toggle-icon {
+        color: var(--execution-purple) !important;
+    }
+
+    .execution-event-page
+    .execution-state-accordion
+    .e-acrdn-panel,
+    .execution-event-page
+    .execution-advanced-accordion
+    .e-acrdn-panel,
+    .execution-event-page
+    .execution-timeline-accordion
+    .e-acrdn-panel {
+        padding: 0 !important;
+    }
+
+    .execution-event-page
+    .execution-state-accordion
+    .e-acrdn-content,
+    .execution-event-page
+    .execution-advanced-accordion
+    .e-acrdn-content,
+    .execution-event-page
+    .execution-timeline-accordion
+    .e-acrdn-content {
+        padding: 0 !important;
+        background: transparent !important;
+    }
+
+    .execution-accordion-header {
+        display: flex;
+        align-items: center;
+        min-height: 38px;
+        color: var(--execution-purple-dark);
+        font-size: 12px;
+    }
+
+    .execution-state-content {
+        padding: 0 10px 10px;
+    }
+
+        .execution-state-content > p {
+            margin: 0;
+            color: #5f5670;
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+    .execution-error-evidence {
+        display: grid;
+        gap: 3px;
+        margin-top: 8px;
+        padding: 8px 9px;
+        border: 1px solid #e1d5f5;
+        border-radius: 7px;
+        background: rgba(255, 255, 255, 0.86);
+    }
+
+        .execution-error-evidence > span {
+            color: var(--execution-muted);
+            font-size: 10px;
+        }
+
+        .execution-error-evidence > strong {
+            color: #7a271a;
+            font-size: 11px;
+        }
+
+        .execution-error-evidence > p {
+            max-height: 248px !important;
+            margin: 0;
+            overflow: auto;
+            color: #5f566e;
+            font-size: 10px;
+            line-height: 1.4;
+        }
+
+    .execution-snapshot-timeline {
+        position: relative;
+        display: grid;
+        flex: 1 1 auto;
+        align-content: start;
+        min-height: 0;
+        margin-top: 10px;
+        padding-left: 4px;
+        overflow: hidden;
+    }
+
+        .execution-snapshot-timeline::before {
+            position: absolute;
+            top: 7px;
+            bottom: 10px;
+            left: 9px;
+            width: 1px;
+            background: #d9ccf2;
+            content: "";
+        }
+
+    .execution-snapshot-timeline-item {
+        position: relative;
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr);
+        gap: 8px;
+        min-height: 56px;
+        margin-top: 15px;
+    }
+
+    .execution-timeline-marker {
+        position: relative;
+        z-index: 1;
+        width: 10px;
+        height: 10px;
+        margin-top: 4px;
+        border: 2px solid #ffffff;
+        border-radius: 50%;
+        background: var(--execution-purple);
+        box-shadow: 0 0 0 2px #d9ccf2;
+    }
+
+    .execution-snapshot-timeline-item.completed
+    .execution-timeline-marker {
+        background: var(--execution-green);
+        box-shadow: 0 0 0 2px #b7ebce;
+    }
+
+    .execution-snapshot-timeline-item.attention
+    .execution-timeline-marker {
+        background: var(--execution-orange);
+        box-shadow: 0 0 0 2px #fbd8a3;
+    }
+
+    .execution-snapshot-timeline-item > div {
+        display: grid;
+        align-content: start;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .execution-snapshot-timeline-item strong {
+        color: #293056;
+        font-size: 13px;
+    }
+
+    .execution-snapshot-timeline-item small {
+        color: black;
+        font-size: 12px;
+    }
+
+    .execution-snapshot-timeline-item p {
+        margin: 0;
+        overflow: hidden;
+        color: var(--execution-muted);
+        font-size: 13px;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: break-spaces;
+        margin-top: 3px;
+    }
+
+
+    .execution-recommendation-card {
+        flex: 0 0 auto;
+        padding: 10px;
+        border: 1px solid #dcccfa;
+        border-radius: 9px;
+        background: linear-gradient(145deg, #faf7ff, #f1eaff);
+    }
+
+    .execution-recommendation-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+        .execution-recommendation-title > div {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        .execution-recommendation-title .e-icons {
+            color: var(--execution-purple);
+            font-size: 15px !important;
+            line-height: 1 !important;
+        }
+
+        .execution-recommendation-title strong {
+            color: var(--execution-purple-dark);
+            font-size: 12px;
+        }
+
+        .execution-recommendation-title > span {
+            padding: 3px 7px;
+            border-radius: 999px;
+            color: var(--execution-purple);
+            background: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+    .execution-recommendation-list {
+        display: grid;
+        gap: 6px;
+        margin-top: 8px;
+    }
+
+    .execution-recommendation-item {
+        display: grid;
+        grid-template-columns: 25px minmax(0, 1fr);
+        gap: 7px;
+        align-items: start;
+        padding: 7px 8px;
+        border: 1px solid rgba(100, 24, 195, 0.11);
+        border-radius: 7px;
+        background: rgba(255, 255, 255, 0.86);
+    }
+
+    .execution-recommendation-icon {
+        display: grid !important;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        color: var(--execution-purple);
+        background: #f1eaff;
+        font-size: 12px !important;
+        line-height: 1 !important;
+    }
+
+    .execution-recommendation-item > div {
+        min-width: 0;
+    }
+
+    .execution-recommendation-item strong {
+        display: block;
+        color: #293056;
+        font-size: 13px;
+    }
+
+    .execution-recommendation-item p {
+        margin: 2px 0 0;
+        color: var(--execution-muted);
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+
+    .execution-action-heading {
+        display: grid;
+        gap: 2px;
+        flex: 0 0 auto;
+        margin: 10px 0 6px;
+    }
+
+        .execution-action-heading > strong {
+            color: #293056;
+            font-size: 16px;
+            font-weight: 900;
+        }
+
+        .execution-action-heading > span {
+            color: var(--execution-faint);
+            font-size: 10px;
+        }
+
+    .execution-action-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        flex: 0 0 auto;
+    }
+
+    .execution-event-page .execution-action-card.e-btn {
+        display: grid !important;
+        grid-template-columns: 30px minmax(0, 1fr);
+        align-items: start;
+        gap: 8px;
+        min-width: 0;
+        min-height: 76px;
+        padding: 9px !important;
+        border: 1px solid #dfe3eb !important;
+        border-radius: 8px !important;
+        color: var(--execution-text) !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        text-align: left !important;
+        white-space: normal !important;
+    }
+
+        .execution-event-page
+        .execution-action-card.e-btn:not(.e-disabled):hover {
+            border-color: #cab2f0 !important;
+            background: #fcfaff !important;
+            box-shadow: 0 5px 12px rgba(100, 24, 195, 0.08) !important;
+        }
+
+    .execution-event-page
+    .execution-action-card.primary.e-btn:not(.e-disabled) {
+        border-color: #d9c6f7 !important;
+        background: #fbf9ff !important;
+    }
+
+    .execution-event-page
+    .execution-action-card.danger.e-btn:not(.e-disabled) {
+        border-color: #fecdca !important;
+        background: #fffafa !important;
+    }
+
+    .execution-event-page
+    .execution-action-card.e-btn.e-disabled,
+    .execution-event-page
+    .execution-action-card.e-btn:disabled {
+        opacity: 1 !important;
+        border-color: #e7e9ee !important;
+        color: #a4aab5 !important;
+        background: #fafbfc !important;
+        box-shadow: none !important;
+        cursor: not-allowed !important;
+    }
+
+    .execution-action-icon {
+        display: grid !important;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        color: var(--execution-purple);
+        background: #f0e9ff;
+        font-size: 15px !important;
+        line-height: 1 !important;
+    }
+
+    .execution-action-card.danger .execution-action-icon {
+        color: var(--execution-red);
+        background: var(--execution-red-soft);
+    }
+
+    .execution-action-card.e-disabled .execution-action-icon {
+        color: #b4b9c2;
+        background: #f0f1f3;
+    }
+
+    .execution-action-copy {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        white-space: normal;
+    }
+
+        .execution-action-copy > strong {
+            color: #293056;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .execution-action-copy > small {
+            color: var(--execution-muted);
+            font-size: 10px;
+            font-weight: 400;
+            line-height: 1.35;
+        }
+
+    .execution-action-card.e-disabled
+    .execution-action-copy > strong,
+    .execution-action-card.e-disabled
+    .execution-action-copy > small {
+        color: #a4aab5;
+    }
+
+
+    .execution-event-page
+    .execution-advanced-accordion.e-accordion {
+        flex: 0 0 auto;
+        margin-top: 9px;
+        border-color: var(--execution-border) !important;
+        background: #ffffff !important;
+    }
+
+    .execution-advanced-header {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 38px;
+    }
+
+        .execution-advanced-header > div {
+            display: grid;
+            gap: 1px;
+        }
+
+        .execution-advanced-header strong {
+            color: #344054;
+            font-size: 11px;
+        }
+
+        .execution-advanced-header span {
+            max-width: 300px;
+            overflow: hidden;
+            color: var(--execution-faint);
+            font-size: 9px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .execution-advanced-content {
+        padding: 0 10px 10px;
+    }
+
+    .execution-justification-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 7px;
+    }
+
+        .execution-justification-heading > div {
+            display: grid;
+            gap: 2px;
+        }
+
+        .execution-justification-heading strong {
+            color: var(--execution-purple-dark);
+            font-size: 11px;
+        }
+
+        .execution-justification-heading span {
+            color: var(--execution-faint);
+            font-size: 9px;
+        }
+
+        .execution-justification-heading > span {
+            white-space: nowrap;
+        }
+
+            .execution-justification-heading > span.over-limit {
+                color: var(--execution-red);
+                font-weight: 700;
+            }
+
+    .execution-event-page
+    .execution-justification-input.e-control-wrapper,
+    .execution-event-page
+    .execution-justification-input
+    .e-control-wrapper {
+        min-height: 76px;
+        border-color: #d8dde6 !important;
+        border-radius: 7px !important;
+        background: #ffffff !important;
+    }
+
+    .execution-event-page
+    .execution-justification-input textarea {
+        min-height: 70px !important;
+        padding: 8px !important;
+        color: var(--execution-text) !important;
+        font-family: inherit !important;
+        font-size: 11px !important;
+        line-height: 1.4 !important;
+    }
+
+    .execution-confirmation-row {
+        margin-top: 8px;
+    }
+
+    .execution-event-page
+    .execution-confirmation-row
+    .e-checkbox-wrapper {
+        align-items: flex-start;
+    }
+
+    .execution-event-page
+    .execution-confirmation-row
+    .e-label {
+        padding-left: 6px !important;
+        color: var(--execution-muted) !important;
+        font-size: 10px !important;
+        line-height: 1.35 !important;
+        white-space: normal !important;
+    }
+
+    .execution-readonly-message {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        padding: 0 10px 10px;
+        color: var(--execution-muted);
+    }
+
+        .execution-readonly-message .e-icons {
+            margin-top: 1px;
+            color: var(--execution-purple);
+            font-size: 14px !important;
+        }
+
+        .execution-readonly-message p {
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+    .execution-audit-notice {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+        margin-top: auto;
+        padding: 8px 9px;
+        border: 1px solid #cfe0ff;
+        border-radius: 7px;
+        color: #175cd3;
+        background: var(--execution-blue-soft);
+    }
+
+        .execution-audit-notice > .e-icons {
+            flex: 0 0 auto;
+            font-size: 14px !important;
+            line-height: 1 !important;
+        }
+
+        .execution-audit-notice > p {
+            margin: 0;
+            font-size: 10px;
+            line-height: 1.35;
+        }
+
+
+    .evidence-column {
+        gap: 9px;
+    }
+
+        .evidence-column > .execution-column-header {
+            margin-bottom: 1px;
+        }
+
+    .execution-evidence-card {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--execution-border);
+        border-radius: 9px;
+        background: #ffffff;
+    }
+
+    .execution-evidence-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        flex: 0 0 auto;
+        min-height: 48px;
+        padding: 9px 10px 7px;
+        border-bottom: 1px solid var(--execution-border-light);
+    }
+
+        .execution-evidence-header > div {
+            min-width: 0;
+        }
+
+        .execution-evidence-header strong {
+            display: block;
+            color: #293056;
+            font-size: 12px;
+        }
+
+        .execution-evidence-header div > span {
+            display: block;
+            margin-top: 2px;
+            color: var(--execution-faint);
+            font-size: 10px;
+        }
+
+    .execution-record-count {
+        flex: 0 0 auto;
+        padding: 3px 7px;
+        border-radius: 999px;
+        color: #175cd3;
+        background: #eaf2ff;
+        font-size: 9px;
+        font-weight: 700;
+    }
+
+    .execution-grid-container {
+        min-width: 0;
+        min-height: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+    }
+
+    .execution-empty-evidence {
+        display: grid;
+        place-items: center;
+        align-content: center;
+        flex: 1 1 auto;
+        min-height: 110px;
+        padding: 16px;
+        color: var(--execution-muted);
+        text-align: center;
+    }
+
+        .execution-empty-evidence > .e-icons {
+            display: grid !important;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            margin-bottom: 6px;
+            border-radius: 50%;
+            color: var(--execution-purple);
+            background: var(--execution-purple-soft);
+            font-size: 17px !important;
+            line-height: 1 !important;
+        }
+
+        .execution-empty-evidence strong {
+            color: #344054;
+            font-size: 11px;
+        }
+
+        .execution-empty-evidence p {
+            margin: 3px 0 0;
+            font-size: 10px;
+        }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-grid {
+        border: 0 !important;
+        font-family: inherit !important;
+    }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-gridheader,
+    .execution-event-page
+    .execution-grid-container
+    .e-headercontent {
+        border-color: var(--execution-border-light) !important;
+        background: #f8f9fc !important;
+    }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-headercell {
+        height: 37px !important;
+        padding: 5px 8px !important;
+        border-color: var(--execution-border-light) !important;
+        color: #667085 !important;
+        background: #f8f9fc !important;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+    }
+
+        .execution-event-page
+        .execution-grid-container
+        .e-headercell:hover {
+            background: #f2f4f7 !important;
+        }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-headercelldiv,
+    .execution-event-page
+    .execution-grid-container
+    .e-headertext {
+        color: #667085 !important;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+    }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-rowcell {
+        height: 38px !important;
+        padding: 6px 8px !important;
+        border-color: #f0f1f4 !important;
+        color: #344054 !important;
+        background: #ffffff !important;
+        font-size: 11px !important;
+        vertical-align: middle !important;
+    }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-row:hover
+    .e-rowcell {
+        background: #faf8ff !important;
+    }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-selectionbackground
+    .e-rowcell,
+    .execution-event-page
+    .execution-grid-container
+    .e-active
+    .e-rowcell {
+        background: #f2ecff !important;
+    }
+
+    .execution-event-page
+    .execution-grid-container
+    .e-gridcontent,
+    .execution-event-page
+    .execution-grid-container
+    .e-content {
+        overflow: auto !important;
+    }
+
+    .execution-grid-error {
+        display: block;
+        max-width: 100%;
+        overflow: hidden;
+        color: #667085;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+
+    .execution-event-page
+    .execution-timeline-accordion.e-accordion {
+        flex: 0 0 auto;
+        border-color: var(--execution-border) !important;
+    }
+
+    .execution-timeline-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 38px;
+    }
+
+        .execution-timeline-header > div {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .execution-timeline-header .e-icons {
+            color: var(--execution-purple);
+            font-size: 14px !important;
+            line-height: 1 !important;
+        }
+
+        .execution-timeline-header strong {
+            color: #344054;
+            font-size: 11px;
+        }
+
+        .execution-timeline-header > span {
+            color: var(--execution-faint);
+            font-size: 9px;
+        }
+
+    .execution-full-timeline {
+        position: relative;
+        display: grid;
+        max-height: 210px;
+        padding: 5px 12px 10px 14px;
+        overflow: auto;
+    }
+
+        .execution-full-timeline::before {
+            position: absolute;
+            top: 13px;
+            bottom: 18px;
+            left: 20px;
+            width: 1px;
+            background: #d9ccf2;
+            content: "";
+        }
+
+    .execution-full-timeline-item {
+        position: relative;
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr);
+        gap: 8px;
+        min-height: 55px;
+        margin-top: 1.5rem;
+    }
+
+        .execution-full-timeline-item > span {
+            position: relative;
+            z-index: 1;
+            width: 10px;
+            height: 10px;
+            margin-top: 5px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            background: var(--execution-purple);
+            box-shadow: 0 0 0 2px #d9ccf2;
+        }
+
+        .execution-full-timeline-item.completed > span {
+            background: var(--execution-green);
+            box-shadow: 0 0 0 2px #b7ebce;
+        }
+
+        .execution-full-timeline-item.attention > span {
+            background: var(--execution-orange);
+            box-shadow: 0 0 0 2px #fbd8a3;
+        }
+
+        .execution-full-timeline-item > div {
+            display: grid;
+            align-content: start;
+            gap: 2px;
+        }
+
+        .execution-full-timeline-item strong {
+            color: #293056;
+            font-size: 13px;
+        }
+
+        .execution-full-timeline-item small {
+            color: var(--execution-faint);
+            font-size: 12px;
+        }
+
+        .execution-full-timeline-item p {
+            margin: 0;
+            color: black;
+            font-size: 14px;
+            line-height: 1.35;
+            font-weight: 700;
+        }
+
+    @@media (max-width: 1180px) {
+        .execution-event-workbench {
+            grid-template-columns: minmax(300px, 0.9fr) minmax(360px, 1.1fr);
+            height: clamp(560px, calc(100dvh - 260px), 720px);
+            min-height: 560px;
+            max-height: 720px;
+            overflow: hidden;
+        }
+
+        .execution-workbench-column {
+            height: 100%;
+            min-height: 0;
+            max-height: 100%;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        .evidence-column {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            min-height: 0;
+        }
+
+            .evidence-column > .execution-column-header,
+            .evidence-column > .execution-timeline-accordion {
+                grid-column: 1 / -1;
+            }
+
+        .execution-evidence-card {
+            min-height: 240px;
+        }
+    }
+
+    @@media (max-width: 900px) {
+        .execution-event-identity-header {
+            flex-direction: column;
+        }
+
+        .execution-event-identifiers {
+            width: 100%;
+            min-width: 0;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .execution-event-facts {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .execution-event-fact:nth-child(3) {
+            border-right: 0;
+        }
+
+        .execution-event-fact:nth-child(-n + 3) {
+            border-bottom: 1px solid var(--execution-border-light);
+        }
+
+        .execution-event-command-strip {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .execution-state-guidance {
+            width: 100%;
+        }
+
+        .execution-event-workbench {
+            grid-template-columns: 1fr;
+        }
+
+        .execution-workbench-column,
+        .evidence-column {
+            grid-column: auto;
+            display: flex;
+            min-height: 0;
+            height: auto;
+        }
+    }
+
+    @@media (max-width: 640px) {
+        .execution-event-page {
+            padding: 10px;
+        }
+
+        .execution-event-title-line {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+            .execution-event-title-line h1 {
+                white-space: normal;
+            }
+
+        .execution-event-identifiers {
+            grid-template-columns: 1fr;
+        }
+
+        .execution-event-facts {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .execution-event-fact {
+            border-right: 1px solid var(--execution-border-light);
+            border-bottom: 1px solid var(--execution-border-light);
+        }
+
+        .execution-command-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .execution-event-page
+        .execution-command-button.e-btn {
+            width: 100%;
+            min-width: 0;
+        }
+
+        .execution-action-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 2px !important;
+            padding-right: 1px !important;
+        }
+    }
+
+    .content {
+        flex: 1;
+        overflow: auto !important;
+        padding: 0;
+        background: #f7f8fa;
+    }
+
+    .e-accordion .e-acrdn-item .e-acrdn-panel .e-acrdn-content > * {
+        overflow: auto !important;
+        text-overflow: ellipsis !important;
+    }
+
+    .execution-ai-copilot-card {
+        display: grid;
+        gap: 12px;
+    }
+
+    .execution-ai-title-copy,
+    .execution-ai-heading-actions,
+    .execution-ai-recommendation-heading,
+    .execution-ai-recommendation-footer,
+    .execution-ai-accordion-header {
+        display: flex;
+        align-items: center;
+    }
+
+    .execution-ai-title-copy {
+        min-width: 0;
+        gap: 9px;
+    }
+
+        .execution-ai-title-copy > div {
+            display: grid;
+            gap: 2px;
+        }
+
+        .execution-ai-title-copy small {
+            color: #667085;
+            font-size: .72rem;
+            font-weight: 500;
+        }
+
+    .execution-ai-symbol {
+        display: grid;
+        place-items: center;
+        width: 31px;
+        height: 31px;
+        border: 1px solid color-mix( in srgb, var(--execution-purple) 20%, white);
+        border-radius: 9px;
+        color: var(--execution-purple);
+        background: color-mix( in srgb, var(--execution-purple) 8%, white);
+    }
+
+    .execution-ai-heading-actions {
+        justify-content: flex-end;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .execution-ai-source-chip,
+    .execution-ai-confidence-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: .66rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .execution-ai-source-chip {
+        color: var(--execution-purple);
+        background: color-mix( in srgb, var(--execution-purple) 8%, white);
+    }
+
+    .execution-ai-confidence-high {
+        color: #067647;
+        background: #dcfae6;
+    }
+
+    .execution-ai-confidence-moderate {
+        color: #b54708;
+        background: #fef0c7;
+    }
+
+    .execution-ai-confidence-low {
+        color: #b42318;
+        background: #fee4e2;
+    }
+
+    .execution-ai-confidence-insufficient {
+        color: #475467;
+        background: #f2f4f7;
+    }
+
+    .execution-event-page
+    .execution-ai-refresh-button.e-btn {
+        min-height: 27px;
+        padding: 3px 9px !important;
+        border: 1px solid #d6d9e2 !important;
+        border-radius: 7px !important;
+        color: #344054 !important;
+        background: #fff !important;
+        font-size: .68rem !important;
+        font-weight: 750 !important;
+    }
+
+    .execution-ai-diagnosis {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 10px;
+        padding: 11px;
+        border: 1px solid color-mix( in srgb, var(--execution-purple) 18%, white);
+        border-radius: 10px;
+        background: linear-gradient( 135deg, color-mix( in srgb, var(--execution-purple) 7%, white), #fff 68%);
+    }
+
+    .execution-ai-diagnosis-icon {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        color: var(--execution-purple);
+        background: color-mix( in srgb, var(--execution-purple) 12%, white);
+    }
+
+    .execution-ai-diagnosis > div {
+        display: grid;
+        min-width: 0;
+        gap: 3px;
+    }
+
+    .execution-ai-diagnosis small {
+        color: var(--execution-purple);
+        font-size: .58rem;
+        font-weight: 900;
+        letter-spacing: .055em;
+    }
+
+    .execution-ai-diagnosis strong {
+        color: #101828;
+        font-size: .82rem;
+        line-height: 1.3;
+    }
+
+    .execution-ai-diagnosis p {
+        margin: 0;
+        color: #667085;
+        font-size: .72rem;
+        line-height: 1.42;
+    }
+
+    .execution-ai-metadata {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        overflow: hidden;
+        border: 1px solid #e7e9f0;
+        border-radius: 9px;
+        background: #e7e9f0;
+        gap: 1px;
+    }
+
+        .execution-ai-metadata > span {
+            display: grid;
+            min-width: 0;
+            gap: 2px;
+            padding: 7px 8px;
+            background: #fff;
+        }
+
+        .execution-ai-metadata small {
+            color: #98a2b3;
+            font-size: .52rem;
+            font-weight: 850;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+
+        .execution-ai-metadata strong {
+            overflow: hidden;
+            color: #344054;
+            font-size: .64rem;
+            font-weight: 750;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .execution-recommendation-item.recommended {
+        border-color: color-mix( in srgb, var(--execution-purple) 24%, white);
+        background: color-mix( in srgb, var(--execution-purple) 4%, white);
+    }
+
+    .execution-recommendation-item.advisory {
+        background: #fff;
+    }
+
+    .execution-ai-recommendation-copy {
+        display: grid;
+        min-width: 0;
+        gap: 3px;
+    }
+
+    .execution-ai-recommendation-heading {
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .execution-ai-risk {
+        flex: 0 0 auto;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: .55rem;
+        font-weight: 850;
+    }
+
+        .execution-ai-risk.informational,
+        .execution-ai-risk.low {
+            color: #067647;
+            background: #dcfae6;
+        }
+
+        .execution-ai-risk.moderate {
+            color: #b54708;
+            background: #fef0c7;
+        }
+
+        .execution-ai-risk.high,
+        .execution-ai-risk.critical {
+            color: #b42318;
+            background: #fee4e2;
+        }
+
+    .execution-ai-recommendation-footer {
+        gap: 5px;
+        flex-wrap: wrap;
+    }
+
+        .execution-ai-recommendation-footer > span {
+            padding: 2px 6px;
+            border-radius: 999px;
+            color: #475467;
+            background: #f2f4f7;
+            font-size: .53rem;
+            font-weight: 800;
+        }
+
+        .execution-ai-recommendation-footer
+        .policy-allowed {
+            color: #067647;
+            background: #dcfae6;
+        }
+
+        .execution-ai-recommendation-footer
+        .policy-blocked {
+            color: #b42318;
+            background: #fee4e2;
+        }
+
+        .execution-ai-recommendation-footer
+        .ai-recommended {
+            color: var(--execution-purple);
+            background: color-mix( in srgb, var(--execution-purple) 10%, white);
+        }
+
+    .execution-ai-evidence-accordion {
+        border: 1px solid #e7e9f0 !important;
+        border-radius: 9px !important;
+        overflow: hidden;
+    }
+
+    .execution-ai-accordion-header {
+        width: 100%;
+        gap: 7px;
+    }
+
+        .execution-ai-accordion-header strong {
+            color: #344054;
+            font-size: .68rem;
+        }
+
+        .execution-ai-accordion-header small {
+            margin-left: auto;
+            color: #98a2b3;
+            font-size: .58rem;
+        }
+
+        .execution-ai-accordion-header.warning {
+            color: #b54708;
+        }
+
+    .execution-ai-evidence-list {
+        display: grid;
+        gap: 1px;
+        border: 1px solid #eef0f4;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #eef0f4;
+    }
+
+        .execution-ai-evidence-list > div {
+            display: grid;
+            grid-template-columns: minmax(115px, .42fr) minmax(0, 1fr);
+            gap: 8px;
+            padding: 7px 8px;
+            background: #fff;
+        }
+
+        .execution-ai-evidence-list span {
+            color: #667085;
+            font-size: .62rem;
+            font-weight: 650;
+        }
+
+        .execution-ai-evidence-list strong {
+            overflow: hidden;
+            color: #344054;
+            font-size: .62rem;
+            font-weight: 750;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .execution-ai-step-list {
+        display: grid;
+        gap: 8px;
+    }
+
+        .execution-ai-step-list > div {
+            display: grid;
+            grid-template-columns: 25px minmax(0, 1fr);
+            gap: 8px;
+        }
+
+            .execution-ai-step-list > div > span {
+                display: grid;
+                place-items: center;
+                width: 23px;
+                height: 23px;
+                border-radius: 50%;
+                color: #fff;
+                background: var(--execution-purple);
+                font-size: .6rem;
+                font-weight: 850;
+            }
+
+        .execution-ai-step-list p {
+            display: grid;
+            gap: 2px;
+            margin: 0;
+        }
+
+        .execution-ai-step-list strong {
+            color: #344054;
+            font-size: .67rem;
+        }
+
+        .execution-ai-step-list small {
+            color: #667085;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .execution-ai-step-list em {
+            color: #b54708;
+            font-size: 14px;
+            font-weight: 500;
+            font-style: normal;
+        }
+
+    .execution-ai-uncertainty-list {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding: 0 0 0 18px;
+        color: #667085;
+        font-size: 14px;
+        line-height: 1.4;
+        font-weight: 500;
+    }
+
+    .execution-ai-loading-state {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 12px;
+        border: 1px dashed #d0d5dd;
+        border-radius: 9px;
+        color: #667085;
+        background: #fafafa;
+    }
+
+        .execution-ai-loading-state > div {
+            display: grid;
+            gap: 2px;
+        }
+
+        .execution-ai-loading-state strong {
+            color: #344054;
+            font-size: .72rem;
+        }
+
+        .execution-ai-loading-state p {
+            margin: 0;
+            font-size: .64rem;
+        }
+
+    @@media (max-width: 1200px) {
+        .execution-ai-metadata {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .execution-event-page .execution-grid-container .e-rowcell {
+        height: 38px !important;
+        padding: 6px 8px !important;
+        border-color: #f0f1f4 !important;
+        color: #344054 !important;
+        background: #ffffff !important;
+        font-size: 13px !important;
+        vertical-align: middle !important;
+    }
+    /* ================================================================
+           AI REMEDIATION ACCORDIONS
+           ================================================================ */
+
+    .execution-event-page
+    .execution-remediation-accordion.e-accordion {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin-top: 8px;
+        overflow: hidden !important;
+        border: 1px solid var(--execution-purple-border) !important;
+        border-radius: 10px !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+    }
+
+    .execution-event-page
+    .execution-remediation-accordion
+    .e-acrdn-item {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Header must occupy its own full row. */
+    .execution-event-page
+    .execution-remediation-accordion
+    .e-acrdn-header {
+        display: flex !important;
+        align-items: center !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 46px !important;
+        padding: 0 12px !important;
+        background: #ffffff !important;
+        box-sizing: border-box !important;
+    }
+
+    .execution-event-page
+    .execution-remediation-accordion
+    .e-acrdn-header-content {
+        display: block !important;
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+
+    /* Syncfusion toggle remains on the right. */
+    .execution-event-page
+    .execution-remediation-accordion
+    .e-toggle-icon {
+        flex: 0 0 auto !important;
+        margin-left: 10px !important;
+        color: var(--execution-purple) !important;
+    }
+
+    /* Content must appear below the heading, not beside it. */
+    .execution-event-page
+    .execution-remediation-accordion
+    .e-acrdn-panel {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    .execution-event-page
+    .execution-remediation-accordion
+    .e-acrdn-content {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        white-space: normal !important;
+        background: transparent !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Custom heading layout. */
+    .execution-remediation-accordion-header {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .execution-remediation-header-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        color: var(--execution-purple);
+        background: var(--execution-purple-soft);
+        font-size: 14px !important;
+    }
+
+    .execution-remediation-header-copy {
+        display: grid;
+        min-width: 0;
+        gap: 1px;
+    }
+
+        .execution-remediation-header-copy strong {
+            display: block;
+            min-width: 0;
+            overflow: hidden;
+            color: #20263e;
+            font-size: 13px;
+            font-weight: 800;
+            line-height: 1.3;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .execution-remediation-header-copy small {
+            display: block;
+            color: var(--execution-faint);
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+    /* Content container below the accordion heading. */
+    .execution-remediation-accordion-body {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        padding: 10px;
+        border-top: 1px solid var(--execution-purple-border);
+        background: linear-gradient( 145deg, #ffffff 0%, color-mix( in srgb, var(--execution-purple-soft) 45%, white ) 100% );
+        box-sizing: border-box;
+    }
+
+    .execution-remediation-item-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    .execution-remediation-item {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr);
+        align-items: start;
+        gap: 9px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        padding: 10px;
+        overflow: hidden;
+        border: 1px solid var(--execution-purple-border);
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.94);
+        box-sizing: border-box;
+    }
+
+    .execution-remediation-item-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        color: var(--execution-purple);
+        background: var(--execution-purple-soft);
+        font-size: 13px !important;
+    }
+
+    .execution-remediation-item-copy {
+        display: grid;
+        min-width: 0;
+        max-width: 100%;
+        gap: 3px;
+    }
+
+        .execution-remediation-item-copy strong,
+        .execution-remediation-item-copy span,
+        .execution-remediation-item-copy small,
+        .execution-remediation-item-copy p {
+            display: block;
+            min-width: 0;
+            max-width: 100%;
+            white-space: normal !important;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .execution-remediation-item-copy strong {
+            color: #20263e;
+            font-size: 12px;
+            font-weight: 800;
+            line-height: 1.35;
+        }
+
+        .execution-remediation-item-copy p {
+            margin: 0;
+            color: var(--execution-muted);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+    /* ================================================================
+           FINAL AI REMEDIATION ACCORDION LAYOUT
+           ================================================================ */
+
+    .execution-event-page
+    .execution-ai-remediation-accordion.e-accordion {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin-top: 9px;
+        overflow: hidden !important;
+        border: 1px solid var(--execution-purple-border) !important;
+        border-radius: 10px !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+    }
+
+    .execution-event-page
+    .execution-ai-remediation-accordion
+    .e-acrdn-item {
+        position: relative !important;
+        display: block !important;
+        float: none !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-bottom: 1px solid var(--execution-purple-border) !important;
+        background: transparent !important;
+        box-sizing: border-box !important;
+    }
+
+        .execution-event-page
+        .execution-ai-remediation-accordion
+        .e-acrdn-item:last-child {
+            border-bottom: 0 !important;
+        }
+
+    .execution-event-page
+    .execution-ai-remediation-accordion
+    .e-acrdn-header {
+        position: relative !important;
+        display: flex !important;
+        float: none !important;
+        align-items: center !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        min-height: 50px !important;
+        margin: 0 !important;
+        padding: 8px 12px !important;
+        overflow: hidden !important;
+        background: linear-gradient( 90deg, color-mix( in srgb, var(--execution-purple) 8%, #ffffff ), #ffffff ) !important;
+        box-sizing: border-box !important;
+    }
+
+    .execution-event-page
+    .execution-ai-remediation-accordion
+    .e-acrdn-header-content {
+        display: block !important;
+        flex: 1 1 auto !important;
+        float: none !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .execution-event-page
+    .execution-ai-remediation-accordion
+    .e-toggle-icon {
+        position: static !important;
+        display: inline-flex !important;
+        flex: 0 0 22px !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 22px !important;
+        min-width: 22px !important;
+        height: 22px !important;
+        margin: 0 0 0 8px !important;
+        color: var(--execution-purple) !important;
+    }
+
+    .execution-event-page
+    .execution-ai-remediation-accordion
+    .e-acrdn-panel {
+        position: static !important;
+        float: none !important;
+        clear: both !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+    }
+
+    .execution-event-page
+    .execution-ai-remediation-accordion
+    .e-acrdn-content {
+        display: block !important;
+        float: none !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        white-space: normal !important;
+        background: transparent !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Header */
+
+    .execution-remediation-accordion-header {
+        display: grid !important;
+        grid-template-columns: 30px minmax(0, 1fr) !important;
+        align-items: center !important;
+        gap: 9px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+
+    .execution-remediation-header-icon {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 30px !important;
+        height: 30px !important;
+        border-radius: 8px !important;
+        color: var(--execution-purple) !important;
+        background: color-mix( in srgb, var(--execution-purple) 10%, #ffffff ) !important;
+        font-size: 14px !important;
+        line-height: 1 !important;
+    }
+
+        .execution-remediation-header-icon.warning {
+            color: #b54708 !important;
+            background: #fff4e5 !important;
+        }
+
+    .execution-remediation-header-copy {
+        display: grid !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        gap: 2px !important;
+    }
+
+        .execution-remediation-header-copy strong {
+            display: block !important;
+            min-width: 0 !important;
+            margin: 0 !important;
+            overflow: hidden !important;
+            color: #20263e !important;
+            font-size: 12px !important;
+            font-weight: 800 !important;
+            line-height: 1.3 !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+        }
+
+        .execution-remediation-header-copy small {
+            display: block !important;
+            margin: 0 !important;
+            color: var(--execution-faint) !important;
+            font-size: 10px !important;
+            font-weight: 600 !important;
+            line-height: 1.3 !important;
+        }
+
+    /* Content beneath the header */
+
+    .execution-remediation-accordion-body {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        padding: 10px;
+        border-top: 1px solid var(--execution-purple-border);
+        background: linear-gradient( 145deg, #ffffff 0%, color-mix( in srgb, var(--execution-purple) 4%, #ffffff ) 100% );
+        box-sizing: border-box;
+    }
+
+    /* Evidence */
+
+    .execution-remediation-evidence-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 7px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .execution-remediation-evidence-item {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        align-items: start;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+        padding: 8px 9px;
+        border: 1px solid #e7e9f0;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.96);
+    }
+
+    .execution-remediation-evidence-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        color: #067647;
+        background: #ecfdf3;
+        font-size: 12px !important;
+    }
+
+    .execution-remediation-evidence-copy {
+        display: grid;
+        min-width: 0;
+        gap: 3px;
+    }
+
+        .execution-remediation-evidence-copy small {
+            color: #667085;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .execution-remediation-evidence-copy strong {
+            min-width: 0;
+            color: #20263e;
+            font-size: 11px;
+            font-weight: 650;
+            line-height: 1.45;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+    /* Investigation steps */
+
+    .execution-remediation-step-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .execution-remediation-step-card {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        align-items: start;
+        gap: 10px;
+        width: 100%;
+        min-width: 0;
+        padding: 10px;
+        border: 1px solid var(--execution-purple-border);
+        border-radius: 9px;
+        background: rgba(255, 255, 255, 0.97);
+        box-shadow: 0 2px 5px rgba(16, 24, 40, 0.035);
+    }
+
+    .execution-remediation-step-number {
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        color: #ffffff;
+        background: linear-gradient( 135deg, #7828d8, #5214a9 );
+        font-size: 12px;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .execution-remediation-step-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        min-width: 0;
+        max-width: 100%;
+        gap: 7px;
+    }
+
+    .execution-remediation-field {
+        display: grid;
+        min-width: 0;
+        max-width: 100%;
+        gap: 2px;
+    }
+
+        .execution-remediation-field +
+        .execution-remediation-field {
+            padding-top: 7px;
+            border-top: 1px solid #eef0f4;
+        }
+
+        .execution-remediation-field small {
+            display: block;
+            color: var(--execution-purple);
+            font-size: 9px;
+            font-weight: 800;
+            line-height: 1.3;
+            letter-spacing: 0.035em;
+            text-transform: uppercase;
+        }
+
+        .execution-remediation-field strong {
+            display: block;
+            min-width: 0;
+            max-width: 100%;
+            color: #20263e;
+            font-size: 11px;
+            font-weight: 650;
+            line-height: 1.45;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+    /* Uncertainties */
+
+    .execution-remediation-uncertainty-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .execution-remediation-uncertainty-item {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr);
+        align-items: start;
+        gap: 9px;
+        width: 100%;
+        min-width: 0;
+        padding: 10px;
+        border: 1px solid #fedf89;
+        border-radius: 9px;
+        background: #fffcf5;
+    }
+
+    .execution-remediation-uncertainty-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        color: #b54708;
+        background: #fff1d6;
+        font-size: 13px !important;
+    }
+
+    .execution-remediation-uncertainty-item p {
+        min-width: 0;
+        max-width: 100%;
+        margin: 2px 0 0;
+        color: #475467;
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.5;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    /* Empty state */
+
+    .execution-remediation-empty-state {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        align-items: start;
+        gap: 10px;
+        width: 100%;
+        min-width: 0;
+        padding: 12px;
+        border: 1px dashed #d8dce5;
+        border-radius: 9px;
+        background: #fbfcfe;
+    }
+
+        .execution-remediation-empty-state > .e-icons {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            color: var(--execution-purple);
+            background: var(--execution-purple-soft);
+            font-size: 14px !important;
+        }
+
+        .execution-remediation-empty-state > div {
+            display: grid;
+            min-width: 0;
+            gap: 3px;
+        }
+
+        .execution-remediation-empty-state strong {
+            color: #20263e;
+            font-size: 11px;
+            font-weight: 750;
+        }
+
+        .execution-remediation-empty-state p {
+            margin: 0;
+            color: #667085;
+            font-size: 10px;
+            line-height: 1.45;
+        }
+    /* ================================================================
+           EXECUTION EVENT AI CONVERSATION
+           ================================================================ */
+
+    .execution-event-page
+    .execution-ai-chat-button.e-btn {
+        min-height: 31px !important;
+        padding: 0 11px !important;
+        border: 1px solid color-mix( in srgb, var(--execution-purple) 26%, white) !important;
+        border-radius: 8px !important;
+        color: var(--execution-purple) !important;
+        background: color-mix( in srgb, var(--execution-purple) 8%, white) !important;
+        font-size: 10px !important;
+        font-weight: 800 !important;
+        box-shadow: none !important;
+    }
+
+        .execution-event-page
+        .execution-ai-chat-button.e-btn:hover {
+            color: #ffffff !important;
+            background: var(--execution-purple) !important;
+        }
+
+    /* ================================================================
+           AI COPILOT — AUTHORISED RIGHT-SIDE DESIGN
+           ================================================================ */
+
+    .execution-event-page {
+        transition: padding-right 180ms ease;
+    }
+
+        .execution-event-page.copilot-open {
+            padding-right: 376px;
+        }
+
+    #execution-event-ai-copilot.e-sidebar {
+        position: fixed !important;
+        top: 56px !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        left: auto !important;
+        width: 376px !important;
+        height: calc(100dvh - 56px) !important;
+        max-height: calc(100dvh - 56px) !important;
+        overflow: hidden !important;
+        border: 0 !important;
+        border-left: 1px solid #e8e5ed !important;
+        background: #ffffff !important;
+        box-shadow: -7px 0 24px rgba(31, 24, 48, 0.045) !important;
+        z-index: 12000 !important;
+    }
+
+        #execution-event-ai-copilot.e-sidebar.e-open {
+            transform: translateX(0) !important;
+        }
+
+    #execution-event-ai-copilot .execution-copilot-shell {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        color: #202435;
+        background: #ffffff;
+        font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .execution-copilot-top {
+        min-width: 0;
+        background: #ffffff;
+    }
+
+    .execution-copilot-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 76px;
+        padding: 20px 18px 12px 20px;
+        background: #ffffff;
+    }
+
+    .execution-copilot-brand {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        gap: 8px;
+    }
+
+        .execution-copilot-brand h2 {
+            margin: 0;
+            color: #202435;
+            font-size: 15px;
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -0.01em;
+        }
+
+    .execution-copilot-logo {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 21px;
+        height: 21px;
+        color: var(--execution-purple);
+        font-size: 22px;
+        font-weight: 900;
+        line-height: 1;
+    }
+
+    .execution-copilot-beta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 19px;
+        padding: 3px 7px;
+        border-radius: 999px;
+        color: #6f21c7;
+        background: #eee3ff;
+        font-size: 8px;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: 0.04em;
+    }
+
+    .execution-copilot-close.e-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 0 0 30px !important;
+        width: 30px !important;
+        min-width: 30px !important;
+        height: 30px !important;
+        min-height: 30px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 7px !important;
+        color: #344054 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+        .execution-copilot-close.e-btn:hover {
+            color: var(--execution-purple) !important;
+            background: #f7f2fd !important;
+        }
+
+        .execution-copilot-close.e-btn .e-btn-icon {
+            margin: 0 !important;
+            font-size: 15px !important;
+        }
+
+    .execution-copilot-introduction {
+        padding: 15px 20px 12px;
+    }
+
+        .execution-copilot-introduction strong {
+            display: block;
+            margin: 0 0 6px;
+            color: #2c3040;
+            font-size: 11px;
+            font-weight: 750;
+            line-height: 1.45;
+        }
+
+        .execution-copilot-introduction p {
+            max-width: 285px;
+            margin: 0;
+            color: #667085;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+    .execution-copilot-prompts {
+        padding: 10px 20px 17px;
+        background: #ffffff;
+    }
+
+    .execution-copilot-prompt-list {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .execution-copilot-prompt.e-btn {
+        width: auto !important;
+        max-width: 100% !important;
+        min-height: 29px !important;
+        padding: 6px 10px !important;
+        border: 1px solid #d9c5f8 !important;
+        border-radius: 7px !important;
+        color: #7027b8 !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        font-size: 12px !important;
+        font-weight: 500 !important;
+        line-height: 1.35 !important;
+        text-align: left !important;
+        white-space: normal !important;
+    }
+
+        .execution-copilot-prompt.e-btn:hover {
+            border-color: #aa73e2 !important;
+            color: #5e189f !important;
+            background: #fbf8ff !important;
+        }
+
+    .execution-copilot-conversation {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        gap: 17px;
+        padding: 8px 16px 20px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: #d8d3df transparent;
+        background: #ffffff;
+    }
+
+    .execution-copilot-message {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        min-width: 0;
+        gap: 6px;
+    }
+
+        .execution-copilot-message.user {
+            align-items: flex-end;
+        }
+
+        .execution-copilot-message.assistant {
+            align-items: stretch;
+        }
+
+    .execution-copilot-message-meta {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        align-self: stretch;
+        gap: 6px;
+        min-height: 18px;
+        color: #98a2b3;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+
+    .execution-copilot-message-author {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: #5f24b7;
+        font-weight: 800;
+    }
+
+    .execution-copilot-author-symbol {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--execution-purple);
+        font-size: 13px;
+        font-style: normal;
+        line-height: 1;
+    }
+
+    .execution-copilot-message-meta time {
+        color: #98a2b3;
+        font-size: 9px;
+        font-weight: 500;
+    }
+
+    .execution-copilot-message-body {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        font-size: 12px;
+        line-height: 1.58;
+    }
+
+    .execution-copilot-message.user .execution-copilot-message-body {
+        width: fit-content;
+        max-width: 87%;
+        padding: 10px 13px;
+        border: 0;
+        border-radius: 10px 10px 3px 10px;
+        color: #5b278e;
+        background: #eee3fb;
+        box-shadow: none;
+    }
+
+    .execution-copilot-message.assistant .execution-copilot-message-body {
+        width: 100%;
+        padding: 13px 13px 11px;
+        border: 1px solid #e5e2e9;
+        border-radius: 8px;
+        color: #4d5565;
+        background: #ffffff;
+        box-shadow: 0 2px 8px rgba(16, 24, 40, 0.045);
+    }
+
+    .execution-copilot-message.error .execution-copilot-message-body {
+        border-color: #fecdca;
+        color: #b42318;
+        background: #fef3f2;
+    }
+
+    .execution-copilot-evidence {
+        display: grid;
+        justify-items: start;
+        gap: 7px;
+        margin-top: 13px;
+        padding-top: 0;
+    }
+
+        .execution-copilot-evidence > strong {
+            color: #667085;
+            font-size: 8px;
+            font-weight: 650;
+            text-transform: none;
+        }
+
+    .execution-copilot-source-chip {
+        min-height: 27px;
+        padding: 5px 9px;
+        border: 1px solid #d9c6f7;
+        border-radius: 7px;
+        color: #7828c8;
+        background: #faf7ff;
+        font-family: inherit;
+        font-size: 8px;
+        font-weight: 500;
+        line-height: 1.2;
+        cursor: default;
+    }
+
+    .execution-copilot-response-actions {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-top: 8px;
+    }
+
+    .execution-copilot-response-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 25px;
+        height: 25px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        color: #7d8796;
+        background: transparent;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+        .execution-copilot-response-action:hover {
+            color: var(--execution-purple);
+            background: #f7f2fd;
+        }
+
+    .execution-copilot-followups {
+        display: grid;
+        justify-items: start;
+        gap: 6px;
+        width: 100%;
+        margin-top: 1px;
+    }
+
+    .execution-copilot-followup.e-btn {
+        width: auto !important;
+        max-width: 100% !important;
+        min-height: 27px !important;
+        padding: 5px 9px !important;
+        border: 1px solid #e4d7f8 !important;
+        border-radius: 7px !important;
+        color: #6723ad !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        font-size: 8px !important;
+        font-weight: 550 !important;
+        line-height: 1.35 !important;
+        text-align: left !important;
+        white-space: normal !important;
+    }
+
+    .execution-copilot-typing {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        width: fit-content;
+        padding: 11px 14px;
+        border: 1px solid #e5e2e9;
+        border-radius: 8px;
+        background: #ffffff;
+        box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
+    }
+
+        .execution-copilot-typing i {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--execution-purple);
+            animation: execution-copilot-pulse 1.1s infinite ease-in-out;
+        }
+
+            .execution-copilot-typing i:nth-child(2) {
+                animation-delay: 0.15s;
+            }
+
+            .execution-copilot-typing i:nth-child(3) {
+                animation-delay: 0.3s;
+            }
+
+    @@keyframes execution-copilot-pulse {0%,70%,100% {
+            opacity: 0.35;
+            transform: translateY(0);
+        }
+
+        35% {
+            opacity: 1;
+            transform: translateY(-3px);
+        }
+    }
+
+    .execution-copilot-composer {
+        display: grid;
+        gap: 7px;
+        padding: 12px 16px 13px;
+        border-top: 1px solid #edeaf1;
+        background: #ffffff;
+    }
+
+    .execution-copilot-error {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        padding: 8px 9px;
+        border: 1px solid #fecdca;
+        border-radius: 8px;
+        color: #b42318;
+        background: #fef3f2;
+        font-size: 9px;
+        line-height: 1.4;
+    }
+
+    .execution-copilot-input-shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 32px;
+        align-items: end;
+        gap: 6px;
+        min-height: 50px;
+        padding: 6px 7px 6px 10px;
+        border: 1px solid #ddd8e5;
+        border-radius: 9px;
+        background: #ffffff;
+        transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+        .execution-copilot-input-shell:focus-within {
+            border-color: #a56be2;
+            box-shadow: 0 0 0 3px rgba(100, 24, 195, 0.08);
+        }
+
+    .execution-copilot-input.e-control-wrapper {
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+        .execution-copilot-input.e-control-wrapper::before,
+        .execution-copilot-input.e-control-wrapper::after {
+            display: none !important;
+        }
+
+    .execution-copilot-input textarea.e-input {
+        min-height: 34px !important;
+        max-height: 86px !important;
+        padding: 7px 0 !important;
+        border: 0 !important;
+        color: #344054 !important;
+        background: transparent !important;
+        font-size: 9px !important;
+        line-height: 1.45 !important;
+        resize: none !important;
+    }
+
+    .execution-copilot-send.e-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 32px !important;
+        min-width: 32px !important;
+        height: 32px !important;
+        min-height: 32px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 7px !important;
+        color: #7d8491 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+        .execution-copilot-send.e-btn:not(.e-disabled):hover {
+            color: var(--execution-purple) !important;
+            background: #f4ebff !important;
+        }
+
+        .execution-copilot-send.e-btn .e-btn-icon {
+            margin: 0 !important;
+            font-size: 15px !important;
+        }
+
+    .execution-copilot-disclaimer {
+        margin: 0 2px;
+        color: #98a2b3;
+        font-size: 7.5px;
+        line-height: 1.4;
+    }
+
+    @@media (max-width: 1180px) {
+        .execution-event-page.copilot-open {
+            padding-right: 356px;
+        }
+
+        #execution-event-ai-copilot.e-sidebar {
+            width: 340px !important;
+        }
+    }
+
+    @@media (max-width: 900px) {
+        .execution-event-page.copilot-open {
+            padding-right: 16px;
+        }
+
+        #execution-event-ai-copilot.e-sidebar {
+            top: 56px !important;
+            width: min(360px, 100vw) !important;
+            height: calc(100dvh - 56px) !important;
+            max-height: calc(100dvh - 56px) !important;
+            box-shadow: -18px 0 42px rgba(31, 24, 48, 0.16) !important;
+        }
+    }
+</style>

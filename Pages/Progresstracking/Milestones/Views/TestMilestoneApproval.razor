@@ -1,0 +1,39 @@
+﻿@page "/test-milestone-approval"
+
+@using SmartHouse.Pages.Progresstracking.Milestones.Views
+
+<h3>Milestone Approval Dialog Test</h3>
+
+<button type="button"
+        class="btn btn-primary"
+        @onclick="OpenDialog">
+    Open Approval Dialog
+</button>
+
+@if (_showDialog)
+{
+    <MilestoneApproval @bind-Visible="_showDialog"
+                       OnClosed="OnDialogClosed"
+                       OnDecisionCompleted="OnDecisionCompleted" />
+}
+
+@code {
+    private bool _showDialog;
+
+    private void OpenDialog()
+    {
+        _showDialog = true;
+    }
+
+    private Task OnDialogClosed()
+    {
+        _showDialog = false;
+        return Task.CompletedTask;
+    }
+
+    private Task OnDecisionCompleted()
+    {
+        _showDialog = false;
+        return Task.CompletedTask;
+    }
+}

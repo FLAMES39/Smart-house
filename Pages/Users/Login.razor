@@ -1,46 +1,223 @@
-﻿@page "/"
-@layout LoginLayout
-
-@using Syncfusion.Blazor.Inputs
+﻿@page "/login"
+@attribute [AllowAnonymous]
+@layout SmartHouse.Pages.LoginShared.AuthLayout
+@using MudBlazor
+@using SmartHouse.Modules.Security.Authentication.Dtos
+@using SmartHouse.Modules.Security.Authentication.Interfaces
+@using SmartHouse.Modules.Security.Common.Services
 @using Syncfusion.Blazor.Buttons
-@using SmartHouse.Pages.Users
-@using MudBlazor.Services
-@using Syncfusion.Blazor.Popups
-@using Syncfusion.Blazor.Cards
-@using Syncfusion.Blazor.Layouts
-@using System.ComponentModel.DataAnnotations
-@using SmartHouse.Pages.LoginShared
+@using Syncfusion.Blazor.DataForm
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
 
-@inject NavigationManager Navigation
+@inject IAuthSessionService AuthSessionService
+@inject IEnvironmentBrandingService Branding
+@inject NavigationManager NavigationManager
 
-<SfCard CssClass="modern-login-card">
-    <SfCardHeader CssClass="card-header">
-        <img src="images/smarthouse3.png" alt="Logo" class="logo-image" />
-        <h3 class="card-title">Login</h3>
-    </SfCardHeader>
-    <SfCardContent>
-        <EditForm Model="@UserInfo" OnValidSubmit="HandleValidSubmit">
-            <DataAnnotationsValidator />
-            <ValidationSummary />
+<div class="sh-login-page">
+    <style>
+        @((MarkupString)Branding.GetCssVariables())
+    </style>
 
-            <div class="input-group">
-                <SfTextBox Placeholder="Enter username or email Address" @bind-Value="UserInfo.Username" CssClass="e-outline modern-input"></SfTextBox>
+    <SfToast @ref="_toast"
+             Timeout="4000"
+             ShowCloseButton="true">
+        <ToastPosition X="Right" Y="Top"></ToastPosition>
+    </SfToast>
+
+    <div class="sh-login-shell">
+        <div class="sh-login-card">
+            <div class="sh-login-logo sh-login-title">
+                <img src="@Branding.LogoUrl" alt="@Branding.Title" />
+                <br />
             </div>
-            <div class="input-group">
-                <SfTextBox Placeholder="Enter password" Type="InputType.Password" @bind-Value="UserInfo.Password" CssClass="e-outline modern-input"></SfTextBox>
+            <div class="sh-login-title">
+                <MudText Style="font-size:14px; font-weight:700;">Login</MudText>
             </div>
-            <SfButton CssClass="e-primary modern-button" IsPrimary="true" Type="Submit">Login</SfButton>
-        </EditForm>
-    </SfCardContent>
-</SfCard>
+            <SfDataForm Model="@_model"
+                        Width="100%"
+                        OnValidSubmit="@LoginAsync">
 
+                <FormValidator>
+                    <DataAnnotationsValidator />
+                </FormValidator>
 
+                <FormItems>
+                    <FormItem Field="@nameof(LoginRequest.UserNameOrEmail)"
+                              LabelText="Email Address"
+                              Placeholder="Enter email address"
+                              EditorType="FormEditorType.TextBox" />
 
+                    <FormItem Field="@nameof(LoginRequest.Password)"
+                              LabelText="Password">
+                        <Template>
+                            <div class="password-wrapper">
+                                <SfTextBox @bind-Value="_model.Password"
+                                           Placeholder="Enter password"
+                                           Type="@(_showPassword ? Syncfusion.Blazor.Inputs.InputType.Text : Syncfusion.Blazor.Inputs.InputType.Password)"
+                                           CssClass="password-input">
+                                </SfTextBox>
 
+                                <button type="button"
+                                        class="password-eye-btn"
+                                        @onclick="TogglePasswordVisibility">
+                                    @(_showPassword ? "🙈" : "👁")
+                                </button>
+                            </div>
+                        </Template>
+                    </FormItem>
 
-@if (loginFailed)
-{
-    <div class="error-message">
-        Invalid username or password.
+                    <FormItem Field="@nameof(LoginRequest.RememberMe)"
+                              LabelText="Remember me"
+                              EditorType="FormEditorType.Checkbox" />
+                </FormItems>
+                <FormButtons>
+                    <SfButton CssClass="e-primary sh-login-button"
+                              IsPrimary="true"
+                              Disabled="@_isBusy"
+                              @onclick="LoginAsync">
+                        @(_isBusy ? "Signing in..." : "Login")
+                    </SfButton>
+                </FormButtons>
+            </SfDataForm>
+
+            <div class="sh-login-links">
+                <a href="/reset-password">New</a>
+                <span>|</span>
+                <a href="/forgot-password">Forgot Password?</a>
+            </div>
+        </div>
+
+        <div class="sh-login-footer">
+            Copyright © @DateTime.Now.Year
+            <a href="#">@Branding.Title</a>
+        </div>
     </div>
-}
+</div>
+
+<style>
+    .password-wrapper {
+        position: relative;
+        width: 100%;
+    }
+
+        .password-wrapper .e-control-wrapper,
+        .password-wrapper .e-input-group {
+            width: 100% !important;
+        }
+
+        .password-wrapper input.e-input {
+            padding-right: 44px !important;
+        }
+
+    .password-eye-btn {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 28px;
+        height: 28px;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        z-index: 20;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .auth-layout {
+        min-height: 100vh;
+        background: #f4f7fb;
+    }
+
+    .sh-login-page {
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding-top: 48px;
+    }
+
+    .sh-login-shell {
+        width: 100%;
+        max-width: 430px;
+        text-align: center;
+    }
+
+    .sh-login-logo {
+        margin-bottom: 10px;
+    }
+
+        .sh-login-logo img {
+            max-width: 20rem;
+            height: 9rem;
+            border-radius: 9%;
+        }
+
+    .sh-login-card {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 30px 34px;
+        text-align: left;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    .sh-login-title {
+        /* font-size: 20px; */
+        /* font-weight: 700; */
+        color: #111827;
+        /* margin-bottom: 16px; */
+        display: flex;
+        justify-content: center;
+    }
+
+    .sh-login-button {
+        width: 100%;
+        height: 46px;
+        margin-top: 12px;
+        font-weight: 700;
+        background: var(--sh-table-bg-color) !important;
+        border-color: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+    }
+
+    .sh-login-links {
+        margin-top: 22px;
+        text-align: right;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+        .sh-login-links a {
+            color: #006cff;
+            text-decoration: none;
+        }
+
+    .sh-login-footer {
+        margin-top: 36px;
+        text-align: center;
+        color: #777;
+        font-size: 14px;
+    }
+
+        .sh-login-footer a {
+            color: #006cff;
+            text-decoration: none;
+        }
+
+    .password-wrapper {
+        position: relative;
+    }
+
+    .password-eye {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        z-index: 10;
+        color: #6b7280;
+    }
+</style>

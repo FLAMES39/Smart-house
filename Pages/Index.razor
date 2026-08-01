@@ -1,0 +1,11 @@
+﻿@page "/"
+@attribute [AllowAnonymous]
+@layout SmartHouse.Pages.LoginShared.AuthLayout
+@inject NavigationManager NavigationManager
+
+@code {
+    protected override void OnInitialized()
+    {
+        NavigationManager.NavigateTo("/login", replace: true);
+    }
+}

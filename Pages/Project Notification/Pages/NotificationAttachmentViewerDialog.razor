@@ -1,0 +1,48 @@
+﻿@using MudBlazor
+@using Syncfusion.Blazor.SfPdfViewer
+
+<MudDialog>
+    <DialogContent>
+        <div class="pdf-viewer-dialog">
+            <div class="pdf-viewer-header">
+                <strong>@FileName</strong>
+
+                <MudIconButton Icon="@Icons.Material.Filled.Close"
+                               Size="Size.Small"
+                               OnClick="Close" />
+            </div>
+
+            <SfPdfViewer2 DocumentPath="@DocumentPath"
+                          Height="78vh"
+                          Width="100%" />
+        </div>
+    </DialogContent>
+</MudDialog>
+
+<style>
+    .pdf-viewer-dialog {
+        width: 100%;
+        height: 100%;
+    }
+
+    .pdf-viewer-header {
+        height: 48px;
+        padding: 0 12px;
+        background: #0f3c78;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-radius: 6px 6px 0 0;
+    }
+
+    .pdf-viewer-header strong {
+        font-size: 14px;
+        font-weight: 900;
+    }
+
+    .pdf-viewer-header .mud-icon-root {
+        color: #ffffff;
+    }
+</style>
+

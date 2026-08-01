@@ -17,7 +17,8 @@ public class TaskInfoModel
 	public double? Work { get; set; }
 	public double? Duration { get; set; }
 	public double Progress { get; set; }
-	public double Cost { get; set; }
+    public double? AdditionalCost { get; set; }
+    public double Cost { get; set; }
 	public string? ParentId { get; set; }
 	public string? Predecessor { get; set; }
 	public string Notes { get; set; }
@@ -36,5 +37,6 @@ public class TaskInfoModel
 		set => OffSet = value.ToString(); // Ensure OffSet is updated properly
 	}
 	public List<PredecessorModel> Dependencies { get; set; } = new();
+    public string? Status { get; set; }
 
 }

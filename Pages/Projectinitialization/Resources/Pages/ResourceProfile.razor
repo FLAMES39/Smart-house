@@ -1,0 +1,1157 @@
+﻿@page "/resource/profile"
+@page "/resource/profile/{ActiveTab:int?}"
+
+@using MudBlazor
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Notifications
+@using SmartHouse.Pages.Projectinitialization.Resources.Components
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+
+@inherits ResourceProfileBase
+
+<PageTitle>Resource Profile</PageTitle>
+
+<div class="resource-profile-page">
+
+    <SfToast @ref="_toast" Timeout="4500" ShowCloseButton="true">
+        <ToastPosition X="Right" Y="Top"></ToastPosition>
+    </SfToast>
+
+    @if (_isLoading)
+    {
+        <div class="resource-profile-loader">
+            <MudProgressCircular Indeterminate="true" Size="Size.Medium" />
+            <span>Loading resource profile...</span>
+        </div>
+    }
+    else if (_profileView is null)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Filled">
+            Resource profile could not be loaded.
+        </MudAlert>
+    }
+    else
+    {
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="resource-profile-container">
+
+            <MudPaper Elevation="3" Class="resource-profile-header">
+                <div class="resource-profile-avatar-wrapper">
+                    @if (HasProfileImage)
+                    {
+                        <img class="resource-profile-avatar"
+                             src="@ProfileImageSource"
+                             alt="Resource profile picture" />
+                    }
+                    else
+                    {
+                        <MudAvatar Class="resource-profile-avatar-placeholder"
+                                   Icon="@Icons.Material.Filled.Person"
+                                   Color="Color.Primary" />
+                    }
+                </div>
+
+                <div class="resource-profile-title-area">
+                    <div class="resource-profile-title-row">
+                        <div class="resource-profile-header-text">
+                            <h1 class="resource-greeting-line">
+                                <span class="resource-greeting-static">@_typedGreeting</span>
+                                <span class="resource-greeting-name">@_typedName</span>
+                                <span class="resource-typing-cursor"></span>
+                            </h1>
+
+                            <MudText Typo="Typo.subtitle1" Class="resource-profile-role">
+                                Resource
+                            </MudText>
+
+                            @if (_profileView.HasPendingApproval)
+                            {
+                                <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Text" Class="mt-2">
+                                    Pending
+                                </MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Color="Color.Success" Size="Size.Small" Variant="Variant.Text" Class="mt-2">
+                                    Active
+                                </MudChip>
+                            }
+                        </div>
+
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Success" IconSize="Size.Small"
+                                   EndIcon="@Icons.Material.Filled.Edit"
+                                   OnClick="OpenOnboardingEditorAsync">
+                            Edit
+                        </MudButton>
+                    </div>
+                </div>
+            </MudPaper>
+
+            <MudGrid Class="resource-profile-body">
+                <MudItem xs="12" sm="12" md="4" lg="3">
+                    <MudPaper Elevation="3" Class="resource-profile-sidebar">
+
+                        <div class="resource-sidebar-section">
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.Badge"
+                                            Color="Color.Warning"
+                                            Label="Resource ID"
+                                            Value="@ResourceIdText" />
+
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.Work"
+                                            Color="Color.Success"
+                                            Label="Type"
+                                            Value="@DisplayValue(_profileView.Profile.ResourceType)" />
+
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.TaskAlt"
+                                            Color="Color.Info"
+                                            Label="Status"
+                                            Value="@DisplayValue(_profileView.Profile.ResourceStatus)" />
+
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.LocationOn"
+                                            Color="Color.Success"
+                                            Label="Location"
+                                            Value="@DisplayValue(_profileView.Profile.ResourceLocation)" />
+
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.Timeline"
+                                            Color="Color.Info"
+                                            Label="Progress"
+                                            Value="@DisplayValue(_profileView.Profile.Progressstatus)" />
+                        </div>
+
+                        <MudDivider Class="my-3" />
+
+                        <div class="resource-sidebar-section">
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.Email"
+                                            Color="Color.Warning"
+                                            Label="Email"
+                                            Value="@DisplayValue(_profileView.Profile.ContactEmail)" />
+
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.Phone"
+                                            Color="Color.Info"
+                                            Label="Telephone"
+                                            Value="@DisplayValue(_profileView.Profile.PhoneNo)" />
+
+                            <ProfileInfoRow Icon="@Icons.Material.Filled.Home"
+                                            Color="Color.Success"
+                                            Label="Address"
+                                            Value="@DisplayValue(_profileView.Profile.Address)" />
+                        </div>
+
+                        <MudDivider Class="my-3" />
+                        @if (!string.IsNullOrWhiteSpace(_profileView.WorkflowDescription) ||
+                                            !string.IsNullOrWhiteSpace(_profileView.FinalApprovalRoleDescription))
+                        {
+                            <MudDivider Class="my-3" />
+
+                            <div class="resource-workflow-summary-wrapper">
+
+                                <div class="resource-workflow-summary-card">
+
+                                    <div class="resource-workflow-approver-image">
+                                        @if (!string.IsNullOrWhiteSpace(FinalApproverImageSource))
+                                        {
+                                            <img src="@FinalApproverImageSource" alt="Approver" />
+                                        }
+                                        else
+                                        {
+                                            <MudAvatar Icon="@Icons.Material.Filled.Person"
+                                                       Color="Color.Success" />
+                                        }
+                                    </div>
+
+                                    <div class="resource-workflow-top-details">
+                                        <strong>@DisplayValue(_profileView.FinalApproverName)</strong>
+
+                                        <span>
+                                            @DisplayValue(_profileView.WorkflowDescription)
+                                        </span>
+                                    </div>
+
+                                </div>
+
+                                <div class="resource-workflow-role-line">
+                                    @DisplayValue(_profileView.FinalApprovalRoleDescription)
+                                </div>
+
+                            </div>
+                        }
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" sm="12" md="8" lg="9">
+                    <MudPaper Elevation="0" Class="resource-profile-tabs-card">
+
+                        <MudTabs @bind-ActivePanelIndex="_activeTabIndex"
+                                 Elevation="0"
+                                 Rounded="true"
+                                 PanelClass="resource-profile-tab-panel"
+                                 Class="resource-profile-tabs">
+
+                            <MudTabPanel Text="Overview" Icon="@Icons.Material.Filled.FormatListBulleted">
+                                <MudCard Elevation="0" Class="resource-profile-section-card">
+                                    <ProfileSectionHeader IconCss="fa-solid fa-id-card-clip"
+                                                          Title="Basic Information" />
+
+                                    <MudCardContent>
+                                        <div class="resource-profile-field-grid">
+                                            <ProfileDisplayField Label="Full Name"
+                                                                 Value="@DisplayValue(_profileView.Profile.ResourceName)" />
+
+                                            <ProfileDisplayField Label="Telephone"
+                                                                 Value="@DisplayValue(_profileView.Profile.PhoneNo)" />
+
+                                            <ProfileDisplayField Label="Email"
+                                                                 Value="@DisplayValue(_profileView.Profile.ContactEmail)" />
+
+                                            <ProfileDisplayField Label="Address"
+                                                                 Value="@DisplayValue(_profileView.Profile.Address)" />
+
+                                            <ProfileDisplayField Label="Nationality"
+                                                                 Value="@DisplayValue(_profileView.Profile.Nationality)" />
+
+                                            <ProfileDisplayField Label="Resource Type"
+                                                                 Value="@DisplayValue(_profileView.Profile.ResourceType)" />
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+
+                                <MudCard Elevation="0" Class="resource-profile-section-card">
+                                    <ProfileSectionHeader IconCss="fa-solid fa-address-card"
+                                                          Title="Emergency Contact" />
+
+                                    <MudCardContent>
+                                        <div class="resource-profile-field-grid">
+                                            <ProfileDisplayField Label="Name"
+                                                                 Value="@DisplayValue(_profileView.Profile.EmergencyFullName)" />
+
+                                            <ProfileDisplayField Label="Relationship"
+                                                                 Value="@DisplayValue(_profileView.Profile.EmergencyRelationship)" />
+
+                                            <ProfileDisplayField Label="Phone"
+                                                                 Value="@DisplayValue(_profileView.Profile.EmergencyTel)" />
+
+                                            <ProfileDisplayField Label="Email"
+                                                                 Value="@DisplayValue(_profileView.Profile.EmergencyEmail)" />
+
+                                            <ProfileDisplayField Label="Address"
+                                                                 Value="@DisplayValue(_profileView.Profile.EmergencyAddress)" />
+
+                                            <ProfileDisplayField Label="Country"
+                                                                 Value="@DisplayValue(_profileView.Profile.EmergencyCountry)" />
+
+                                            <ProfileDisplayField Label="City"
+                                                                 Value="@DisplayValue(_profileView.Profile.EmergencyCity)" />
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+
+                                <MudCard Elevation="0" Class="resource-profile-section-card">
+                                    <ProfileSectionHeader IconCss="fa-solid fa-user-group"
+                                                          Title="Next Of Kin" />
+
+                                    <MudCardContent>
+                                        <div class="resource-profile-field-grid">
+                                            <ProfileDisplayField Label="Full Name"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinFullName)" />
+
+                                            <ProfileDisplayField Label="Telephone"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinTel)" />
+
+                                            <ProfileDisplayField Label="Email"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinEmail)" />
+
+                                            <ProfileDisplayField Label="Relationship"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinRelationship)" />
+
+                                            <ProfileDisplayField Label="Address"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinAddress)" />
+
+                                            <ProfileDisplayField Label="Street"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinStreet)" />
+
+                                            <ProfileDisplayField Label="Country"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinCountry)" />
+
+                                            <ProfileDisplayField Label="City"
+                                                                 Value="@DisplayValue(_profileView.Profile.KinCity)" />
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+                            </MudTabPanel>
+
+                            <MudTabPanel Text="Qualifications" Icon="@Icons.Material.Filled.CastForEducation">
+                                <MudCard Elevation="0" Class="resource-profile-section-card">
+                                    <MudCardContent Class="p-2">
+                                        <div class="resource-themed-grid">
+                                            <SfGrid TValue="ResourceEducationRequest"
+                                                    DataSource="@_profileView.EducationRecords"
+                                                    AllowSorting="true"
+                                                    AllowPaging="true"
+                                                    AllowTextWrap="true"
+                                                    GridLines="GridLine.Both"
+                                                    Width="100%"
+                                                    PageSettings="@_gridPageSettings">
+                                                <GridColumns>
+                                                    <GridColumn Field="@nameof(ResourceEducationRequest.EducationLevelName)"
+                                                                HeaderText="Education Level"
+                                                                Width="170" />
+
+                                                    <GridColumn Field="@nameof(ResourceEducationRequest.Major)"
+                                                                HeaderText="Major"
+                                                                Width="150" />
+
+                                                    <GridColumn Field="@nameof(ResourceEducationRequest.Institution)"
+                                                                HeaderText="Institution"
+                                                                Width="170" />
+
+                                                    <GridColumn Field="@nameof(ResourceEducationRequest.DateFrom)"
+                                                                HeaderText="Date From"
+                                                                Type="ColumnType.Date"
+                                                                Format="dd/MM/yyyy"
+                                                                Width="130" />
+
+                                                    <GridColumn Field="@nameof(ResourceEducationRequest.DateTo)"
+                                                                HeaderText="Date To"
+                                                                Type="ColumnType.Date"
+                                                                Format="dd/MM/yyyy"
+                                                                Width="130" />
+
+                                                    <GridColumn HeaderText="Document"
+                                                                Width="110"
+                                                                TextAlign="TextAlign.Center">
+                                                        <Template Context="context">
+                                                            @{
+                                                                var row = (ResourceEducationRequest)context;
+                                                            }
+
+                                                            @if (row.DocumentContent is { Length: > 0 })
+                                                            {
+                                                                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                                               Color="Color.Primary"
+                                                                               Size="Size.Small"
+                                                                               OnClick="@(() => OpenDocumentAsync(row.DocumentName, row.DocumentContentType, row.DocumentContent))" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="resource-empty-cell">-</span>
+                                                            }
+                                                        </Template>
+                                                    </GridColumn>
+                                                </GridColumns>
+
+                                                <GridTemplates>
+                                                    <EmptyRecordTemplate>
+                                                        <div class="resource-empty-record">
+                                                            <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" />
+                                                            <strong>No education records found.</strong>
+                                                        </div>
+                                                    </EmptyRecordTemplate>
+                                                </GridTemplates>
+                                            </SfGrid>
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+                            </MudTabPanel>
+
+                            <MudTabPanel Text="Compensation & Benefits" Icon="@Icons.Material.Filled.People">
+                                <MudCard Elevation="0" Class="resource-profile-section-card">
+                                    <MudCardContent Class="p-2">
+                                        <div class="resource-themed-grid">
+                                            <SfGrid TValue="ResourceBenevolenceRequest"
+                                                    DataSource="@_profileView.BenevolenceRecords"
+                                                    AllowSorting="true"
+                                                    AllowPaging="true"
+                                                    AllowTextWrap="true"
+                                                    GridLines="GridLine.Both"
+                                                    Width="100%"
+                                                    PageSettings="@_gridPageSettings">
+                                                <GridColumns>
+                                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Type)"
+                                                                HeaderText="Type"
+                                                                Width="140" />
+
+                                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.FullName)"
+                                                                HeaderText="Full Name"
+                                                                Width="170" />
+
+                                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Gender)"
+                                                                HeaderText="Gender"
+                                                                Width="100" />
+
+                                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Relationship)"
+                                                                HeaderText="Relationship"
+                                                                Width="140" />
+
+                                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Telephone1)"
+                                                                HeaderText="Telephone 1"
+                                                                Width="130" />
+
+                                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Status)"
+                                                                HeaderText="Status"
+                                                                Width="110" />
+
+                                                    <GridColumn HeaderText="Document"
+                                                                Width="110"
+                                                                TextAlign="TextAlign.Center">
+                                                        <Template Context="context">
+                                                            @{
+                                                                var row = (ResourceBenevolenceRequest)context;
+                                                            }
+
+                                                            @if (row.DocumentContent is { Length: > 0 })
+                                                            {
+                                                                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                                               Color="Color.Primary"
+                                                                               Size="Size.Small"
+                                                                               OnClick="@(() => OpenDocumentAsync(row.DocumentName, row.DocumentContentType, row.DocumentContent))" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="resource-empty-cell">-</span>
+                                                            }
+                                                        </Template>
+                                                    </GridColumn>
+                                                </GridColumns>
+
+                                                <GridTemplates>
+                                                    <EmptyRecordTemplate>
+                                                        <div class="resource-empty-record">
+                                                            <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" />
+                                                            <strong>No benevolence records found.</strong>
+                                                        </div>
+                                                    </EmptyRecordTemplate>
+                                                </GridTemplates>
+                                            </SfGrid>
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+                            </MudTabPanel>
+
+                            <MudTabPanel Text="Compliance" Icon="@Icons.Material.Filled.Description">
+                                <MudCard Elevation="0" Class="resource-profile-section-card">
+                                    <MudCardContent Class="p-2">
+                                        <div class="resource-themed-grid">
+                                            <SfGrid TValue="ResourceStatutoryRequest"
+                                                    DataSource="@_profileView.StatutoryRecords"
+                                                    AllowSorting="true"
+                                                    AllowPaging="true"
+                                                    AllowTextWrap="true"
+                                                    GridLines="GridLine.Both"
+                                                    Width="100%"
+                                                    PageSettings="@_gridPageSettings">
+                                                <GridColumns>
+                                                    <GridColumn Field="@nameof(ResourceStatutoryRequest.StatutoryCode)"
+                                                                HeaderText="Code"
+                                                                Width="130" />
+
+                                                    <GridColumn Field="@nameof(ResourceStatutoryRequest.StatutoryName)"
+                                                                HeaderText="Statutory"
+                                                                Width="220" />
+
+                                                    <GridColumn Field="@nameof(ResourceStatutoryRequest.ReferenceNumber)"
+                                                                HeaderText="Reference Number"
+                                                                Width="190" />
+
+                                                    <GridColumn HeaderText="Document"
+                                                                Width="110"
+                                                                TextAlign="TextAlign.Center">
+                                                        <Template Context="context">
+                                                            @{
+                                                                var row = (ResourceStatutoryRequest)context;
+                                                            }
+
+                                                            @if (row.DocumentContent is { Length: > 0 })
+                                                            {
+                                                                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                                               Color="Color.Primary"
+                                                                               Size="Size.Small"
+                                                                               OnClick="@(() => OpenDocumentAsync(row.DocumentName, row.DocumentContentType, row.DocumentContent))" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="resource-empty-cell">-</span>
+                                                            }
+                                                        </Template>
+                                                    </GridColumn>
+                                                </GridColumns>
+
+                                                <GridTemplates>
+                                                    <EmptyRecordTemplate>
+                                                        <div class="resource-empty-record">
+                                                            <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" />
+                                                            <strong>No statutory records found.</strong>
+                                                        </div>
+                                                    </EmptyRecordTemplate>
+                                                </GridTemplates>
+                                            </SfGrid>
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+                            </MudTabPanel>
+
+<MudTabPanel Text="Attachments" Icon="@Icons.Material.Filled.Folder">
+    <MudCard Elevation="0" Class="resource-profile-section-card">
+        <MudCardContent Class="p-2">
+            <div class="resource-documents-header">Personal Documents</div>
+
+            <div class="resource-themed-grid resource-documents-grid">
+                <SfGrid TValue="ResourceProfileDocumentView"
+                        DataSource="@_profileView.Documents"
+                        AllowSorting="true"
+                        AllowPaging="true"
+                        AllowGrouping="true"
+                        AllowTextWrap="true"
+                        GridLines="GridLine.Both"
+                        Width="100%"
+                        PageSettings="@_gridPageSettings">
+
+                    <GridGroupSettings Columns="@(new string[] { nameof(ResourceProfileDocumentView.DocumentType) })"
+                                       ShowDropArea="false" />
+
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceProfileDocumentView.DocumentType)"
+                                    HeaderText="Doc Type"
+                                    Visible="false" />
+
+                        <GridColumn Field="@nameof(ResourceProfileDocumentView.FileName)"
+                                    HeaderText="File Name"
+                                    Width="260">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceProfileDocumentView)context;
+                                }
+
+                                <div class="resource-document-file-cell">
+                                    <div class="resource-document-file-icon">
+                                        @GetDocumentExtension(row.FileName)
+                                    </div>
+
+                                    <span title="@row.FileName">
+                                        @DisplayValue(row.FileName)
+                                    </span>
+                                </div>
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn Field="@nameof(ResourceProfileDocumentView.Description)"
+                                    HeaderText="Doc Description"
+                                    Width="360" />
+
+                        <GridColumn HeaderText="Actions"
+                                    Width="120"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceProfileDocumentView)context;
+                                }
+
+                                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               OnClick="@(() => OpenDocumentAsync(row.FileName, row.ContentType, row.Content))" />
+                                        </Template>
+                                    </GridColumn>
+                                </GridColumns>
+
+                                                <GridTemplates>
+                                                    <EmptyRecordTemplate>
+                                                        <div class="resource-empty-record">
+                                                            <MudIcon Icon="@Icons.Material.Filled.FolderOff" Size="Size.Small" />
+                                                            <strong>No documents found.</strong>
+                                                        </div>
+                                                    </EmptyRecordTemplate>
+                                                </GridTemplates>
+                                    </SfGrid>
+                                </div>
+                            </MudCardContent>
+                        </MudCard>
+                    </MudTabPanel>
+                            @* <MudTabPanel Text="Hierarchy" Icon="@Icons.Material.Filled.AccountTree">
+                                <MudCard Elevation="0" Class="resource-profile-section-card">
+                                    <MudCardContent>
+                                        <div class="resource-hierarchy-placeholder">
+                                            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Large" Color="Color.Primary" />
+                                            <strong>Hierarchy view will be connected here.</strong>
+                                            <span>The structure is ready for resource reporting-line integration.</span>
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+                            </MudTabPanel> *@
+                        </MudTabs>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </MudContainer>
+    }
+
+    <SfDialog Width="65vw"
+              Height="92vh"
+              IsModal="true"
+              ShowCloseIcon="false"
+              Visible="@_showOnboardingEditor"
+              CssClass="resource-profile-onboarding-dialog">
+        <DialogTemplates>
+            <Content>
+                <ResourceSelfOnboardingDialog OnCompleted="HandleOnboardingCompletedAsync" OnCloseRequested="HandleOnboardingClosedAsync" />
+            </Content>
+        </DialogTemplates>
+    </SfDialog>
+
+    <SfDialog Width="75vw"
+              Height="82vh"
+              IsModal="true"
+              ShowCloseIcon="true"
+              Visible="@_showDocumentDialog"
+              Header="@_documentDialogTitle"
+              CssClass="resource-document-preview-dialog">
+        <DialogTemplates>
+            <Content>
+                @if (!string.IsNullOrWhiteSpace(_documentSource))
+                {
+                    <iframe src="@_documentSource"
+                            class="resource-document-frame"
+                            title="@_documentDialogTitle">
+                    </iframe>
+                }
+            </Content>
+        </DialogTemplates>
+    </SfDialog>
+</div>
+
+<style>
+    .mud-chip > .mud-chip-content {
+        align-items: center;
+        display: inline-flex;
+        height: 100%;
+        max-width: 100%;
+        font-weight: 800;
+    }
+
+    .resource-profile-page {
+        min-height: 10vh;
+        background: #f5f7fb;
+        /* padding: 12px 0 32px; */
+    }
+
+    .mud-chip.mud-chip-size-small {
+        border-radius: 6px;
+        font-size: 13px;
+        height: 30px;
+        padding: 0 26px;
+        font-weight: 700;
+        width: 7rem;
+    }
+    .resource-profile-container {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .resource-profile-loader {
+        height: 65vh;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        color: #334155;
+    }
+
+    .resource-profile-header {
+        display: flex;
+        align-items: center;
+        padding: 24px 28px;
+        border-radius: 8px;
+        background: #ffffff;
+        margin-bottom: 10px;
+        min-height: 142px;
+    }
+
+    .resource-profile-avatar-wrapper {
+        position: relative;
+        width: 180px;
+        height: 110px;
+        margin-right: 25px;
+    }
+
+
+
+    .resource-profile-avatar,
+    .resource-profile-avatar-placeholder {
+        width: 180px !important;
+        height: 180px !important;
+        border-radius: 10% !important;
+        object-fit: cover;
+        margin-top: -8px;
+        border: 4px solid #ffffff;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+
+    .resource-profile-avatar-placeholder .mud-icon-root {
+        font-size: 110px !important;
+    }
+
+    .resource-profile-title-area {
+        flex: 1;
+    }
+
+    .resource-profile-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .resource-profile-name {
+        font-size: 1.55rem !important;
+        font-weight: 700 !important;
+        color: #1f2937;
+    }
+
+    .resource-profile-role {
+        font-size: 1.1rem !important;
+        font-weight: 700 !important;
+        color: var(--sh-table-bg-color, #7c3aed);
+        margin-left: 4px;
+    }
+
+    .resource-profile-name {
+        font-size: 1.55rem !important;
+        font-weight: 700 !important;
+        color: #1f2937;
+        margin-left: 4px;
+    }
+    .resource-profile-body {
+        margin-top: -12px;
+    }
+
+    .resource-profile-sidebar {
+        padding: 33px;
+        border-radius: 12px;
+        min-height: 640px;
+        background: #ffffff;
+    }
+
+    .resource-sidebar-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .resource-info-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 8px;
+        border-radius: 6px;
+        min-width: 0;
+    }
+
+        .resource-info-row .mud-icon-root {
+            flex: 0 0 24px;
+        }
+
+    .resource-info-text {
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: 1;
+        white-space: nowrap;
+    }
+
+    .resource-info-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: #111827;
+        flex: 0 0 auto;
+    }
+
+    .resource-info-value {
+        font-size: 13px;
+        font-weight: 600;
+        color: #111827;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .resource-profile-tabs-card {
+        background: #ffffff;
+        border-radius: 12px;
+        height: 40rem;
+        padding: 8px;
+        overflow: auto;
+    }
+
+    .resource-profile-tabs .mud-tabs-toolbar {
+        background: #ffffff;
+        border-radius: 10px;
+        min-height: 48px;
+    }
+
+    .resource-profile-tabs .mud-tab {
+        text-transform: capitalize !important;
+        font-weight: 700 !important;
+        min-height: 44px;
+    }
+
+    .resource-profile-tabs .mud-tab.mud-tab-active {
+        color: var(--sh-table-bg-color, #58b51c) !important;
+    }
+
+    .resource-profile-tab-panel {
+        padding-top: 18px;
+    }
+
+    .resource-profile-section-card {
+        border-radius: 12px;
+        background: #ffffff;
+        margin-bottom: 16px;
+    }
+
+    .resource-section-header {
+        display: flex;
+        align-items: stretch;
+        height: 32px;
+        border-radius: 8px 8px 0 0;
+        overflow: hidden;
+    }
+
+    .resource-section-header-icon {
+        width: 36px;
+        background: orange;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .resource-section-header-icon i {
+        color: var(--sh-fore-color, #ffffff);
+        font-size: 14px;
+    }
+
+    .resource-section-header-title {
+        flex: 1;
+        background: #e6eaed;
+        display: flex;
+        align-items: center;
+        padding: 0 16px;
+        color: #111827;
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .resource-profile-field-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px 18px;
+        width: 78%;
+    }
+
+    .resource-display-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 800;
+        color: #374151;
+        margin-bottom: 5px;
+    }
+
+    .resource-display-field .mud-input-control {
+        margin-top: 0 !important;
+    }
+
+    .resource-display-field .mud-input {
+        background: #ffffff !important;
+        border: 1px solid #d1d5db;
+        border-radius: 5px;
+        font-size: 13px;
+    }
+
+    .resource-display-field input {
+        font-weight: 600 !important;
+        color: #111827 !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #58b51c) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 800 !important;
+        line-height: 20px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        color: #111827 !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        padding: 7px 8px !important;
+    }
+
+    .resource-empty-record {
+        min-height: 52px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+        color: #64748b;
+    }
+
+    .resource-empty-cell {
+        color: #9ca3af;
+        font-weight: 700;
+    }
+
+    .resource-documents-header {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 6px 0 10px;
+        color: #111827;
+    }
+
+    .resource-hierarchy-placeholder {
+        min-height: 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+        color: #334155;
+        text-align: center;
+    }
+
+    .resource-document-frame {
+        width: 100%;
+        height: 100%;
+        border: none;
+        min-height: 68vh;
+    }
+
+    @@media (max-width: 1100px) {
+        .resource-profile-field-grid {
+            width: 100%;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .resource-profile-avatar-wrapper {
+            width: 140px;
+            margin-right: 24px;
+        }
+
+        .resource-profile-avatar,
+        .resource-profile-avatar-placeholder {
+            width: 140px !important;
+            height: 140px !important;
+        }
+    }
+
+    .resource-final-approver-card {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 8px;
+    }
+
+    .resource-workflow-summary-wrapper {
+        display: flex;
+        flex-direction: column;
+        /* gap: 6px; */
+        padding: 10px 8px;
+        margin-top: 5rem;
+    }
+
+    .resource-workflow-summary-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .resource-workflow-approver-image img,
+    .resource-workflow-approver-image .mud-avatar {
+        width: 42px !important;
+        height: 42px !important;
+        border-radius: 6px !important;
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+
+    .resource-workflow-top-details {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        min-width: 0;
+        padding-top: 1px;
+    }
+
+        .resource-workflow-top-details strong {
+            color: #006cff;
+            font-size: 13px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        .resource-workflow-top-details span {
+            color: #64748b;
+            font-size: 13px;
+            font-weight: 700;
+            margin-top: 7px;
+            line-height: 1.2;
+        }
+
+    .resource-workflow-role-line {
+        color: #111827;
+        font-size: 13px;
+        font-weight: 800;
+        padding-left: 0;
+        margin-top: 0.5rem;
+    }
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 0.7rem !important; 
+            padding-right: 0.7rem !important;
+        }
+    }
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 0.7rem !important;
+            padding-right: 0.7rem !important;
+            padding-top: 1rem;
+        }
+    }
+
+    @@media (max-width: 700px) {
+        .resource-profile-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .resource-profile-avatar-wrapper {
+            height: auto;
+            margin-bottom: 20px;
+        }
+
+        .resource-profile-title-row {
+            width: 100%;
+            flex-direction: column;
+        }
+
+        .resource-profile-field-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .resource-profile-header-text {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .resource-greeting-line {
+        font-size: 24px;
+        font-weight: 900;
+        margin: 0;
+        letter-spacing: 1px;
+        line-height: 1.2;
+    }
+
+    .resource-greeting-static {
+        color: var(--sh-link-color, #f9ac23);
+    }
+
+    .resource-greeting-name {
+        color: var(--sh-title-bg-color, #7c3aed);
+        margin-left: 6px;
+    }
+
+    .resource-typing-cursor {
+        display: inline-block;
+        width: 3px;
+        height: 28px;
+        background: var(--sh-title-bg-color, #7c3aed);
+        margin-left: 4px;
+        vertical-align: middle;
+        animation: resourceCursorBlink 0.8s infinite;
+    }
+
+    @@keyframes resourceCursorBlink {
+        0%, 45% {
+            opacity: 1;
+        }
+
+        46%, 100% {
+            opacity: 0;
+        }
+    }
+
+    .resource-profile-role {
+        color: black !important;
+        font-weight: 800 !important;
+        margin-top: 4px;
+    }
+
+    .resource-documents-grid .e-grid .e-groupdroparea {
+        display: none !important;
+    }
+
+    .resource-documents-grid .e-grid .e-groupcaption {
+        background: #f8fafc !important;
+        color: #006cff !important;
+        font-weight: 900 !important;
+        padding: 8px 12px !important;
+        font-size: 13px !important;
+    }
+
+        .resource-documents-grid .e-grid .e-groupcaption::before {
+            /* content: "Doc Type: "; */
+            color: #006cff;
+            font-weight: 900;
+        }
+
+    .resource-document-file-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+        .resource-document-file-cell span {
+            font-weight: 800;
+            color: #111827;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .resource-document-file-icon {
+        width: 34px;
+        height: 38px;
+        border-radius: 5px;
+        background: #ef4444;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 900;
+        flex-shrink: 0;
+    }
+
+    .resource-documents-grid .e-grid .e-groupcaptionrow .e-recordplusexpand,
+    .resource-documents-grid .e-grid .e-groupcaptionrow .e-recordpluscollapse {
+        color: #006cff !important;
+    }
+
+    .resource-documents-grid .e-grid .e-indentcell {
+        width: 38px !important;
+    }
+</style>
+

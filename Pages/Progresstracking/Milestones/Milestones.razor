@@ -1,4 +1,4 @@
-﻿@page "/milestones"
+﻿@page "/milestone"
 @using Syncfusion.Blazor.Schedule
 @using Syncfusion.Blazor.Calendars
 @using Syncfusion.Blazor.Navigations
@@ -12,7 +12,7 @@
 @using Syncfusion.Blazor.Cards
 
 @inject NavigationManager NavigationManager
-@inject Tasktimestamprepository tasksttstamprepository
+@inject Tasktimestamprepository taskststamprepository
 @inject IJSRuntime JS
 
 <div>
@@ -199,7 +199,7 @@
 	protected override async Task OnInitializedAsync()
 	{
 		// 1. Fetch all tasks for the project
-		var tasks = await tasksttstamprepository.GetTasksAsync();
+		var tasks = await taskststamprepository.GetTasksAsync();
 		if (tasks == null || !tasks.Any())
 		{
 			ResourceCollection = new List<ResourceData>();
@@ -954,6 +954,137 @@
 	.purple-tooltip .e-arrow-tip-outer {
 		background-color: #4A148C !important;
 	}
+	/* =========================================================
+	   CREATE / EDIT MILESTONE DIALOG FINAL HEIGHT FIX
+	   ========================================================= */
 
+	.milestone-create-dialog.e-dialog {
+		height: 90vh !important;
+		max-height: 90vh !important;
+		width: min(1280px, calc(100vw - 48px)) !important;
+	}
+
+	.milestone-create-dialog .e-dlg-header-content {
+		height: 82px !important;
+		min-height: 82px !important;
+		padding: 16px 24px !important;
+	}
+
+	.milestone-create-dialog .e-footer-content {
+		height: 66px !important;
+		min-height: 66px !important;
+		padding: 0 !important;
+	}
+
+	.milestone-create-dialog .e-dlg-content {
+		height: calc(90vh - 148px) !important;
+		max-height: calc(90vh - 148px) !important;
+		overflow: hidden !important;
+		padding: 0 !important;
+	}
+
+	.milestone-dialog-body {
+		height: 100% !important;
+		max-height: 100% !important;
+		display: grid !important;
+		grid-template-columns: 230px minmax(0, 1fr) 270px !important;
+		gap: 12px !important;
+		padding: 14px 18px !important;
+		overflow: hidden !important;
+	}
+
+	.milestone-dialog-left,
+	.milestone-dialog-main,
+	.milestone-dialog-right {
+		min-height: 0 !important;
+		max-height: 100% !important;
+		overflow: hidden !important;
+	}
+
+	.milestone-dialog-main {
+		display: flex !important;
+		flex-direction: column !important;
+		gap: 10px !important;
+	}
+
+		.milestone-dialog-main section {
+			margin-bottom: 0 !important;
+			padding: 12px !important;
+		}
+
+			.milestone-dialog-main section h3 {
+				margin-bottom: 9px !important;
+				font-size: 12px !important;
+			}
+
+	.milestone-snapshot-card,
+	.guidance-card,
+	.preview-card {
+		padding: 12px !important;
+		margin-bottom: 10px !important;
+	}
+
+	.snapshot-code-box {
+		height: 70px !important;
+		margin-bottom: 10px !important;
+	}
+
+	.snapshot-line {
+		margin-bottom: 10px !important;
+	}
+
+	.guidance-card li {
+		margin-bottom: 7px !important;
+		font-size: 11px !important;
+	}
+
+	.form-field {
+		margin-bottom: 10px !important;
+	}
+
+		.form-field label {
+			margin-bottom: 5px !important;
+			font-size: 10.5px !important;
+		}
+
+	.ms-input.e-control-wrapper,
+	.ms-input.e-input-group {
+		height: 36px !important;
+		min-height: 36px !important;
+	}
+
+	.ms-rte {
+		height: 118px !important;
+		max-height: 118px !important;
+	}
+
+		.ms-rte .e-rte-content,
+		.ms-rte .e-content {
+			height: 74px !important;
+			max-height: 74px !important;
+		}
+
+	.form-grid {
+		gap: 10px !important;
+	}
+
+	.preview-ring {
+		width: 92px !important;
+		height: 92px !important;
+	}
+
+	.preview-card p {
+		margin-bottom: 0 !important;
+		font-size: 11px !important;
+	}
+
+	.dialog-timeline-preview {
+		gap: 6px !important;
+	}
+
+	.milestone-dialog-footer {
+		height: 66px !important;
+		min-height: 66px !important;
+	}
 
 </style>

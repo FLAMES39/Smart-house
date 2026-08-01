@@ -1,0 +1,953 @@
+﻿@using MudBlazor
+@using Syncfusion.Blazor.Notifications
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@using Microsoft.AspNetCore.Components.Rendering
+
+<MudDialog Class="child-resource-review-dialog">
+    <DialogContent>
+        <SfToast @ref="_toast" Timeout="4500" ShowCloseButton="true">
+            <ToastPosition X="Right" Y="Top"></ToastPosition>
+        </SfToast>
+
+        <div class="child-review-shell">
+
+            <div class="child-review-header">
+                <div class="child-review-header-left">
+                    <div class="child-review-avatar">
+                        @GetInitials(_request?.RequestedResourceName)
+                    </div>
+
+                    <div class="child-review-title-block">
+                        <div class="child-review-title-row">
+                            <MudText Typo="Typo.h6" Class="child-review-title">
+                                Child Human Resource Request
+                            </MudText>
+
+                            @if (_request is not null)
+                            {
+                                <span class="@GetStatusChipClass(_request.Status)">
+                                    @DisplayValue(_request.Status)
+                                </span>
+                            }
+                        </div>
+
+                        <MudText Typo="Typo.body2" Class="child-review-subtitle">
+                            Review the requested child resource before login credentials are created.
+                        </MudText>
+                    </div>
+                </div>
+
+                <MudIconButton Icon="@Icons.Material.Filled.Close"
+                               Size="Size.Medium"
+                               Color="Color.Default"
+                               OnClick="Cancel" />
+            </div>
+
+            @if (_isLoading)
+            {
+                <div class="child-review-loading">
+                    <MudProgressCircular Indeterminate="true" Size="Size.Medium" />
+                    <span>Loading resource creation request...</span>
+                </div>
+            }
+            else if (_request is null)
+            {
+                <div class="child-review-alert-wrap">
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
+                        Request could not be loaded.
+                    </MudAlert>
+                </div>
+            }
+            else
+            {
+                <div class="child-review-body">
+
+                    <div class="child-review-summary-grid">
+                        <div class="child-review-summary-card">
+                            <div class="summary-icon purple">
+                                <MudIcon Icon="@Icons.Material.Filled.ConfirmationNumber" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <div class="summary-label">Request No</div>
+                                <div class="summary-value">@DisplayValue(_request.RequestNo)</div>
+                            </div>
+                        </div>
+
+                        <div class="child-review-summary-card">
+                            <div class="summary-icon blue">
+                                <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <div class="summary-label">Resource ID</div>
+                                <div class="summary-value">@_request.RequestedResourceId</div>
+                            </div>
+                        </div>
+
+                        <div class="child-review-summary-card">
+                            <div class="summary-icon green">
+                                <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <div class="summary-label">Project Code</div>
+                                <div class="summary-value">@DisplayValue(_request.ProjectCode)</div>
+                            </div>
+                        </div>
+
+                        <div class="child-review-summary-card">
+                            <div class="summary-icon orange">
+                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <div class="summary-label">Created</div>
+                                <div class="summary-value">@FormatDate(_request.CreatedAtUtc)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="child-review-section-grid advanced-detail-grid">
+                        <div class="child-review-card advanced-detail-card">
+                            <div class="child-review-card-header advanced-card-header">
+                                <div class="advanced-card-title">
+                                    <div class="advanced-card-icon resource-icon">
+                                        <MudIcon Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Small" />
+                                    </div>
+
+                                    <div>
+                                        <div class="advanced-card-heading">Requested Resource</div>
+                                        <div class="advanced-card-subtitle">Basic profile and contact details</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="advanced-detail-list">
+                                @DetailRow("Full Name", _request.RequestedResourceName)
+                                @DetailRow("Resource Type", _request.RequestedResourceType)
+                                @DetailRow("Email Address", _request.ContactEmail)
+                                @DetailRow("Phone Number", _request.PhoneNo)
+                                @DetailRow("Role", _request.Role)
+                                @DetailRow("Company", _request.Company)
+                                @DetailRow("Location", _request.RequestedResourceLocation)
+                                @DetailRow("Availability", _request.RequestedResourceAvailability)
+                                @DetailRow("Resource Status", _request.RequestedResourceStatus)
+                                @DetailRow("Max Units", _request.MaxUnits.ToString("0.##"))
+                            </div>
+                        </div>
+
+                        <div class="child-review-card advanced-detail-card">
+                            <div class="child-review-card-header advanced-card-header">
+                                <div class="advanced-card-title">
+                                    <div class="advanced-card-icon hierarchy-icon">
+                                        <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                                    </div>
+
+                                    <div>
+                                        <div class="advanced-card-heading">Hierarchy & Requester</div>
+                                        <div class="advanced-card-subtitle">Request ownership and workflow tracking</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="advanced-detail-list">
+                                @DetailRow("Requested By", _request.RequestedByUserId)
+                                @DetailRow("Requester User PK", _request.RequestedByUserPk.ToString())
+                                @DetailRow("Parent User PK", _request.ParentResourceId.ToString())
+                                @DetailRow("Workflow Code", _request.WorkflowCode)
+                                @DetailRow("Current Status", _request.Status)
+                                @DetailRow("Contact ID", _request.ContactId)
+                            </div>
+
+                            <div class="child-review-info-box advanced-info-box">
+                                <div class="advanced-info-icon">
+                                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                                </div>
+
+                                <div>
+                                    <strong>Approval impact</strong>
+                                    <span>
+                                        If approved, the system will create login access and send temporary credentials to this human resource.
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="child-review-card child-review-notes-card">
+                        <div class="child-review-card-header">
+                            <MudIcon Icon="@Icons.Material.Filled.Notes" Size="Size.Small" />
+                            <span>Description & Notes</span>
+                        </div>
+
+                        <div class="child-review-text-block">
+                            <div>
+                                <div class="child-review-text-label">Description</div>
+                                <div class="child-review-text-value">
+                                    @DisplayValue(_request.RequestedResourceDescription)
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="child-review-text-label">Request Notes</div>
+                                <div class="child-review-text-value">
+                                    @DisplayValue(_request.Notes)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (CanAction)
+                    {
+                        <div class="child-review-action-panel">
+                            <div class="child-review-action-header">
+                                <div>
+                                    <MudText Typo="Typo.subtitle1" Class="child-review-action-title">
+                                        Approval Decision
+                                    </MudText>
+                                    @* <MudText Typo="Typo.body2" Class="child-review-action-subtitle">
+                                        Add a comment before approving or rejecting the request.
+                                    </MudText> *@
+                                </div>
+                            </div>
+
+                            <MudTextField @bind-Value="_comment"
+                                          Label="Comment"
+                                          Placeholder="Enter approval or rejection comment..."
+                                          Lines="3"
+                                          Variant="Variant.Outlined"
+                                          FullWidth="true"
+                                          Class="child-review-comment" />
+
+                            <div class="child-review-action-buttons">
+                                @* <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Default"
+                                           Disabled="@_isProcessing"
+                                           StartIcon="@Icons.Material.Filled.Close"
+                                           OnClick="Cancel">
+                                    Cancel
+                                </MudButton> *@
+
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Error"
+                                           Disabled="@_isProcessing"
+                                           StartIcon="@Icons.Material.Filled.Cancel"
+                                           OnClick="RejectAsync">
+                                    Reject
+                                </MudButton>
+
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Success"
+                                           Disabled="@_isProcessing"
+                                           StartIcon="@Icons.Material.Filled.CheckCircle"
+                                           OnClick="ApproveAsync">
+                                    Approve
+                                </MudButton>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="child-review-view-only">
+                            <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />
+                            <span>This request is opened in view-only mode.</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [Inject] private IChildResourceCreationApprovalService ApprovalService { get; set; } = default!;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string RequestNo { get; set; } = string.Empty;
+    [Parameter] public int ResourceId { get; set; }
+    [Parameter] public bool CanAction { get; set; }
+
+    private SfToast? _toast;
+    private bool _isLoading = true;
+    private bool _isProcessing;
+    private string _comment = string.Empty;
+    private ChildResourceCreationRequestRow? _request;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _isLoading = true;
+            _request = await ApprovalService.GetReviewAsync(RequestNo, ResourceId);
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync("Load Failed", ex.Message, "e-toast-danger");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ApproveAsync()
+    {
+        if (_isProcessing)
+            return;
+
+        try
+        {
+            _isProcessing = true;
+
+            await ApprovalService.ApproveAsync(new ChildResourceCreationDecision
+            {
+                RequestNo = RequestNo,
+                ResourceId = ResourceId,
+                Comment = string.IsNullOrWhiteSpace(_comment)
+                    ? "Approved child human resource creation request."
+                    : _comment.Trim()
+            });
+
+            await ShowToastAsync("Approved", "Request approved successfully.", "e-toast-success");
+            await Task.Delay(700);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync("Approval Failed", ex.Message, "e-toast-danger");
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+
+    private async Task RejectAsync()
+    {
+        if (_isProcessing)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_comment))
+        {
+            await ShowToastAsync("Validation", "Please enter a rejection reason.", "e-toast-warning");
+            return;
+        }
+
+        try
+        {
+            _isProcessing = true;
+
+            await ApprovalService.RejectAsync(new ChildResourceCreationDecision
+            {
+                RequestNo = RequestNo,
+                ResourceId = ResourceId,
+                Comment = _comment.Trim()
+            });
+
+            await ShowToastAsync("Rejected", "Request rejected successfully.", "e-toast-success");
+            await Task.Delay(700);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync("Rejection Failed", ex.Message, "e-toast-danger");
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        MudDialog.Cancel();
+    }
+
+    private async Task ShowToastAsync(string title, string content, string cssClass)
+    {
+        if (_toast is null)
+            return;
+
+        await _toast.ShowAsync(new ToastModel
+        {
+            Title = title,
+            Content = content,
+            CssClass = cssClass
+        });
+    }
+
+    private static string DisplayValue(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? "-"
+            : value.Trim();
+    }
+
+    private static string FormatDate(DateTime? date)
+    {
+        return date.HasValue
+            ? date.Value.ToString("yyyy-MM-dd HH:mm")
+            : "-";
+    }
+
+    private static string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "HR";
+
+        var parts = name
+            .Trim()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        if (parts.Length == 1)
+            return parts[0].Length >= 2
+                ? parts[0][..2].ToUpperInvariant()
+                : parts[0].ToUpperInvariant();
+
+        return $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+
+    private static string GetStatusChipClass(string? status)
+    {
+        return status?.Trim() switch
+        {
+            "Approved" => "child-review-status-chip approved",
+            "Rejected" => "child-review-status-chip rejected",
+            "Pending" => "child-review-status-chip pending",
+            _ => "child-review-status-chip pending"
+        };
+    }
+
+    private RenderFragment DetailRow(string label, string? value)
+    {
+        return builder =>
+        {
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "advanced-detail-row");
+
+            builder.OpenElement(2, "div");
+            builder.AddAttribute(3, "class", "advanced-detail-label");
+            builder.AddContent(4, label);
+            builder.CloseElement();
+
+            builder.OpenElement(5, "div");
+            builder.AddAttribute(6, "class", "advanced-detail-value");
+            builder.AddContent(7, string.IsNullOrWhiteSpace(value) ? "-" : value.Trim());
+            builder.CloseElement();
+
+            builder.CloseElement();
+        };
+    }
+}
+
+<style>
+    .child-resource-review-dialog .mud-dialog {
+        border-radius: 14px !important;
+        overflow: hidden;
+        max-width: 1120px !important;
+        width: 92vw !important;
+        background: #ffffff;
+    }
+
+    .child-resource-review-dialog .mud-dialog-content {
+        padding: 0 !important;
+    }
+
+    .child-review-shell {
+        background: #f8fafc;
+        min-height: 560px;
+    }
+
+    .child-review-header {
+        min-height: 9px;
+        padding: 7px;
+        background: linear-gradient(135deg, var(--sh-table-bg-color, #7c3aed), #a78bfa);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-left: 1rem;
+    }
+
+    .child-review-header-left {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-width: 0;
+    }
+
+    .child-review-avatar {
+        width: 58px;
+        height: 30px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        font-weight: 900;
+        color: #ffffff;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.20);
+    }
+
+    .child-review-title-block {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .child-review-title-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .child-review-title {
+        color: #ffffff !important;
+        font-size: 17px !important;
+        font-weight: 900 !important;
+        line-height: 1.2;
+    }
+
+    .child-review-subtitle {
+        color: rgba(255, 255, 255, 0.88) !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+    }
+
+    .child-review-status-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 78px;
+        height: 24px;
+        padding: 0 12px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 900;
+        white-space: nowrap;
+    }
+
+        .child-review-status-chip.pending {
+            background: #fff7ed;
+            color: #ea580c;
+        }
+
+        .child-review-status-chip.approved {
+            background: #ecfdf3;
+            color: #027a48;
+        }
+
+        .child-review-status-chip.rejected {
+            background: #fef2f2;
+            color: #dc2626;
+        }
+
+    .child-review-loading {
+        min-height: 360px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        color: #475467;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    .child-review-alert-wrap {
+        padding: 24px;
+    }
+
+    .child-review-body {
+        padding: 10px 10px 0px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .child-review-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .child-review-summary-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .summary-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .summary-icon.purple {
+            background: #f3e8ff;
+            color: #7c3aed;
+        }
+
+        .summary-icon.blue {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .summary-icon.green {
+            background: #ecfdf3;
+            color: #059669;
+        }
+
+        .summary-icon.orange {
+            background: #fff7ed;
+            color: #ea580c;
+        }
+
+    .summary-label {
+        color: #667085;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        margin-bottom: 3px;
+    }
+
+    .summary-value {
+        color: #111827;
+        font-size: 14px;
+        font-weight: 900;
+        line-height: 1.2;
+        word-break: break-word;
+    }
+
+    .child-review-section-grid {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 16px;
+    }
+
+    .child-review-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .child-review-card-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #344054;
+        font-size: 14px;
+        font-weight: 900;
+        margin-bottom: 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #eef2f7;
+    }
+
+    .advanced-detail-grid {
+        align-items: stretch;
+    }
+
+    .advanced-detail-card {
+        padding: 0 !important;
+        overflow: hidden;
+        border: 1px solid #e5e7eb;
+        background: #ffffff;
+    }
+
+    .advanced-card-header {
+        padding: 14px 16px !important;
+        margin-bottom: 0 !important;
+        border-bottom: 1px solid #eef2f7 !important;
+        background: linear-gradient(180deg, #ffffff, #f8fafc);
+    }
+
+    .advanced-card-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .advanced-card-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .advanced-card-icon.resource-icon {
+            background: #f3e8ff;
+            color: #7c3aed;
+        }
+
+        .advanced-card-icon.hierarchy-icon {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+    .advanced-card-heading {
+        color: #111827;
+        font-size: 14px;
+        font-weight: 900;
+        line-height: 1.2;
+    }
+
+    .advanced-card-subtitle {
+        color: #667085;
+        font-size: 11px;
+        font-weight: 700;
+        margin-top: 3px;
+    }
+
+    .advanced-detail-list {
+        padding: 12px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .advanced-detail-row {
+        display: grid;
+        grid-template-columns: 145px minmax(0, 1fr);
+        align-items: center;
+        gap: 14px;
+        min-height: 6px;
+        padding: 4px 4px;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #eef2f7;
+    }
+
+        .advanced-detail-row:nth-child(even) {
+            background: #ffffff;
+        }
+
+    .advanced-detail-label {
+        color: #667085;
+        font-size: 11px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+    }
+
+    .advanced-detail-value {
+        color: #111827;
+        font-size: 13px;
+        font-weight: 800;
+        line-height: 1.35;
+        word-break: break-word;
+    }
+
+    .advanced-info-box {
+        margin: 0 14px 14px !important;
+        padding: 12px !important;
+        border-radius: 12px;
+        background: #eff6ff !important;
+        border: 1px solid #bfdbfe;
+        color: #1d4ed8 !important;
+        align-items: flex-start !important;
+    }
+
+    .advanced-info-icon {
+        width: 26px;
+        height: 26px;
+        min-width: 26px;
+        border-radius: 50%;
+        background: #2563eb;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .advanced-info-box strong {
+        display: block;
+        font-size: 12px;
+        font-weight: 900;
+        margin-bottom: 3px;
+    }
+
+    .advanced-info-box span {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.45;
+    }
+
+    .child-review-info-box {
+        margin-top: 16px;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 12px;
+        border-radius: 12px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+
+    .child-review-notes-card {
+        padding-bottom: 18px;
+    }
+
+    .child-review-text-block {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+
+    .child-review-text-label {
+        color: #667085;
+        font-size: 12px;
+        font-weight: 900;
+        margin-bottom: 6px;
+    }
+
+    .child-review-text-value {
+        min-height: 72px;
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 12px;
+        color: #111827;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: pre-wrap;
+    }
+
+    .child-review-action-panel {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 10px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .child-review-action-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 12px;
+    }
+
+    .child-review-action-title {
+        color: #111827 !important;
+        font-size: 15px !important;
+        font-weight: 900 !important;
+    }
+
+    .child-review-action-subtitle {
+        color: #667085 !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+    }
+
+    .child-review-comment {
+        background: #ffffff;
+    }
+
+    .child-review-action-buttons {
+        margin-top: 14px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .child-review-view-only {
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        color: #475467;
+        padding: 12px 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .mud-dialog .mud-dialog-content {
+        margin: 1px !important;
+    }
+
+    .mud-dialog .mud-dialog-title {
+        z-index: 1;
+        flex: 0 0 auto;
+        margin: 0;
+        padding: 1px;
+    }
+
+    @@media (max-width: 980px) {
+        .child-review-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .child-review-section-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .child-review-text-block {
+            grid-template-columns: 1fr;
+        }
+
+        .advanced-detail-row {
+            grid-template-columns: 130px minmax(0, 1fr);
+        }
+    }
+
+    @@media (max-width: 640px) {
+        .child-resource-review-dialog .mud-dialog {
+            width: 96vw !important;
+        }
+
+        .child-review-header {
+            padding: 16px;
+        }
+
+        .child-review-body {
+            padding: 16px;
+        }
+
+        .child-review-summary-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .advanced-detail-row {
+            grid-template-columns: 1fr;
+            gap: 4px;
+            align-items: start;
+        }
+
+        .advanced-detail-label {
+            white-space: normal;
+        }
+
+        .child-review-action-buttons {
+            justify-content: stretch;
+        }
+
+            .child-review-action-buttons .mud-button-root {
+                flex: 1;
+            }
+    }
+</style>

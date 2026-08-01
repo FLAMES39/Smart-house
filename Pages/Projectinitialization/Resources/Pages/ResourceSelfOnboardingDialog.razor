@@ -1,0 +1,1999 @@
+﻿@namespace SmartHouse.Pages.Projectinitialization.Resources.Components
+
+@using MudBlazor
+@using SmartHouse.Modules.Security.Common.Services
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using SmartHouse.Pages.Projectinitialization.Resources.Models
+@using SmartHouse.Pages.Projectinitialization.Resources.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.DataForm
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.ImageEditor
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Navigations
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.SfPdfViewer
+@inject NavigationManager NavigationManager
+@inject IEnvironmentBrandingService Branding
+
+<div class="resource-onboarding-root">
+    <style>
+        @((MarkupString)Branding.GetCssVariables())
+    </style>
+
+    <SfToast @ref="_toast" Timeout="4500" ShowCloseButton="true">
+        <ToastPosition X="Right" Y="Top"></ToastPosition>
+    </SfToast>
+      
+    <button type="button"
+            class="resource-dialog-close"
+            title="Close"
+            @onclick="CloseRequestedAsync">
+        <i class="fa fa-times"></i>
+    </button>
+
+    <div class="resource-onboarding-title">Resource Profile.</div>
+
+    <div class="resource-onboarding-stepper">
+        <SfStepper @ref="_stepper"
+                   StepType="StepperType.Indicator"
+                   Orientation="StepperOrientation.Horizontal"
+                   CssClass="resource-modern-stepper"
+                   @bind-ActiveStep="@_activeStep"
+                   StepChanged="OnStepperChangedAsync">
+            <StepperSteps>
+                @for (var index = 0; index < _stepItems.Count; index++)
+                {
+                    var step = _stepItems[index];
+
+                    <StepperStep Text="@((index + 1).ToString())"
+                                 IconCss="@step.IconCss">
+                    </StepperStep>
+                }
+            </StepperSteps>
+        </SfStepper>
+
+        <div class="resource-stepper-labels">
+            @for (var index = 0; index < _stepItems.Count; index++)
+            {
+                var step = _stepItems[index];
+
+                <button type="button"
+                        class="resource-stepper-label @(index == _activeStep ? "active" : "")"
+                        disabled="@_isBusy"
+                        @onclick="@(() => NavigateToStepAsync(index))">
+                    @step.Title
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="resource-onboarding-body">
+        @if (_isLoading)
+        {
+            <div class="resource-loading-panel">
+                <span class="spinner-border spinner-border-sm"></span>
+                <span>Loading onboarding profile...</span>
+            </div>
+        }
+        else if (_profile is null)
+        {
+            <div class="resource-empty-panel">
+                Resource profile could not be loaded.
+            </div>
+        }
+        else
+        {
+            @if (_activeStep == 0)
+        {
+            <ResourceAccordionCard KeyName="BasicInfo"
+                                   Title="Basic Information"
+                                   IconCss="fa fa-id-card"
+                                   Expanded="@IsSectionOpen("BasicInfo")"
+                                   OnToggle="ToggleSectionAsync">
+
+                    <div class="resource-basic-info-container">
+                        <div class="resource-profile-picture-container">
+                            <div class="resource-profile-image-container">
+
+                                @if (!string.IsNullOrWhiteSpace(_profileImagePreview))
+                                {
+                                    <img src="@_profileImagePreview"
+                                         class="resource-profile-avatar" />
+                                }
+                                else
+                                {
+                                    <MudAvatar Color="Color.Primary"
+                                               Class="resource-profile-avatar">
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" />
+                                    </MudAvatar>
+                                }
+
+                                <button type="button"
+                                        class="resource-profile-camera-btn"
+                                        title="Edit profile picture"
+                                        @onclick="OpenImageEditorAsync">
+                                    <i class="fa fa-camera"></i>
+                                </button>
+
+                            </div>
+                        </div>
+
+                    <div class="resource-profile-form-section">
+                        <SfDataForm Model="@_profile"
+                                    Width="100%"
+                                    ColumnCount="2"
+                                    ColumnSpacing="22px">
+                            <FormItems>
+                                <FormItem Field="@nameof(ResourceOnboardingProfile.Email)">
+                                    <Template>
+                                        <label class="e-form-label">Email Address</label>
+                                        <SfTextBox @bind-Value="_profile.Email"
+                                                   Placeholder="Enter email address" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(ResourceOnboardingProfile.Tel)">
+                                    <Template>
+                                        <label class="e-form-label">Phone Number</label>
+                                        <SfTextBox @bind-Value="_profile.Tel"
+                                                   Placeholder="Enter phone number" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(ResourceOnboardingProfile.Address)">
+                                    <Template>
+                                        <label class="e-form-label">Address</label>
+                                        <SfTextBox @bind-Value="_profile.Address"
+                                                   Placeholder="Enter address" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(ResourceOnboardingProfile.Nationality)">
+                                    <Template>
+                                        <label class="e-form-label">Nationality</label>
+                                        <SfTextBox @bind-Value="_profile.Nationality"
+                                                   Placeholder="Enter nationality" />
+                                    </Template>
+                                </FormItem>
+                            </FormItems>
+
+                            <FormButtons></FormButtons>
+                        </SfDataForm>
+                    </div>
+                </div>
+            </ResourceAccordionCard>
+
+            <ResourceAccordionCard KeyName="Emergency"
+                                   Title="Emergency Contact"
+                                   IconCss="fa fa-phone"
+                                   Expanded="@IsSectionOpen("Emergency")"
+                                   OnToggle="ToggleSectionAsync">
+
+                <SfDataForm Model="@_profile"
+                            Width="100%"
+                            ColumnCount="3"
+                            ColumnSpacing="22px">
+                    <FormItems>
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.EmergencyFullName)">
+                            <Template>
+                                <label class="e-form-label">Full Name</label>
+                                <SfTextBox @bind-Value="_profile.EmergencyFullName"
+                                           Placeholder="Enter full name" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.EmergencyEmail)">
+                            <Template>
+                                <label class="e-form-label">Email</label>
+                                <SfTextBox @bind-Value="_profile.EmergencyEmail"
+                                           Placeholder="Enter email" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.EmergencyTel)">
+                            <Template>
+                                <label class="e-form-label">Telephone</label>
+                                <SfTextBox @bind-Value="_profile.EmergencyTel"
+                                           Placeholder="Enter telephone" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.EmergencyRelationship)">
+                            <Template>
+                                <label class="e-form-label">Relationship</label>
+                                <SfTextBox @bind-Value="_profile.EmergencyRelationship"
+                                           Placeholder="Enter relationship" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.EmergencyAddress)">
+                            <Template>
+                                <label class="e-form-label">Address</label>
+                                <SfTextBox @bind-Value="_profile.EmergencyAddress"
+                                           Placeholder="Enter address" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.EmergencyCountry)">
+                            <Template>
+                                <label class="e-form-label">Country</label>
+                                <SfTextBox @bind-Value="_profile.EmergencyCountry"
+                                           Placeholder="Enter country" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.EmergencyCity)">
+                            <Template>
+                                <label class="e-form-label">City</label>
+                                <SfTextBox @bind-Value="_profile.EmergencyCity"
+                                           Placeholder="Enter city" />
+                            </Template>
+                        </FormItem>
+                    </FormItems>
+
+                    <FormButtons></FormButtons>
+                </SfDataForm>
+            </ResourceAccordionCard>
+
+            <ResourceAccordionCard KeyName="Kin"
+                                   Title="Next of Kin"
+                                   IconCss="fa fa-users"
+                                   Expanded="@IsSectionOpen("Kin")"
+                                   OnToggle="ToggleSectionAsync">
+
+                <SfDataForm Model="@_profile"
+                            Width="100%"
+                            ColumnCount="3"
+                            ColumnSpacing="22px">
+                    <FormItems>
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinFullName)">
+                            <Template>
+                                <label class="e-form-label">Full Name</label>
+                                <SfTextBox @bind-Value="_profile.KinFullName"
+                                           Placeholder="Enter full name" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinEmail)">
+                            <Template>
+                                <label class="e-form-label">Email</label>
+                                <SfTextBox @bind-Value="_profile.KinEmail"
+                                           Placeholder="Enter email" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinTel)">
+                            <Template>
+                                <label class="e-form-label">Telephone</label>
+                                <SfTextBox @bind-Value="_profile.KinTel"
+                                           Placeholder="Enter telephone" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinRelationship)">
+                            <Template>
+                                <label class="e-form-label">Relationship</label>
+                                <SfTextBox @bind-Value="_profile.KinRelationship"
+                                           Placeholder="Enter relationship" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinAddress)">
+                            <Template>
+                                <label class="e-form-label">Address</label>
+                                <SfTextBox @bind-Value="_profile.KinAddress"
+                                           Placeholder="Enter address" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinStreet)">
+                            <Template>
+                                <label class="e-form-label">Street</label>
+                                <SfTextBox @bind-Value="_profile.KinStreet"
+                                           Placeholder="Enter street" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinCountry)">
+                            <Template>
+                                <label class="e-form-label">Country</label>
+                                <SfTextBox @bind-Value="_profile.KinCountry"
+                                           Placeholder="Enter country" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(ResourceOnboardingProfile.KinCity)">
+                            <Template>
+                                <label class="e-form-label">City</label>
+                                <SfTextBox @bind-Value="_profile.KinCity"
+                                           Placeholder="Enter city" />
+                            </Template>
+                        </FormItem>
+                    </FormItems>
+
+                    <FormButtons></FormButtons>
+                </SfDataForm>
+            </ResourceAccordionCard>
+        }
+        else if (_activeStep == 1)
+        {
+            <ResourceAccordionCard KeyName="Education"
+                                   Title="Education Details"
+                                   IconCss="fa fa-graduation-cap"
+                                   Expanded="@IsSectionOpen("Education")"
+                                   OnToggle="ToggleSectionAsync">
+
+                <div class="resource-grid-toolbar" style="margin-bottom:0.7rem;">
+                    <SfButton CssClass="resource-add-btn"
+                              IconCss="fa fa-plus"
+                              Content="Add"
+                              OnClick="OpenEducationDialog">
+                    </SfButton>
+                </div>
+                <div class="resource-themed-grid">
+
+                <SfGrid @ref="_educationGrid"
+                        TValue="ResourceEducationRequest"
+                        DataSource="@_educationRecords"
+                        Width="100%"
+                        AllowSorting="true"
+                        AllowPaging="false"
+                        AllowSelection="false">
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceEducationRequest.EducationLevelName)"
+                                    HeaderText="Education"
+                                    Width="30" />
+
+                        <GridColumn Field="@nameof(ResourceEducationRequest.Major)"
+                                    HeaderText="Major"
+                                    Width="40" />
+
+                        <GridColumn Field="@nameof(ResourceEducationRequest.Institution)"
+                                    HeaderText="Institution"
+                                    Width="40" />
+
+                        <GridColumn Field="@nameof(ResourceEducationRequest.DateFrom)"
+                                    HeaderText="Date From"
+                                    Type="ColumnType.Date"
+                                    Format="dd/MM/yyyy"
+                                    Width="30" />
+
+                        <GridColumn Field="@nameof(ResourceEducationRequest.DateTo)"
+                                    HeaderText="Date To"
+                                    Type="ColumnType.Date"
+                                    Format="dd/MM/yyyy"
+                                    Width="30" />
+
+                        <GridColumn HeaderText="Document"
+                                    Width="35"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceEducationRequest)context;
+                                }
+
+                                @if (row.DocumentContent is { Length: > 0 })
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Small"
+                                                   OnClick="@(() => ViewEducationDocument(row))" />
+                                }
+                                else
+                                {
+                                    <span class="resource-no-file">No file</span>
+                                }
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn HeaderText="Action"
+                                    Width="20"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceEducationRequest)context;
+                                }
+
+                                <MudMenu Dense="true"
+                                         Size="Size.Small"
+                                         Icon="@Icons.Material.Filled.MoreVert"
+                                         Color="Color.Success">
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                 OnClick="@(() => EditEducation(row))">
+                                        Edit
+                                    </MudMenuItem>
+
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                 OnClick="@(() => RemoveEducationAsync(row))">
+                                        Delete
+                                    </MudMenuItem>
+                                </MudMenu>
+                            </Template>
+                        </GridColumn>
+                    </GridColumns>
+                </SfGrid>
+                    </div>
+            </ResourceAccordionCard>
+        }
+        else if (_activeStep == 2)
+        {
+            <ResourceAccordionCard KeyName="Benevolence"
+                                   Title="Benevolence Details"
+                                   IconCss="fa fa-handshake"
+                                   Expanded="@IsSectionOpen("Benevolence")"
+                                   OnToggle="ToggleSectionAsync">
+
+                <div class="resource-grid-toolbar">
+                    <SfButton CssClass="resource-add-btn"
+                              IconCss="fa fa-plus"
+                              Content="Add"
+                              OnClick="OpenBenevolenceDialog">
+                    </SfButton>
+                </div>
+                <div class="resource-themed-grid">
+
+                <SfGrid @ref="_benevolenceGrid"
+                        TValue="ResourceBenevolenceRequest"
+                        DataSource="@_benevolenceRecords"
+                        Width="100%"
+                        AllowSorting="true"
+                        AllowPaging="false"
+                        AllowSelection="false">
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceBenevolenceRequest.Type)"
+                                    HeaderText="Type"
+                                    Width="40" />
+
+                        <GridColumn Field="@nameof(ResourceBenevolenceRequest.FullName)"
+                                    HeaderText="Full Name"
+                                    Width="40" />
+
+                        <GridColumn Field="@nameof(ResourceBenevolenceRequest.Gender)"
+                                    HeaderText="Gender"
+                                    Width="35" />
+
+                        <GridColumn Field="@nameof(ResourceBenevolenceRequest.Relationship)"
+                                    HeaderText="Relationship"
+                                    Width="40" />
+
+                        <GridColumn Field="@nameof(ResourceBenevolenceRequest.Telephone1)"
+                                    HeaderText="Telephone 1"
+                                    Width="40" />
+
+                        <GridColumn Field="@nameof(ResourceBenevolenceRequest.Status)"
+                                    HeaderText="Status"
+                                    Width="40" />
+
+                        <GridColumn HeaderText="Document"
+                                    Width="30"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceBenevolenceRequest)context;
+                                }
+
+                                @if (row.DocumentContent is { Length: > 0 })
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Small"
+                                                   OnClick="@(() => ViewBenevolenceDocument(row))" />
+                                }
+                                else
+                                {
+                                    <span class="resource-no-file">No file</span>
+                                }
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn HeaderText="Action"
+                                    Width="20"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceBenevolenceRequest)context;
+                                }
+
+                                <MudMenu Dense="true"
+                                         Size="Size.Small"
+                                         Icon="@Icons.Material.Filled.MoreVert"
+                                         Color="Color.Success">
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                 OnClick="@(() => EditBenevolence(row))">
+                                        Edit
+                                    </MudMenuItem>
+
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                 OnClick="@(() => RemoveBenevolenceAsync(row))">
+                                        Delete
+                                    </MudMenuItem>
+                                </MudMenu>
+                            </Template>
+                        </GridColumn>
+                    </GridColumns>
+                </SfGrid>
+                    </div>
+            </ResourceAccordionCard>
+        }
+        else if (_activeStep == 3)
+        {
+            <ResourceAccordionCard KeyName="Statutory"
+                                   Title="Statutory Details"
+                                   IconCss="fa fa-file-alt"
+                                   Expanded="@IsSectionOpen("Statutory")"
+                                   OnToggle="ToggleSectionAsync">
+
+                <div class="resource-grid-toolbar">
+                    <SfButton CssClass="resource-add-btn"
+                              IconCss="fa fa-plus"
+                              Content="Add"
+                              OnClick="OpenStatutoryDialog">
+                    </SfButton>
+                </div>
+                <div class="resource-themed-grid">
+
+                <SfGrid @ref="_statutoryGrid"
+                        TValue="ResourceStatutoryRequest"
+                        DataSource="@_statutoryRecords"
+                        Width="100%"
+                        AllowSorting="true"
+                        AllowPaging="false"
+                        AllowSelection="false">
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceStatutoryRequest.StatutoryCode)"
+                                    HeaderText="Code"
+                                    Width="25" />
+
+                        <GridColumn Field="@nameof(ResourceStatutoryRequest.StatutoryName)"
+                                    HeaderText="Statutory"
+                                    Width="24" />
+
+                        <GridColumn Field="@nameof(ResourceStatutoryRequest.ReferenceNumber)"
+                                    HeaderText="Reference No"
+                                    Width="20" />
+
+                        <GridColumn HeaderText="Document"
+                                    Width="20"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceStatutoryRequest)context;
+                                }
+
+                                @if (row.DocumentContent is { Length: > 0 })
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Small"
+                                                   OnClick="@(() => ViewStatutoryDocument(row))" />
+                                }
+                                else
+                                {
+                                    <span class="resource-no-file">No file</span>
+                                }
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn HeaderText="Action"
+                                    Width="20"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceStatutoryRequest)context;
+                                }
+
+                                <MudMenu Dense="true"
+                                         Size="Size.Small"
+                                         Icon="@Icons.Material.Filled.MoreVert"
+                                         Color="Color.Success">
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                 OnClick="@(() => EditStatutory(row))">
+                                        Edit
+                                    </MudMenuItem>
+
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                 OnClick="@(() => RemoveStatutoryAsync(row))">
+                                        Delete
+                                    </MudMenuItem>
+                                </MudMenu>
+                            </Template>
+                        </GridColumn>
+                    </GridColumns>
+                </SfGrid>
+                    </div>
+
+            </ResourceAccordionCard>
+        }
+            else if (_activeStep == 4)
+            {
+                <ResourceAccordionCard KeyName="ReviewPersonal"
+                                       Title="Personal Information"
+                                       IconCss="fa fa-user-circle"
+                                       Expanded="@IsSectionOpen("ReviewPersonal")"
+                                       OnToggle="ToggleSectionAsync"
+                                       ShowEditButton="true"
+                                       OnEdit="@(() => NavigateToStepAsync(0))">
+
+                    <ResourceAccordionCard KeyName="ReviewBasic"
+                                           Title="Basic Information"
+                                           IconCss="fa fa-id-card"
+                                           Expanded="@IsReviewSectionOpen("ReviewBasic")"
+                                           OnToggle="ToggleReviewSectionAsync"
+                                           CompactBody="true">
+
+                        <div class="resource-review-grid">
+                            <div class="resource-review-item">
+                                <span>Email</span>
+                                <strong>@_profile.Email</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Telephone</span>
+                                <strong>@_profile.Tel</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Address</span>
+                                <strong>@_profile.Address</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Nationality</span>
+                                <strong>@_profile.Nationality</strong>
+                            </div>
+                        </div>
+
+                    </ResourceAccordionCard>
+
+                    <ResourceAccordionCard KeyName="ReviewEmergency"
+                                           Title="Emergency Contact"
+                                           IconCss="fa fa-phone"
+                                           Expanded="@IsReviewSectionOpen("ReviewEmergency")"
+                                           OnToggle="ToggleReviewSectionAsync"
+                                           CompactBody="true">
+
+                        <div class="resource-review-grid">
+                            <div class="resource-review-item">
+                                <span>Name</span>
+                                <strong>@_profile.EmergencyFullName</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Email</span>
+                                <strong>@_profile.EmergencyEmail</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Telephone</span>
+                                <strong>@_profile.EmergencyTel</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Relationship</span>
+                                <strong>@_profile.EmergencyRelationship</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Address</span>
+                                <strong>@_profile.EmergencyAddress</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Country</span>
+                                <strong>@_profile.EmergencyCountry</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>City</span>
+                                <strong>@_profile.EmergencyCity</strong>
+                            </div>
+                        </div>
+
+                    </ResourceAccordionCard>
+
+                    <ResourceAccordionCard KeyName="ReviewKin"
+                                           Title="Next of Kin"
+                                           IconCss="fa fa-users"
+                                           Expanded="@IsReviewSectionOpen("ReviewKin")"
+                                           OnToggle="ToggleReviewSectionAsync"
+                                           CompactBody="true">
+
+                        <div class="resource-review-grid">
+                            <div class="resource-review-item">
+                                <span>Name</span>
+                                <strong>@_profile.KinFullName</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Email</span>
+                                <strong>@_profile.KinEmail</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Telephone</span>
+                                <strong>@_profile.KinTel</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Relationship</span>
+                                <strong>@_profile.KinRelationship</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Address</span>
+                                <strong>@_profile.KinAddress</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Street</span>
+                                <strong>@_profile.KinStreet</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>Country</span>
+                                <strong>@_profile.KinCountry</strong>
+                            </div>
+
+                            <div class="resource-review-item">
+                                <span>City</span>
+                                <strong>@_profile.KinCity</strong>
+                            </div>
+                        </div>
+
+                    </ResourceAccordionCard>
+
+                </ResourceAccordionCard>
+
+                <ResourceAccordionCard KeyName="ReviewEducation"
+                                       Title="Education"
+                                       IconCss="fa fa-graduation-cap"
+                                       Expanded="@IsSectionOpen("ReviewEducation")"
+                                       OnToggle="ToggleSectionAsync"
+                                       ShowEditButton="true"
+                                       OnEdit="@(() => NavigateToStepAsync(1))">
+                <div class="resource-themed-grid">
+                    <SfGrid TValue="ResourceEducationRequest"
+                            DataSource="@_educationRecords"
+                            Width="100%"
+                            AllowPaging="false"
+                            AllowSorting="false"
+                            AllowSelection="false"
+                            AllowTextWrap="true"
+                            GridLines="GridLine.Both"
+                            >
+                        <GridColumns>
+                            <GridColumn Field="@nameof(ResourceEducationRequest.EducationLevelName)"
+                                        HeaderText="Education"
+                                        Width="22%" />
+
+                            <GridColumn Field="@nameof(ResourceEducationRequest.Major)"
+                                        HeaderText="Major"
+                                        Width="18%" />
+
+                            <GridColumn Field="@nameof(ResourceEducationRequest.Institution)"
+                                        HeaderText="Institution"
+                                        Width="26%" />
+
+                            <GridColumn Field="@nameof(ResourceEducationRequest.DateFrom)"
+                                        HeaderText="Date From"
+                                        Type="ColumnType.Date"
+                                        Format="dd/MM/yyyy"
+                                        Width="14%" />
+
+                            <GridColumn Field="@nameof(ResourceEducationRequest.DateTo)"
+                                        HeaderText="Date To"
+                                        Type="ColumnType.Date"
+                                        Format="dd/MM/yyyy"
+                                        Width="14%" />
+
+                            <GridColumn HeaderText="Document"
+                                        Width="20%"
+                                        TextAlign="TextAlign.Center">
+                                <Template Context="context">
+                                    @{
+                                        var row = (ResourceEducationRequest)context;
+                                    }
+
+                                    @if (row.DocumentContent is { Length: > 0 })
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                       Color="Color.Primary"
+                                                       Size="Size.Small"
+                                                       OnClick="@(() => ViewEducationDocument(row))" />
+                                    }
+                                    else
+                                    {
+                                        <span class="resource-no-file">-</span>
+                                    }
+                                </Template>
+                            </GridColumn>
+                        </GridColumns>
+                    </SfGrid>
+                    </div>
+                </ResourceAccordionCard>
+
+                <ResourceAccordionCard KeyName="ReviewBenevolence"
+                                       Title="Benevolence"
+                                       IconCss="fa fa-handshake"
+                                       Expanded="@IsSectionOpen("ReviewBenevolence")"
+                                       OnToggle="ToggleSectionAsync"
+                                       ShowEditButton="true"
+                                       OnEdit="@(() => NavigateToStepAsync(2))">
+                <div class="resource-themed-grid">
+
+                    <SfGrid TValue="ResourceBenevolenceRequest"
+                            DataSource="@_benevolenceRecords"
+                            Width="100%"
+                            AllowPaging="false"
+                            AllowSorting="false"
+                            AllowSelection="false"
+                            AllowTextWrap="true"
+                            GridLines="GridLine.Both"
+                           >
+                        <GridColumns>
+                            <GridColumn Field="@nameof(ResourceBenevolenceRequest.Type)"
+                                        HeaderText="Type"
+                                        Width="18%" />
+
+                            <GridColumn Field="@nameof(ResourceBenevolenceRequest.FullName)"
+                                        HeaderText="Full Name"
+                                        Width="24%" />
+
+                            <GridColumn Field="@nameof(ResourceBenevolenceRequest.Relationship)"
+                                        HeaderText="Relationship"
+                                        Width="22%" />
+
+                            <GridColumn Field="@nameof(ResourceBenevolenceRequest.Telephone1)"
+                                        HeaderText="Telephone"
+                                        Width="18%" />
+
+                            <GridColumn Field="@nameof(ResourceBenevolenceRequest.Status)"
+                                        HeaderText="Status"
+                                        Width="12%" />
+
+                            <GridColumn HeaderText="Document"
+                                        Width="20%"
+                                        TextAlign="TextAlign.Center">
+                                <Template Context="context">
+                                    @{
+                                        var row = (ResourceBenevolenceRequest)context;
+                                    }
+
+                                    @if (row.DocumentContent is { Length: > 0 })
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                       Color="Color.Primary"
+                                                       Size="Size.Small"
+                                                       OnClick="@(() => ViewBenevolenceDocument(row))" />
+                                    }
+                                    else
+                                    {
+                                        <span class="resource-no-file">-</span>
+                                    }
+                                </Template>
+                            </GridColumn>
+                        </GridColumns>
+                    </SfGrid>
+                    </div>
+
+                </ResourceAccordionCard>
+
+                <ResourceAccordionCard KeyName="ReviewStatutory"
+                                       Title="Statutory"
+                                       IconCss="fa fa-file-alt"
+                                       Expanded="@IsSectionOpen("ReviewStatutory")"
+                                       OnToggle="ToggleSectionAsync"
+                                       ShowEditButton="true"
+                                       OnEdit="@(() => NavigateToStepAsync(3))">
+                <div class="resource-themed-grid">
+
+                    <SfGrid TValue="ResourceStatutoryRequest"
+                            DataSource="@_statutoryRecords"
+                            Width="100%"
+                            AllowPaging="false"
+                            AllowSorting="false"
+                            AllowSelection="false"
+                            AllowTextWrap="true"
+                            GridLines="GridLine.Both"
+                          >
+                        <GridColumns>
+                            <GridColumn Field="@nameof(ResourceStatutoryRequest.StatutoryCode)"
+                                        HeaderText="Code"
+                                        Width="20%" />
+
+                            <GridColumn Field="@nameof(ResourceStatutoryRequest.StatutoryName)"
+                                        HeaderText="Statutory"
+                                        Width="34%" />
+
+                            <GridColumn Field="@nameof(ResourceStatutoryRequest.ReferenceNumber)"
+                                        HeaderText="Reference No"
+                                        Width="36%" />
+
+                            <GridColumn HeaderText="Document"
+                                        Width="30%"
+                                        TextAlign="TextAlign.Center">
+                                <Template Context="context">
+                                    @{
+                                        var row = (ResourceStatutoryRequest)context;
+                                    }
+
+                                    @if (row.DocumentContent is { Length: > 0 })
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                       Color="Color.Primary"
+                                                       Size="Size.Small"
+                                                       OnClick="@(() => ViewStatutoryDocument(row))" />
+                                    }
+                                    else
+                                    {
+                                        <span class="resource-no-file">-</span>
+                                    }
+                                </Template>
+                            </GridColumn>
+                        </GridColumns>
+                    </SfGrid>
+                    </div>
+
+                </ResourceAccordionCard>
+            }
+        }
+    </div>
+
+    <div class="resource-onboarding-footer">
+        <SfButton CssClass="resource-previous-btn"
+                  Disabled="@(_activeStep == 0 || _isBusy)"
+                  OnClick="PreviousStepAsync">
+            <i class="fa fa-arrow-left me-2"></i>
+            Previous
+        </SfButton>
+
+        <div class="resource-footer-actions">
+            <SfButton CssClass="resource-draft-btn"
+                      Disabled="@_isBusy"
+                      OnClick="SaveDraftAsync">
+                Save Draft
+            </SfButton>
+
+            @if (_activeStep < 4)
+            {
+                <SfButton CssClass="resource-next-btn"
+                          Disabled="@_isBusy"
+                          OnClick="NextStepAsync">
+                    Next
+                    <i class="fa fa-arrow-right ms-2"></i>
+                </SfButton>
+            }
+            else
+            {
+                <SfButton CssClass="resource-submit-btn"
+                          Disabled="@_isBusy"
+                          OnClick="SubmitAsync">
+                    @(_isBusy ? "Submitting..." : "Submit")
+                </SfButton>
+            }
+        </div>
+    </div>
+</div>
+<SfDialog @bind-Visible="_showImageEditorDialog"
+          Width="520px"
+          Height="527px"
+          IsModal="true"
+          ShowCloseIcon="true"
+          CssClass="resource-image-editor-dialog no-header-padding">
+    <DialogEvents Opened="OnImageEditorDialogOpenedAsync"></DialogEvents>
+
+    <DialogTemplates>
+        <Header>
+            <div class="resource-image-editor-header">
+                Edit Profile Picture
+            </div>
+        </Header>
+
+        <Content>
+            <div class="resource-image-editor-body">
+                <SfImageEditor @ref="_imageEditor"
+                               Height="430px"
+                               Width="100%">
+                    <ImageEditorEvents Created="OnImageEditorCreatedAsync"
+                                       FileOpened="OnImageEditorFileOpenedAsync">
+                    </ImageEditorEvents>
+                </SfImageEditor>
+            </div>
+
+            <div class="resource-image-editor-actions">
+                <SfButton 
+                          CssClass="resource-cancel-btn"
+                          OnClick="CloseImageEditorAsync">
+                    Cancel
+                </SfButton>
+
+                <SfButton 
+                          CssClass="resource-save-btn"
+                          OnClick="ApplyImageEditorAsync">
+                    Apply
+                </SfButton>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+<SfDialog @bind-Visible="_showEducationDialog"
+          Width="740px"
+          IsModal="true"
+          ShowCloseIcon="false"
+          CssClass="resource-child-dialog no-header-padding">
+    <DialogTemplates>
+        <Content>
+            <div class="resource-child-dialog-content">
+                <div class="resource-accordion-header static">
+                    <div class="resource-accordion-icon">
+                        <i class="fa fa-graduation-cap"></i>
+                    </div>
+                    <div class="resource-accordion-title">
+                        <span>Education Details</span>
+                    </div>
+                </div>
+
+                <div class="resource-child-dialog-body">
+                    <SfDataForm ID="EducationForm"
+                                Model="@_educationEditor"
+                                ColumnCount="3"
+                                ColumnSpacing="22px">
+                        <FormItems>
+                            <FormItem Field="@nameof(ResourceEducationRequest.EducationLevelName)">
+                                <Template>
+                                    <label class="e-form-label">Education Level <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_educationEditor.EducationLevelName"
+                                               Placeholder="Select Education Level" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceEducationRequest.Major)">
+                                <Template>
+                                    <label class="e-form-label">Major <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_educationEditor.Major"
+                                               Placeholder="e.g. Computer Science" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceEducationRequest.Institution)">
+                                <Template>
+                                    <label class="e-form-label">Institution <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_educationEditor.Institution"
+                                               Placeholder="University or College" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceEducationRequest.DateFrom)">
+                                <Template>
+                                    <label class="e-form-label">Date From <span class="required">*</span></label>
+                                    <SfDatePicker TValue="DateTime?"
+                                                  @bind-Value="_educationEditor.DateFrom"
+                                                  Format="dd/MM/yyyy"
+                                                  Placeholder="Select date" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceEducationRequest.DateTo)">
+                                <Template>
+                                    <label class="e-form-label">Date To <span class="required">*</span></label>
+                                    <SfDatePicker TValue="DateTime?"
+                                                  @bind-Value="_educationEditor.DateTo"
+                                                  Format="dd/MM/yyyy"
+                                                  Placeholder="Select date" />
+                                </Template>
+                            </FormItem>
+                        </FormItems>
+                        <FormButtons></FormButtons>
+                    </SfDataForm>
+
+                    <div class="resource-upload-section">
+                        <label class="e-form-label">Upload Document</label>
+                        <SfUploader @ref="_educationUploader"
+                                    AutoUpload="true"
+                                    AllowMultiple="false"
+                                    AllowedExtensions=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                            <UploaderEvents ValueChange="OnEducationUploadChangedAsync"></UploaderEvents>
+                        </SfUploader>
+
+                        @if (!string.IsNullOrWhiteSpace(_educationEditor.DocumentName))
+                        {
+                            <div class="resource-upload-selected">
+                                <span>Selected: @_educationEditor.DocumentName</span>
+                                <button type="button"
+                                        title="Remove document"
+                                        @onclick="RemoveEducationDocument">
+                                    <i class="fa fa-delete"></i>
+                                </button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="resource-dialog-actions">
+                        <SfButton CssClass="resource-cancel-btn" OnClick="CloseEducationDialog">
+                            Cancel <i class="fa fa-times-circle ms-1"></i>
+                        </SfButton>
+
+                        <SfButton CssClass="resource-save-btn" OnClick="SaveEducationEditorAsync">
+                            Save <i class="fa fa-save ms-1"></i>
+                        </SfButton>
+                    </div>
+                </div>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+<SfDialog @bind-Visible="_showBenevolenceDialog"
+          Width="860px"
+          IsModal="true"
+          ShowCloseIcon="false"
+          CssClass="resource-child-dialog no-header-padding">
+    <DialogTemplates>
+        <Content>
+            <div class="resource-child-dialog-content">
+                <div class="resource-accordion-header static">
+                    <div class="resource-accordion-icon">
+                        <i class="fa fa-handshake"></i>
+                    </div>
+                    <div class="resource-accordion-title">
+                        <span>Benevolence Details</span>
+                    </div>
+                </div>
+
+                <div class="resource-child-dialog-body">
+                    <SfDataForm ID="BenevolenceForm"
+                                Model="@_benevolenceEditor"
+                                ColumnCount="3"
+                                ColumnSpacing="22px">
+                        <FormItems>
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.Type)">
+                                <Template>
+                                    <label class="e-form-label">Type <span class="required">*</span></label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="string"
+                                                    DataSource="@_benevolenceTypes"
+                                                    @bind-Value="_benevolenceEditor.Type"
+                                                    Placeholder="Select type" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.FullName)">
+                                <Template>
+                                    <label class="e-form-label">Full Name <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_benevolenceEditor.FullName"
+                                               Placeholder="Enter full name" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.Relationship)">
+                                <Template>
+                                    <label class="e-form-label">Relationship <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_benevolenceEditor.Relationship"
+                                               Placeholder="Enter relationship" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.Gender)">
+                                <Template>
+                                    <label class="e-form-label">Gender</label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="string"
+                                                    DataSource="@_genders"
+                                                    @bind-Value="_benevolenceEditor.Gender"
+                                                    Placeholder="Select gender" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.DateOfBirth)">
+                                <Template>
+                                    <label class="e-form-label">Date Of Birth</label>
+                                    <SfDatePicker TValue="DateTime?"
+                                                  @bind-Value="_benevolenceEditor.DateOfBirth"
+                                                  Format="dd/MM/yyyy"
+                                                  Placeholder="Select date" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.Telephone1)">
+                                <Template>
+                                    <label class="e-form-label">Telephone 1</label>
+                                    <SfTextBox @bind-Value="_benevolenceEditor.Telephone1"
+                                               Placeholder="Enter telephone" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.Telephone2)">
+                                <Template>
+                                    <label class="e-form-label">Telephone 2</label>
+                                    <SfTextBox @bind-Value="_benevolenceEditor.Telephone2"
+                                               Placeholder="Enter telephone" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.Status)">
+                                <Template>
+                                    <label class="e-form-label">Status</label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="string"
+                                                    DataSource="@_beneficiaryStatuses"
+                                                    @bind-Value="_benevolenceEditor.Status"
+                                                    Placeholder="Select status" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.Nationality)">
+                                <Template>
+                                    <label class="e-form-label">Nationality</label>
+                                    <SfTextBox @bind-Value="_benevolenceEditor.Nationality"
+                                               Placeholder="Enter nationality" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceBenevolenceRequest.PhysicalAddress)">
+                                <Template>
+                                    <label class="e-form-label">Physical Address</label>
+                                    <SfTextBox @bind-Value="_benevolenceEditor.PhysicalAddress"
+                                               Placeholder="Enter physical address" />
+                                </Template>
+                            </FormItem>
+                        </FormItems>
+                        <FormButtons></FormButtons>
+                    </SfDataForm>
+
+                    <div class="resource-upload-section">
+                        <label class="e-form-label">Upload Document</label>
+                        <SfUploader @ref="_benevolenceUploader"
+                                    AutoUpload="true"
+                                    AllowMultiple="false"
+                                    AllowedExtensions=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                            <UploaderEvents ValueChange="OnBenevolenceUploadChangedAsync"></UploaderEvents>
+                        </SfUploader>
+
+                        @if (!string.IsNullOrWhiteSpace(_benevolenceEditor.DocumentName))
+                        {
+                            <div class="resource-upload-selected">
+                                <span>Selected: @_benevolenceEditor.DocumentName</span>
+                                <button type="button"
+                                        title="Remove document"
+                                        @onclick="RemoveBenevolenceDocument">
+                                    <i class="fa fa-delete"></i>
+                                </button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="resource-dialog-actions">
+                        <SfButton CssClass="resource-cancel-btn" OnClick="CloseBenevolenceDialog">
+                            Cancel <i class="fa fa-times-circle ms-1"></i>
+                        </SfButton>
+
+                        <SfButton CssClass="resource-save-btn" OnClick="SaveBenevolenceEditorAsync">
+                            Save <i class="fa fa-save ms-1"></i>
+                        </SfButton>
+                    </div>
+                </div>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+<SfDialog @bind-Visible="_showStatutoryDialog"
+          Width="720px"
+          IsModal="true"
+          ShowCloseIcon="false"
+          CssClass="resource-child-dialog no-header-padding">
+    <DialogTemplates>
+        <Content>
+            <div class="resource-child-dialog-content">
+                <div class="resource-accordion-header static">
+                    <div class="resource-accordion-icon">
+                        <i class="fa fa-file-alt"></i>
+                    </div>
+                    <div class="resource-accordion-title">
+                        <span>Statutory Details</span>
+                    </div>
+                </div>
+
+                <div class="resource-child-dialog-body">
+                    <SfDataForm ID="StatutoryForm"
+                                Model="@_statutoryEditor"
+                                ColumnCount="2"
+                                ColumnSpacing="22px">
+                        <FormItems>
+                            <FormItem Field="@nameof(ResourceStatutoryRequest.StatutoryCode)">
+                                <Template>
+                                    <label class="e-form-label">Statutory Code <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_statutoryEditor.StatutoryCode"
+                                               Placeholder="Enter statutory code" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceStatutoryRequest.StatutoryName)">
+                                <Template>
+                                    <label class="e-form-label">Statutory Name <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_statutoryEditor.StatutoryName"
+                                               Placeholder="Enter statutory name" />
+                                </Template>
+                            </FormItem>
+
+                            <FormItem Field="@nameof(ResourceStatutoryRequest.ReferenceNumber)">
+                                <Template>
+                                    <label class="e-form-label">Reference Number <span class="required">*</span></label>
+                                    <SfTextBox @bind-Value="_statutoryEditor.ReferenceNumber"
+                                               Placeholder="Enter reference number" />
+                                </Template>
+                            </FormItem>
+                        </FormItems>
+                        <FormButtons></FormButtons>
+                    </SfDataForm>
+
+                    <div class="resource-upload-section">
+                        <label class="e-form-label">Upload Document</label>
+                        <SfUploader @ref="_statutoryUploader"
+                                    AutoUpload="true"
+                                    AllowMultiple="false"
+                                    AllowedExtensions=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                            <UploaderEvents ValueChange="OnStatutoryUploadChangedAsync"></UploaderEvents>
+                        </SfUploader>
+
+                        @if (!string.IsNullOrWhiteSpace(_statutoryEditor.DocumentName))
+                        {
+                            <div class="resource-upload-selected">
+                                <span>Selected: @_statutoryEditor.DocumentName</span>
+                                <button type="button"
+                                        title="Remove document"
+                                        @onclick="RemoveStatutoryDocument">
+                                    <i class="fa fa-delete"></i>
+                                </button>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="resource-dialog-actions">
+                        <SfButton CssClass="resource-cancel-btn" OnClick="CloseStatutoryDialog">
+                            Cancel <i class="fa fa-times-circle ms-1"></i>
+                        </SfButton>
+
+                        <SfButton CssClass="resource-save-btn" OnClick="SaveStatutoryEditorAsync">
+                            Save <i class="fa fa-save ms-1"></i>
+                        </SfButton>
+                    </div>
+                </div>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+<SfDialog @bind-Visible="_showDocumentViewerDialog"
+          Header="@_documentViewerTitle"
+          Width="60vw"
+          Height="90vh"
+          IsModal="true"
+          ShowCloseIcon="true"
+          CssClass="resource-document-viewer-dialog">
+    <DialogTemplates>
+        <Content>
+            @if (!string.IsNullOrWhiteSpace(_documentViewerSource))
+            {
+                <SfPdfViewer2 DocumentPath="@_documentViewerSource"
+                              Height="90vh"
+                              Width="100%">
+                </SfPdfViewer2>
+            }
+            else
+            {
+                <div class="resource-empty-panel">
+                    No document selected.
+                </div>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+<style>
+    /* FORCE SMALLER GAP BETWEEN STEPS */
+    .resource-modern-stepper.e-stepper.e-horizontal .e-stepper-steps {
+        gap: -5rem !important;
+    }
+
+    /* REDUCE CONNECTOR SPACE */
+    .resource-modern-stepper .e-step-container {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    /* MAKE CONNECTOR LINE TIGHTER */
+    .resource-modern-stepper .e-stepper-steps .e-step-container::after {
+        margin-inline: 0.3rem !important;
+    }
+
+    /* OPTIONAL: SMALLER STEP ICONS */
+    .resource-modern-stepper .e-step-indicator {
+        width: 40px !important;
+        height: 40px !important;
+    }
+
+    /* OPTIONAL: REDUCE LABEL DISTANCE */
+    .resource-modern-stepper .e-step-label-container {
+        margin-top: 0.2rem !important;
+    }
+    .resource-themed-grid .e-grid .e-columnheader {
+    height: 30px !important;
+    }
+
+    .resource-review-item {
+        min-width: 0;
+        overflow: hidden;
+    }
+
+        .resource-review-item strong {
+            display: block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .resource-review-item span {
+            display: block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        height: 30px !important;
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        height: 22px !important;
+        line-height: 28px !important;
+    }
+    .resource-onboarding-root {
+        height: 100%;
+        background: #ffffff;
+        /* border: 2px solid var(--sh-table-bg-color); */
+        border-radius: 6px;
+        padding: 18px 28px 74px;
+        position: relative;
+        overflow: hidden;
+        font-family: "Segoe UI", Arial, sans-serif;
+    }
+    .resource-grid-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        margin-bottom: 14px;
+        padding-right: 4px;
+    }
+    .e-data-form .e-label-position-top {
+        display: -ms-flexbox;
+        display: flex;
+        -ms-flex-direction: column;
+        flex-direction: column;
+        margin-top: 9px;
+    }
+    .resource-dialog-close {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        border: 0;
+        background: transparent;
+        color: #6b7280;
+        font-size: 24px;
+        cursor: pointer;
+        z-index: 5;
+    }
+
+    .resource-onboarding-title {
+        text-align: center;
+        font-weight: 800;
+        color: var(--sh-table-bg-color);
+        margin-bottom: 15px;
+        font-size: 16px;
+    }
+
+    .resource-onboarding-stepper {
+        max-width: 44rem;
+        margin: 0 auto 14px;
+    }
+
+    .resource-stepper-labels {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        margin-top: 2px;
+        text-align: center;
+        gap: 7rem;
+    }
+
+    .resource-stepper-label {
+        border: 0;
+        background: transparent;
+        color: #111827;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        margin-left: -0.7rem !important;
+    }
+    .resource-stepper-label {
+        border: 0;
+        background: transparent;
+        color: #111827;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .resource-stepper-label.active {
+        color: #2563eb;
+    }
+
+    .resource-onboarding-body {
+        height: calc(100vh - 222px);
+        overflow-y: auto;
+        padding-right: 8px;
+    }
+
+    .resource-onboarding-body::-webkit-scrollbar {
+        width: 7px;
+    }
+
+    .resource-onboarding-body::-webkit-scrollbar-thumb {
+        background: #c6cbd1;
+        border-radius: 10px;
+    }
+
+    .resource-step-content {
+        padding-bottom: 22px;
+    }
+
+    .resource-accordion-card {
+        border: 1px solid #d9e1ea;
+        border-radius: 8px;
+        margin-bottom: 14px;
+        background: #ffffff;
+        overflow: hidden;
+        box-shadow: 0 2px 9px rgba(15, 23, 42, 0.06);
+    }
+
+    .resource-accordion-header {
+        display: flex;
+        align-items: center;
+        min-height: 36px;
+        background: #e8edf1;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .resource-accordion-header.static {
+        cursor: default;
+    }
+
+    .resource-accordion-icon {
+        width: 44px;
+        height: 36px;
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+    }
+
+    .resource-accordion-title {
+        flex: 1;
+        padding: 0 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #111827;
+        font-weight: 800;
+        font-size: 15px;
+    }
+
+    .resource-accordion-actions {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .resource-review-edit-btn {
+        border: 0;
+        background: transparent;
+        color: #1e88ff;
+        cursor: pointer;
+        font-size: 16px;
+    }
+
+    .resource-accordion-body {
+        padding: 15px;
+        background: #ffffff;
+    }
+
+    .resource-accordion-body.compact {
+        padding: 14px;
+    }
+
+    .resource-basic-info-container {
+        display: grid;
+        grid-template-columns: 190px 1fr;
+        gap: 28px;
+        align-items: center;
+    }
+
+    .resource-profile-image-container {
+        width: 160px;
+        height: 160px;
+        position: relative;
+        border: 3px solid #d1d9e0;
+        border-radius: 14px;
+        background: #f3f6f9;
+        overflow: hidden;
+    }
+
+    .resource-profile-avatar {
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 10px !important;
+    }
+
+        .resource-profile-avatar img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+        }
+
+    .resource-profile-wrapper {
+        width: 160px;
+        height: 160px;
+        position: relative;
+        border: 3px solid #d1d9e0;
+        border-radius: 14px;
+        background: #f3f6f9;
+        overflow: hidden;
+    }
+
+    .resource-profile-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .resource-avatar-placeholder {
+        width: 100%;
+        height: 100%;
+        color: #94a3b8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 54px;
+    }
+
+    .resource-edit-icon-btn {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 40px;
+        height: 40px;
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+        border: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .resource-section-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 12px;
+    }
+
+    .resource-review-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 12px;
+    }
+
+    .resource-add-btn,
+    .resource-next-btn,
+    .resource-submit-btn,
+    .resource-save-btn,
+    .resource-export-btn {
+        background: var(--sh-table-bg-color) !important;
+        border-color: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+        font-weight: 800;
+    }
+
+    .resource-draft-btn {
+        background: #607d8b !important;
+        border-color: #607d8b !important;
+        color: #ffffff !important;
+        font-weight: 800;
+    }
+
+    .resource-previous-btn,
+    .resource-cancel-btn {
+        background: #ffffff !important;
+        border: 1px solid #2563eb !important;
+        color: #2563eb !important;
+        font-weight: 800;
+    }
+
+    .resource-onboarding-footer {
+        position: absolute;
+        left: 28px;
+        right: 28px;
+        bottom: 0px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .resource-themed-grid .e-gridheader,
+    .resource-themed-grid .e-headercell {
+        background: var(--sh-table-bg-color) !important;
+    }
+
+    .resource-themed-grid .e-headertext {
+        color: var(--sh-fore-color) !important;
+        font-weight: 800 !important;
+    }
+
+    .resource-themed-grid .e-content,
+    .resource-themed-grid .e-table {
+        overflow-x: hidden !important;
+    }
+
+    .resource-themed-grid .e-gridcontent {
+        overflow-x: hidden !important;
+    }
+
+    .resource-themed-grid .e-rowcell {
+        white-space: normal !important;
+    }
+    .resource-footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .grid-theme-wrapper .e-grid {
+        border-color: #d9e1ea !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-headercell,
+    .grid-theme-wrapper .e-grid .e-columnheader .e-headercell {
+        background: var(--header-color) !important;
+        color: var(--sh-fore-color) !important;
+        height: 30px !important;
+        padding: 0 8px !important;
+        line-height: 30px !important;
+        overflow: visible !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-headertext {
+        color: var(--sh-fore-color) !important;
+        font-weight: 800 !important;
+        font-size: 13px !important;
+        line-height: 30px !important;
+        overflow: visible !important;
+        text-overflow: initial !important;
+        white-space: nowrap !important;
+        padding-left: 0 !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-rowcell {
+        padding: 2px 8px !important;
+        font-size: 13px !important;
+        line-height: 22px !important;
+        height: 28px !important;
+        vertical-align: middle !important;
+    }
+
+    .resource-document-cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 26px;
+    }
+
+    .resource-no-file {
+        color: #64748b;
+        font-size: 12px;
+    }
+
+    .resource-review-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+    }
+    .resource-review-item {
+        border: 1px solid #d7dce2;
+        border-radius: 6px;
+        padding: 10px 12px;
+        background: #ffffff;
+    }
+
+    .resource-review-item span {
+        display: block;
+        font-size: 12px;
+        color: #64748b;
+        font-weight: 800;
+        margin-bottom: 5px;
+    }
+
+    .resource-review-item strong {
+        display: block;
+        color: #111827;
+        font-size: 13px;
+    }
+
+    .resource-child-dialog-content {
+        background: #ffffff;
+    }
+
+    .resource-child-dialog-body {
+        padding: 24px 28px;
+    }
+
+    .resource-upload-section {
+        margin-top: 20px;
+    }
+
+    .resource-upload-section .e-upload {
+        border: 1px dashed #94a3b8 !important;
+        background: #ffffff !important;
+    }
+
+    .resource-upload-selected {
+        margin-top: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: #008000;
+        font-size: 13px;
+    }
+
+    .resource-upload-selected button {
+        border: 0;
+        background: transparent;
+        color: #dc2626;
+        cursor: pointer;
+    }
+
+    .resource-dialog-actions {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 26px;
+    }
+
+    .resource-loading-panel,
+    .resource-empty-panel {
+        min-height: 280px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        font-weight: 800;
+        color: #475569;
+    }
+
+    .required {
+        color: #dc2626;
+    }
+
+    .resource-image-editor-dialog .e-dlg-header-content {
+        padding: 12px 18px !important;
+    }
+
+    .resource-image-editor-header {
+        text-align: center;
+        font-weight: 800;
+        color: var(--sh-table-bg-color);
+        font-size: 18px;
+    }
+
+    .resource-image-editor-dialog .e-dlg-content {
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .resource-image-editor-body {
+        height: 430px;
+        padding: 12px;
+        background: #ffffff;
+    }
+
+    .resource-image-editor-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px;
+        border-top: 1px solid #e5e7eb;
+        background: #ffffff;
+        margin-top: 2rem;
+    }
+
+    .no-header-padding .e-dlg-header-content {
+        display: none !important;
+    }
+
+    .resource-image-editor-dialog .e-dlg-content {
+        padding: 10px !important;
+    }
+
+    .resource-document-viewer-dialog .e-dlg-content {
+        padding: 8px !important;
+    }
+
+    .resource-basic-info-container {
+        display: grid;
+        grid-template-columns: 180px 1fr;
+        gap: 28px;
+        align-items: center;
+    }
+
+    .resource-profile-picture-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .resource-profile-image-container {
+        width: 160px;
+        height: 160px;
+        position: relative;
+        border: 3px solid #d1d9e0;
+        border-radius: 14px;
+        background: #f3f6f9;
+        overflow: hidden;
+    }
+
+    .resource-profile-avatar {
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 10px !important;
+    }
+
+        .resource-profile-avatar img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+        }
+
+    .resource-profile-camera-btn {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 42px;
+        height: 42px;
+        border: 0;
+        border-radius: 10px 0 0 0;
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.25);
+    }
+
+    @@media (max-width: 1100px) {
+        .resource-basic-info-container {
+            grid-template-columns: 1fr;
+        }
+
+        .resource-review-grid {
+            grid-template-columns: repeat(2, minmax(160px, 1fr));
+        }
+    }
+</style>

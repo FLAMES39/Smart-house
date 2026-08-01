@@ -1,38 +1,66 @@
-﻿using Microsoft.AspNetCore.Components;
-using System.Threading.Tasks;
-using SmartHouse.Pages.LoginShared;
+using Microsoft.AspNetCore.Components;
+using SmartHouse.Modules.Security.Authentication.Dtos;
+using Syncfusion.Blazor.Notifications;
 
 namespace SmartHouse.Pages.Users
 {
     public partial class Login
     {
-        private LoginModel UserInfo = new LoginModel();
-        private bool loginFailed = false;
+        private readonly LoginRequest _model = new();
+        private SfToast? _toast;
+        private bool _isBusy;
 
-        [Inject]
-        public UserRepository? UserRepository { get; set; }
-
-        [Inject]
-        public NavigationManager? NavigationManager { get; set; }  // Marked as nullable
-
-        private async Task HandleValidSubmit()
+        protected override void OnInitialized()
         {
-            bool isAuthenticated = await AuthenticateUser(UserInfo.Username, UserInfo.Password);
-            if (isAuthenticated)
-            {
+            _model.AppCode = "PM";
+        }
+        private async Task LoginAsync()
+        {
+            if (_isBusy)
+                return;
 
-                NavigationManager?.NavigateTo("/Mainscreen");  // Use null-conditional operator
-            }
-            else
+            try
             {
-                loginFailed = true;
+                _isBusy = true;
+
+                var result = await AuthSessionService.LoginAsync(_model);
+
+                if (!result.Succeeded)
+                {
+                    await ShowToastAsync("Login Failed", result.Message, "e-toast-danger");
+                    return;
+                }
+
+                await ShowToastAsync("Success", "Login successful.", "e-toast-success");
+
+                NavigationManager.NavigateTo("/mainscreen", forceLoad: true);
+            }
+            catch
+            {
+                await ShowToastAsync("Error", "Login failed. Please try again.", "e-toast-danger");
+            }
+            finally
+            {
+                _isBusy = false;
             }
         }
+        private bool _showPassword;
 
-        private async Task<bool> AuthenticateUser(string username, string password)
+        private void TogglePasswordVisibility()
         {
-            var user = await UserRepository.GetUserAsync(username, password);
-            return user != null;
+            _showPassword = !_showPassword;
+        }
+        private async Task ShowToastAsync(string title, string content, string cssClass)
+        {
+            if (_toast is null)
+                return;
+
+            await _toast.ShowAsync(new ToastModel
+            {
+                Title = title,
+                Content = content,
+                CssClass = cssClass
+            });
         }
     }
 }

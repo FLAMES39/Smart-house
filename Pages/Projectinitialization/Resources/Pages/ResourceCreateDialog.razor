@@ -1,0 +1,742 @@
+﻿@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.DataForm
+@using Syncfusion.Blazor.Navigations
+@using SmartHouse.Pages.Projectinitialization.Resources
+
+@* @inject Addnewresourcerepository ResourceRepository *@
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@inject Addnewresourcerepository ResourceRepository
+@inject IResourceProvisioningService ResourceProvisioningService
+
+<SfDialog Width="69rem"
+          Height="auto"
+          IsModal="true"
+          Visible="@Visible"
+          VisibleChanged="HandleVisibleChanged"
+          CssClass="pm-create-dialog">
+
+    <DialogTemplates>
+        <Header>
+            <div class="pm-dialog-header">
+                <div class="pm-dialog-icon">
+                    <span class="e-icons e-people"></span>
+                </div>
+
+                <div>
+                    <div class="pm-dialog-title">Create Resource</div>
+                    <div class="pm-dialog-subtitle">
+                        Register a project resource and attach contact details to the active project context.
+                    </div>
+                </div>
+            </div>
+        </Header>
+
+        <Content>
+            <SfToast @ref="_toast"
+                     Timeout="4000"
+                     ShowCloseButton="true">
+                <ToastPosition X="Right" Y="Top"></ToastPosition>
+            </SfToast>
+            <div class="pm-dialog-body">
+
+                <div class="pm-dialog-side-panel">
+                    <div class="pm-side-title">Resource Setup</div>
+                    <div class="pm-side-text">
+                        This resource will be created under the currently selected project.
+                    </div>
+
+                    <div class="pm-side-step @GetStepClass(0)">
+                        <div class="pm-side-step-index">1</div>
+                        <div>
+                            <strong>Resource Information</strong>
+                            <span>Type, cost, status and availability</span>
+                        </div>
+                    </div>
+
+                    <div class="pm-side-step @GetStepClass(1)">
+                        <div class="pm-side-step-index">2</div>
+                        <div>
+                            <strong>Contact Information</strong>
+                            <span>Contact, role, company and notes</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pm-dialog-main-panel">
+                    <SfStepper ActiveStep="@_activeStep" CssClass="pm-stepper">
+                        <StepperSteps>
+                            <StepperStep Label="Resource Information" IconCss="e-icons e-user" />
+                            <StepperStep Label="Contact Information" IconCss="e-icons e-contact" />
+                        </StepperSteps>
+                    </SfStepper>
+
+                    @if (_activeStep == 0)
+                    {
+                        <SfDataForm Model="@_model"
+                                    ColumnCount="3"
+                                    ColumnSpacing="20px"
+                                    ButtonsAlignment="FormButtonsAlignment.Right"
+                                    >
+
+                            <FormValidator>
+                                <DataAnnotationsValidator />
+                            </FormValidator>
+
+                            <FormItems>
+                                <FormGroup  ColumnCount="3" ColumnSpacing="20px">
+                                    <FormItem Field="@nameof(_model.ResourceID)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource ID</label>
+                                            <SfTextBox @bind-Value="_model.ResourceID" Enabled="false" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ResourceType)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Type</label>
+                                            <SfDropDownList TItem="string" TValue="string"
+                                                            Placeholder="Select Resource Type"
+                                                            DataSource="@_resourceTypes"
+                                                            @bind-Value="_model.ResourceType" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ResourceName)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Name</label>
+                                            <SfTextBox Placeholder="Enter Resource Name"
+                                                       @bind-Value="_model.ResourceName" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ResourceCost)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Cost</label>
+                                            <SfNumericTextBox Format="C2"
+                                                              Placeholder="Resource Cost"
+                                                              @bind-Value="_model.ResourceCost" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ResourceLocation)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Location</label>
+                                            <SfTextBox Placeholder="Resource Location"
+                                                       @bind-Value="_model.ResourceLocation" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ResourceAvailability)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Availability</label>
+                                            <SfDropDownList TItem="string" TValue="string"
+                                                            Placeholder="Select Availability"
+                                                            DataSource="@_availability"
+                                                            @bind-Value="_model.ResourceAvailability" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ResourceStatus)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Status</label>
+                                            <SfDropDownList TItem="string" TValue="string"
+                                                            Placeholder="Select Status"
+                                                            DataSource="@_statuses"
+                                                            @bind-Value="_model.ResourceStatus" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.MaxUnits)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Max Units</label>
+                                            <SfNumericTextBox Min="0"
+                                                              Placeholder="Max Units"
+                                                              @bind-Value="_model.MaxUnits" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ResourceDescription)" ColumnSpan="3">
+                                        <Template>
+                                            <label class="pm-field-label">Resource Description</label>
+                                            <SfTextArea Placeholder="Enter Resource Description"
+                                                        RowCount="3"
+                                                        @bind-Value="_model.ResourceDescription" />
+                                        </Template>
+                                    </FormItem>
+                                </FormGroup>
+                            </FormItems>
+
+                            <FormButtons>
+                                <SfButton Content="Cancel"
+                                          CssClass="pm-secondary-button"
+                                          OnClick="CloseAsync" />
+
+                                <SfButton Content="Next"
+                                          CssClass="@GetNextButtonClass()"
+                                          Disabled="@(!CanProceedToContact)"
+                                          IsPrimary="true"
+                                          Type="Button"
+                                          OnClick="GoToContactStep" />
+                            </FormButtons>
+                        </SfDataForm>
+                    }
+                    else
+                    {
+                        <SfDataForm Model="@_model"
+                                    ColumnCount="3"
+                                    ColumnSpacing="20px"
+                                    ButtonsAlignment="FormButtonsAlignment.Right"
+                                    OnValidSubmit="SaveAsync">
+
+                            <FormValidator>
+                                <DataAnnotationsValidator />
+                            </FormValidator>
+
+                            <FormItems>
+                                <FormGroup LabelText="Contact Information" ColumnCount="3" ColumnSpacing="20px">
+                                    <FormItem Field="@nameof(_model.ContactId)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Contact Id</label>
+                                            <SfTextBox Placeholder="Enter Contact Id"
+                                                       @bind-Value="_model.ContactId" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.ContactName)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Contact Name</label>
+                                            <SfTextBox Placeholder="Enter Contact Name"
+                                                       @bind-Value="_model.ContactName" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.EmailID)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Email ID</label>
+                                            <SfTextBox Placeholder="someone@example.com"
+                                                       @bind-Value="_model.EmailID" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.PhoneNumber)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Phone Number</label>
+                                            <SfMaskedTextBox Mask="+(000) 000000000"
+                                                             Placeholder="eg. +254 70511**19"
+                                                             @bind-Value="_model.PhoneNumber" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.Role)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Role</label>
+                                            <SfTextBox Placeholder="Enter Role"
+                                                       @bind-Value="_model.Role" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.Company)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Company</label>
+                                            <SfTextBox Placeholder="Enter Company"
+                                                       @bind-Value="_model.Company" />
+                                        </Template>
+                                    </FormItem>
+
+                                    <FormItem Field="@nameof(_model.Notes)" ColumnSpan="3">
+                                        <Template>
+                                            <label class="pm-field-label">Notes</label>
+                                            <SfTextArea Placeholder="Enter Notes"
+                                                        RowCount="3"
+                                                        @bind-Value="_model.Notes" />
+                                        </Template>
+                                    </FormItem>
+                                    <FormItem Field="@nameof(_model.ParentResourceId)" ColumnSpan="1">
+                                        <Template>
+                                            <label class="pm-field-label">Reports To</label>
+                                            <SfDropDownList TItem="ResourceParentOption"
+                                                            TValue="int?"
+                                                            Placeholder="Select parent resource"
+                                                            DataSource="@_parentResources"
+                                                            @bind-Value="_model.ParentResourceId"
+                                                            AllowFiltering="true">
+                                                <DropDownListFieldSettings Text="DisplayText" Value="ResourceId" />
+                                            </SfDropDownList>
+                                        </Template>
+                                    </FormItem>
+                                </FormGroup>
+                            </FormItems>
+
+                            <FormButtons>
+                                <SfButton Content="Back"
+                                          CssClass="pm-secondary-button"
+                                          OnClick="GoToResourceStep" />
+
+                                <SfButton Content="Submit"
+                                          CssClass="pm-primary-button"
+                                          IsPrimary="true" />
+                            </FormButtons>
+                        </SfDataForm>
+                    }
+                </div>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+<style>
+    .pm-create-dialog .e-dlg-header-content {
+        padding: 0 !important;
+    }
+
+    .pm-create-dialog .e-dlg-content {
+        padding: 0 !important;
+        background: #f8fafc;
+    }
+
+    .pm-dialog-header {
+        min-height: 92px;
+        padding: 18px 24px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        border-bottom: 1px solid #e5e7eb;
+        background: radial-gradient(circle at 90% -20%, color-mix(in srgb, var(--sh-table-bg-color) 16%, transparent), transparent 28%), linear-gradient(135deg, #ffffff 0%, color-mix(in srgb, var(--sh-table-bg-color) 7%, #ffffff) 100%);
+    }
+
+    .pm-dialog-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 14px 28px color-mix(in srgb, var(--sh-table-bg-color) 25%, transparent);
+    }
+
+        .pm-dialog-icon .e-icons {
+            font-size: 24px;
+        }
+
+    .pm-dialog-title {
+        font-size: 22px;
+        font-weight: 950;
+        color: #0f172a;
+        letter-spacing: -0.3px;
+    }
+
+    .pm-dialog-subtitle {
+        margin-top: 4px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .pm-dialog-body,
+    .pm-task-shell {
+        padding: 20px;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 18px;
+    }
+
+    .pm-dialog-side-panel,
+    .pm-task-summary {
+        min-height: 460px;
+        border-radius: 18px;
+        padding: 18px;
+        background: radial-gradient(circle at 20% 10%, color-mix(in srgb, var(--sh-table-bg-color) 14%, transparent), transparent 32%), linear-gradient(180deg, #ffffff 0%, #fbfbff 100%);
+        border: 1px solid color-mix(in srgb, var(--sh-table-bg-color) 12%, #e5e7eb);
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+    }
+
+    .pm-side-title,
+    .pm-summary-title {
+        font-size: 16px;
+        font-weight: 950;
+        color: #0f172a;
+    }
+
+    .pm-side-text,
+    .pm-summary-text {
+        margin-top: 6px;
+        margin-bottom: 18px;
+        font-size: 12px;
+        line-height: 1.5;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .pm-side-step,
+    .pm-summary-card {
+        min-height: 72px;
+        padding: 13px;
+        border-radius: 15px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+
+        .pm-side-step.active,
+        .pm-side-step.done {
+            border-color: color-mix(in srgb, var(--sh-table-bg-color) 35%, #e5e7eb);
+            background: color-mix(in srgb, var(--sh-table-bg-color) 8%, #ffffff);
+        }
+
+    .pm-side-step-index {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff);
+        color: var(--sh-table-bg-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 950;
+    }
+
+    .pm-side-step.active .pm-side-step-index,
+    .pm-side-step.done .pm-side-step-index {
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+    }
+
+    .pm-side-step strong,
+    .pm-summary-card strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 950;
+        color: #0f172a;
+    }
+
+    .pm-side-step span,
+    .pm-summary-card small {
+        display: block;
+        margin-top: 3px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .pm-summary-card .e-icons {
+        width: 34px;
+        height: 34px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff);
+        color: var(--sh-table-bg-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pm-dialog-main-panel,
+    .pm-task-form {
+        border-radius: 18px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.04);
+        overflow: hidden;
+    }
+
+    .pm-stepper {
+        padding: 18px 22px 4px 22px;
+        border-bottom: 1px solid #eef2f7;
+    }
+
+    .pm-field-label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #334155;
+    }
+
+    .pm-create-dialog .e-form-group {
+        padding: 18px 22px 4px 22px !important;
+        width: 48rem;
+    }
+
+    .pm-create-dialog .e-form-label {
+        font-size: 15px !important;
+        font-weight: 950 !important;
+        color: #0f172a !important;
+   
+    }
+
+    .pm-create-dialog .e-field {
+        margin-bottom: 14px !important;
+    }
+
+    .pm-create-dialog .e-input-group,
+    .pm-create-dialog .e-control-wrapper {
+        min-height: 38px;
+        border-radius: 9px !important;
+    }
+
+    .pm-create-dialog textarea.e-input {
+        min-height: 80px !important;
+    }
+
+    .pm-create-dialog .e-form-button {
+        padding: 16px 22px !important;
+        border-top: 1px solid #e5e7eb;
+        background: #ffffff;
+    }
+
+    .pm-primary-button {
+        min-width: 140px;
+        height: 40px;
+        border-radius: 999px !important;
+        background: var(--sh-table-bg-color) !important;
+        border-color: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+        font-weight: 900 !important;
+        box-shadow: 0 10px 20px color-mix(in srgb, var(--sh-table-bg-color) 24%, transparent);
+    }
+
+    .pm-secondary-button {
+        min-width: 120px;
+        height: 40px;
+        border-radius: 999px !important;
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #475569 !important;
+        font-weight: 900 !important;
+    }
+
+    .pm-disabled-button {
+        min-width: 140px;
+        height: 40px;
+        border-radius: 999px !important;
+        background: #e5e7eb !important;
+        border-color: #e5e7eb !important;
+        color: #94a3b8 !important;
+        font-weight: 900 !important;
+    }
+
+
+    .pm-create-dialog .e-data-form, .pm-create-dialog .e-form-layout, .pm-create-dialog .e-form, .pm-create-dialog .e-form-group, .pm-create-dialog .e-form-group-content {
+        width: 44rem;
+        /* max-width: 100% !important; */
+    }
+
+
+    @@media (max-width: 1100px) {
+        .pm-dialog-body,
+        .pm-task-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .pm-dialog-side-panel,
+        .pm-task-summary {
+            min-height: auto;
+        }
+    }
+</style>
+
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+    protected SfToast? _toast;
+
+    private int _activeStep;
+    private ResourceDetails _model = new();
+
+    private readonly List<string> _resourceTypes = new() { "Human", "Material", "Financial" };
+    private readonly List<string> _availability = new() { "Available", "Booked", "Onhold" };
+    private readonly List<string> _statuses = new() { "Active", "Inactive" };
+    private IReadOnlyList<ResourceParentOption> _parentResources = Array.Empty<ResourceParentOption>();
+    private bool CanProceedToContact =>
+        !string.IsNullOrWhiteSpace(_model.ResourceID) &&
+        !string.IsNullOrWhiteSpace(_model.ResourceType) &&
+        !string.IsNullOrWhiteSpace(_model.ResourceName) &&
+        !string.IsNullOrWhiteSpace(_model.ResourceAvailability) &&
+        !string.IsNullOrWhiteSpace(_model.ResourceStatus);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && string.IsNullOrWhiteSpace(_model.ResourceID))
+            await LoadAsync();
+    }
+    private async Task GoToContactStep()
+    {
+        if (string.IsNullOrWhiteSpace(_model.ResourceName))
+        {
+            await ShowToastAsync(
+                "Validation",
+                "Resource Name is required.",
+                "e-toast-warning");
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_model.ResourceType))
+        {
+            await ShowToastAsync(
+                "Validation",
+                "Please select a resource type.",
+                "e-toast-warning");
+
+            return;
+        }
+
+        _activeStep = 1;
+    }
+    private async Task ShowToastAsync(
+        string title,
+        string content,
+        string cssClass)
+    {
+        if (_toast is null)
+            return;
+
+        await _toast.ShowAsync(new ToastModel
+        {
+            Title = title,
+            Content = content,
+            CssClass = cssClass
+        });
+    }
+    // private async Task LoadAsync()
+    // {
+    //     var resources = (await ResourceRepository.FetchResourceListFromDatabaseAsync()).ToList();
+    //     _parentResources = await ResourceRepository.FetchParentResourceOptionsAsync();
+    //     var nextId = resources.Any()
+    //         ? resources.Max(x => x.ResourceIDNumeric) + 1
+    //         : 1;
+
+    //     _activeStep = 0;
+    //     _model = new ResourceDetails { ResourceID = nextId.ToString() };
+    // }
+    private async Task LoadAsync()
+    {
+        _parentResources = await ResourceRepository.FetchParentResourceOptionsAsync();
+
+        var nextId = await ResourceRepository.GetNextResourceIdAsync();
+
+        _activeStep = 0;
+        _model = new ResourceDetails
+        {
+            ResourceID = nextId.ToString()
+        };
+    }
+
+    // private async Task GoToContactStep()
+    // {
+    //     if (!CanProceedToContact)
+    //         return;
+
+    //     _activeStep = 1;
+    //     await Task.CompletedTask;
+    // }
+
+    private async Task GoToResourceStep()
+    {
+        _activeStep = 0;
+        await Task.CompletedTask;
+    }
+
+    private string GetStepClass(int step)
+    {
+        return _activeStep == step ? "active" : _activeStep > step ? "done" : string.Empty;
+    }
+
+    private string GetNextButtonClass()
+    {
+        return CanProceedToContact ? "pm-primary-button" : "pm-disabled-button";
+    }
+
+    // private async Task SaveAsync()
+    // {
+    //     await ResourceRepository.SaveResourceAsync(_model);
+    //     await OnSaved.InvokeAsync();
+
+    //     _model = new ResourceDetails();
+    //     _activeStep = 0;
+    //     await VisibleChanged.InvokeAsync(false);
+    // }
+    // private async Task SaveAsync()
+    // {
+    //     try
+    //     {
+    //         await ResourceProvisioningService.ProvisionResourceAsync(_model);
+    //         await ShowToastAsync(
+    //             "Created",
+    //             "Resource created successfully.",
+    //             "e-toast-success");
+
+    //         await OnSaved.InvokeAsync();
+
+    //         await Task.Delay(700);
+
+    //         _model = new ResourceDetails();
+    //         _activeStep = 0;
+
+    //         await VisibleChanged.InvokeAsync(false);
+    //     }
+    //     catch (Exception ex)
+    //     {
+    //         await ShowToastAsync(
+    //             "Creation Failed",
+    //             ex.Message,
+    //             "e-toast-danger");
+    //     }
+    // }
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var result = await ResourceProvisioningService.ProvisionResourceAsync(_model);
+
+            await ShowToastAsync(
+                result.RequiresApproval ? "Submitted" : "Created",
+                result.Message,
+                result.RequiresApproval ? "e-toast-info" : "e-toast-success");
+
+            await OnSaved.InvokeAsync();
+
+            await Task.Delay(900);
+
+            _model = new ResourceDetails();
+            _activeStep = 0;
+
+            await VisibleChanged.InvokeAsync(false);
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync(
+                "Creation Failed",
+                ex.Message,
+                "e-toast-danger");
+        }
+    }
+    private async Task CloseAsync()
+    {
+        _model = new ResourceDetails();
+        _activeStep = 0;
+        await VisibleChanged.InvokeAsync(false);
+    }
+
+    private async Task HandleVisibleChanged(bool value)
+    {
+        if (!value)
+        {
+            _model = new ResourceDetails();
+            _activeStep = 0;
+        }
+
+        await VisibleChanged.InvokeAsync(value);
+    }
+}

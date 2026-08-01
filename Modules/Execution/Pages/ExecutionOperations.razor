@@ -1,0 +1,779 @@
+@page "/execution/operations"
+@using Microsoft.AspNetCore.Components.Web
+@using SmartHouse.Modules.Execution.Application.Models
+@using SmartHouse.Modules.Execution.Components.Common
+@using SmartHouse.Modules.Execution.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@inherits ExecutionOperationsBase
+
+<PageTitle>Execution Operations</PageTitle>
+
+<div class="ops-page">
+    <header class="ops-page-header">
+        <div class="ops-title-block">
+            <div class="ops-title-icon" aria-hidden="true">
+                <span class="e-icons e-shield"></span>
+            </div>
+            <div>
+                <h1>Execution Operations</h1>
+                <p>Monitor command processing, outbox delivery, SLA health, and workflow integrity.</p>
+            </div>
+        </div>
+
+        <div class="ops-header-actions">
+            <div class="ops-update-meta">
+                <span>Last updated: <strong>@CapturedAtText</strong></span>
+                <span class="ops-live"><i></i>Live</span>
+            </div>
+            <SfButton CssClass="ops-secondary-button ops-header-button"
+                      IconCss="e-icons e-export"
+                      Disabled="true">
+                Export
+            </SfButton>
+            <SfButton CssClass="ops-primary-button ops-header-button"
+                      IconCss="e-icons e-refresh"
+                      IsPrimary="true"
+                      Disabled="@IsWorkspaceBusy"
+                      OnClick="ReloadAsync">
+                @(IsRefreshing ? "Refreshing..." : "Refresh")
+            </SfButton>
+        </div>
+    </header>
+
+    @if (Error is not null && LoadState == WorkspaceLoadState.Ready)
+    {
+        <div class="ops-feedback ops-feedback-error" role="alert">
+            <span class="e-icons e-circle-close"></span>
+            <div>
+                <strong>@Error.Title</strong>
+                <span>@Error.Message</span>
+            </div>
+        </div>
+    }
+
+    <WorkspaceStateView State="LoadState"
+                        Error="Error"
+                        OnRetry="ReloadAsync" />
+
+    @if (LoadState == WorkspaceLoadState.Ready && Health is not null)
+    {
+        <section class="ops-filter-shell" aria-label="Execution operations filters">
+            <div class="ops-filter-field">
+                <label>Time range</label>
+                <SfDropDownList TValue="string"
+                                TItem="FilterOption"
+                                DataSource="@TimeRangeOptions"
+                                @bind-Value="SelectedTimeRange"
+                                CssClass="ops-control">
+                    <DropDownListFieldSettings Text="Text" Value="Value" />
+                </SfDropDownList>
+            </div>
+
+            <div class="ops-filter-field">
+                <label>Status</label>
+                <SfDropDownList TValue="string"
+                                TItem="FilterOption"
+                                DataSource="@StatusOptions"
+                                @bind-Value="StatusFilter"
+                                CssClass="ops-control">
+                    <DropDownListFieldSettings Text="Text" Value="Value" />
+                </SfDropDownList>
+            </div>
+
+            <div class="ops-filter-field">
+                <label>Event type</label>
+                <SfTextBox @bind-Value="EventTypeFilter"
+                           CssClass="ops-control"
+                           Placeholder="Example: TaskStarted"
+                           ShowClearButton="true" />
+            </div>
+
+            <div class="ops-filter-field">
+                <label>Aggregate ID</label>
+                <SfTextBox @bind-Value="AggregateIdFilter"
+                           CssClass="ops-control"
+                           Placeholder="Task, run, or aggregate ID"
+                           ShowClearButton="true" />
+            </div>
+
+            <div class="ops-filter-actions">
+                <SfButton CssClass="ops-primary-button ops-filter-button"
+                          IsPrimary="true"
+                          IconCss="e-icons e-filter"
+                          Disabled="@IsWorkspaceBusy"
+                          OnClick="ApplyFiltersAsync">
+                    Apply
+                </SfButton>
+                <SfButton CssClass="ops-secondary-button ops-filter-button"
+                          IconCss="e-icons e-reset"
+                          Disabled="@IsWorkspaceBusy"
+                          OnClick="ClearFiltersAsync">
+                    Clear
+                    @if (ActiveFilterCount > 0)
+                    {
+                        <span class="ops-active-filter-count">@ActiveFilterCount</span>
+                    }
+                </SfButton>
+            </div>
+        </section>
+
+        <section class="ops-kpi-grid" aria-label="Operations health summary">
+            <article class="ops-kpi-card ops-kpi-overall @OverallStatusCss">
+                <div class="ops-kpi-topline">
+                    <span class="ops-kpi-icon"><i class="e-icons e-shield"></i></span>
+                    <span>Overall status</span>
+                </div>
+                <strong class="ops-kpi-status-value">@Health.OverallStatus</strong>
+                <small>@OverallStatusSummary</small>
+                <div class="ops-kpi-wave" aria-hidden="true">
+                    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+            </article>
+
+            <article class="ops-kpi-card ops-kpi-purple">
+                <div class="ops-kpi-topline">
+                    <span class="ops-kpi-icon"><i class="e-icons e-clock"></i></span>
+                    <span>Pending outbox</span>
+                </div>
+                <strong>@Health.PendingOutbox</strong>
+                <small>Awaiting dispatch</small>
+                <div class="ops-kpi-meter"><span style="@($"width:{MetricWidth(Health.PendingOutbox)}")"></span></div>
+            </article>
+
+            <article class="ops-kpi-card ops-kpi-orange">
+                <div class="ops-kpi-topline">
+
+                    <span class="ops-kpi-icon"><i class="e-icons e-repeat"></i></span>
+                    <span>Retries</span>
+                </div>
+                <strong>@Health.RetryOutbox</strong>
+                <small>Scheduled for another attempt</small>
+                <div class="ops-kpi-meter"><span style="@($"width:{MetricWidth(Health.RetryOutbox)}")"></span></div>
+            </article>
+
+            <article class="ops-kpi-card ops-kpi-red">
+                <div class="ops-kpi-topline">
+                    <span class="ops-kpi-icon"><i class="e-icons e-circle-close"></i></span>
+                    <span>Dead letters</span>
+                </div>
+                <strong>@Health.DeadLetterOutbox</strong>
+                <small>Manual review required</small>
+                <div class="ops-kpi-meter"><span style="@($"width:{MetricWidth(Health.DeadLetterOutbox)}")"></span></div>
+            </article>
+
+            <article class="ops-kpi-card ops-kpi-violet">
+                <div class="ops-kpi-topline">
+                    <span class="ops-kpi-icon"><i class="e-icons e-shield"></i></span>
+                    <span>Integrity alerts</span>
+                </div>
+                <strong>@Health.WorkflowIntegrityFindings</strong>
+                <small>Open workflow findings</small>
+                <div class="ops-kpi-meter"><span style="@($"width:{MetricWidth(Health.WorkflowIntegrityFindings)}")"></span></div>
+            </article>
+
+            <article class="ops-kpi-card ops-kpi-green">
+                <div class="ops-kpi-topline">
+                    <span class="ops-kpi-icon"><i class="e-icons e-circle-check"></i></span>
+                    <span>SLA compliance</span>
+                </div>
+                <strong>@SlaCompliancePercent.ToString("0.0")%</strong>
+                <small>@Health.ActiveSlaBreaches active breach(es)</small>
+                <div class="ops-kpi-meter"><span style="@($"width:{SlaCompliancePercent:0.#}%")"></span></div>
+            </article>
+
+            <article class="ops-kpi-card ops-kpi-blue">
+                <div class="ops-kpi-topline">
+                    <span class="ops-kpi-icon"><i class="e-icons e-mail"></i></span>
+                    <span>Failed notifications</span>
+                </div>
+                <strong>@Health.FailedNotificationDeliveries</strong>
+                <small>Delivery failures</small>
+                <div class="ops-kpi-meter"><span style="@($"width:{MetricWidth(Health.FailedNotificationDeliveries)}")"></span></div>
+            </article>
+
+            <article class="ops-kpi-card ops-kpi-slate">
+                <div class="ops-kpi-topline">
+                    <span class="ops-kpi-icon"><i class="e-icons e-unlock"></i></span>
+                    <span>Expired leases</span>
+                </div>
+                <strong>@(Health.ExpiredEventLeases + Health.ExpiredHandlerLeases)</strong>
+                <small>@Health.ExpiredEventLeases event / @Health.ExpiredHandlerLeases handler</small>
+                <div class="ops-kpi-meter"><span style="@($"width:{MetricWidth(Health.ExpiredEventLeases + Health.ExpiredHandlerLeases)}")"></span></div>
+            </article>
+        </section>
+
+        <section class="ops-workbench" aria-label="Outbox events and event trends">
+            <article class="ops-panel ops-event-panel">
+                <div class="ops-event-top-shell">
+                    <div class="ops-event-heading-row">
+                        <div>
+                            <h2>Outbox Events <span class="ops-count-badge">@TotalEventCount</span></h2>
+                            <p>Select a record to open its dedicated investigation and remediation workspace.</p>
+                        </div>
+                        <div class="ops-event-meta">
+                            <span>@VisibleEvents.Count loaded</span>
+                            <span><i class="event-dot-blue"></i>@PendingVisibleCount pending</span>
+                            <span><i class="event-dot-warning"></i>@RetryVisibleCount retry</span>
+                        </div>
+                    </div>
+
+                    <div class="ops-event-toolbar">
+                        <div class="ops-event-search-box">
+                            <span class="e-icons e-search"></span>
+                            <SfTextBox @bind-Value="SearchText"
+                                       CssClass="ops-event-search-control"
+                                       Placeholder="Search events, aggregate ID, or error code..."
+                                       ShowClearButton="true" />
+                        </div>
+
+                        <SfButton CssClass="ops-toolbar-button"
+                                  OnClick="OpenOutboxColumnsAsync">
+                            <span class="ops-button-glyph">◫</span>
+                            Columns
+                        </SfButton>
+
+                        <SfButton CssClass="ops-toolbar-button"
+                                  IconCss="e-icons e-filter"
+                                  OnClick="ApplyFiltersAsync">
+                            Filters
+                            @if (ActiveFilterCount > 0)
+                            {
+                                <span class="ops-toolbar-count">@ActiveFilterCount</span>
+                            }
+                        </SfButton>
+
+                        <div class="ops-toolbar-spacer"></div>
+                        <span class="ops-auto-refresh"><i></i>Live data</span>
+                    </div>
+                </div>
+
+                <div class="resource-themed-grid ops-outbox-grid">
+                    <SfGrid @ref="OutboxGrid"
+                            TValue="OperationEventRow"
+                            DataSource="@VisibleEvents"
+                            AllowSorting="true"
+                            AllowFiltering="true"
+                            AllowPaging="true"
+                            AllowResizing="false"
+                            ShowColumnChooser="true"
+                            GridLines="GridLine.Horizontal"
+                            Height="430">
+                        <GridPageSettings PageSize="10"
+                                          PageSizes="@(new string[] { "10", "20", "50" })" />
+                        <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.Excel" />
+                        <GridSelectionSettings Type="Syncfusion.Blazor.Grids.SelectionType.Single"
+                                               Mode="Syncfusion.Blazor.Grids.SelectionMode.Row" />
+                        <GridEvents TValue="OperationEventRow" OnRecordClick="OnEventRecordClick" />
+                        <GridColumns>
+                            <GridColumn Field="@nameof(OperationEventRow.EventType)"
+                                        HeaderText="Event"
+                                        Width="205">
+                                <Template Context="eventContext">
+                                    @{
+                                        var row = (OperationEventRow)eventContext;
+                                    }
+                                    <div class="ops-event-cell">
+                                        <i class="ops-event-dot @EventDotCss(row)"></i>
+                                        <div>
+                                            <strong title="@row.EventType">@row.EventType</strong>
+                                            @* <span title="@row.EventId">@row.EventId.ToString("D")</span> *@
+                                        </div>
+                                    </div>
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(OperationEventRow.AggregateType)"
+                                        HeaderText="Aggregate"
+                                        Width="150">
+                                <Template Context="aggregateContext">
+                                    @{
+                                        var row = (OperationEventRow)aggregateContext;
+                                    }
+                                    <div class="ops-two-line-cell">
+                                        <strong title="@row.AggregateType">@row.AggregateType</strong>
+                                        <span title="@row.AggregateId">@row.AggregateId</span>
+                                    </div>
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(OperationEventRow.Status)"
+                                        HeaderText="Status"
+                                        Width="100">
+                                <Template Context="statusContext">
+                                    @{
+                                        var row = (OperationEventRow)statusContext;
+                                    }
+                                    <span class="ops-status-pill @StatusCss(row.Status)">@StatusLabel(row.Status)</span>
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(OperationEventRow.AttemptCount)"
+                                        HeaderText="Attempts"
+                                        TextAlign="TextAlign.Center"
+                                        Width="82" />
+
+                            <GridColumn Field="@nameof(OperationEventRow.OccurredAtUtc)"
+                                        HeaderText="Occurred"
+                                        Type="ColumnType.DateTime"
+                                        Format="dd/MM/yyyy HH:mm"
+                                        Width="140" />
+
+                            <GridColumn Field="@nameof(OperationEventRow.LockedUntilUtc)"
+                                        HeaderText="Lease / Error"
+                                        Width="145">
+                                <Template Context="leaseContext">
+                                    @{
+                                        var row = (OperationEventRow)leaseContext;
+                                    }
+                                    <div class="ops-two-line-cell">
+                                        <strong class="@LeaseCss(row.LockedUntilUtc)">@LeaseText(row.LockedUntilUtc)</strong>
+                                        <span title="@row.LastErrorCode">@(string.IsNullOrWhiteSpace(row.LastErrorCode) ? "No error" : row.LastErrorCode)</span>
+                                    </div>
+                                </Template>
+                            </GridColumn>
+                        </GridColumns>
+                    </SfGrid>
+                </div>
+            </article>
+
+            <article class="ops-panel ops-trend-panel">
+                <div class="ops-panel-header">
+                    <div>
+                        <h2>Events Over Time <span class="ops-info-dot" title="Counts are calculated from loaded outbox events.">i</span></h2>
+                        <p>Delivery-state activity across the selected operating window.</p>
+                    </div>
+                    <span class="ops-panel-chip">@SelectedTimeRangeText</span>
+                </div>
+
+                <div class="ops-chart-summary">
+                    <div><i class="event-dot-blue"></i><span>Pending</span><strong>@PendingVisibleCount</strong></div>
+                    <div><i class="event-dot-warning"></i><span>Retry</span><strong>@RetryVisibleCount</strong></div>
+                    <div><i class="event-dot-success"></i><span>Published</span><strong>@PublishedVisibleCount</strong></div>
+                    <div><i class="event-dot-danger"></i><span>Dead letter</span><strong>@DeadLetterVisibleCount</strong></div>
+                </div>
+
+                <div class="ops-trend-chart">
+                    <SfChart Height="415px" Width="100%">
+                        <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category">
+                            <ChartAxisMajorGridLines Width="0" />
+                            <ChartAxisLineStyle Width="0" />
+                        </ChartPrimaryXAxis>
+                        <ChartPrimaryYAxis Minimum="0"
+                                           Maximum="25"
+                                           Interval="5">
+
+                            <ChartAxisMajorGridLines Width="1"
+                                                     Color="#e7eaf0" />
+
+                            <ChartAxisLineStyle Width="0" />
+
+                            <ChartStriplines>
+
+                                <!-- Normal activity -->
+                                <ChartStripline Start="0"
+                                                End="5"
+                                                Visible="true"
+                                                ZIndex="Syncfusion.Blazor.Charts.ZIndex.Behind"
+                                                Color="#ECFDF3"
+                                                Opacity="0.75" />
+
+                                <!-- Watch activity -->
+                                <ChartStripline Start="5"
+                                                End="10"
+                                                Visible="true"
+                                                ZIndex="Syncfusion.Blazor.Charts.ZIndex.Behind"
+                                                Color="#FFFBEA"
+                                                Opacity="0.70" />
+
+                                <!-- Elevated activity -->
+                                <ChartStripline Start="10"
+                                                End="17"
+                                                Visible="true"
+                                                ZIndex="Syncfusion.Blazor.Charts.ZIndex.Behind"
+                                                Color="#FFF4E5"
+                                                Opacity="0.70" />
+
+                                <!-- Critical activity -->
+                                <ChartStripline Start="17"
+                                                End="25"
+                                                Visible="true"
+                                                ZIndex="Syncfusion.Blazor.Charts.ZIndex.Behind"
+                                                Color="#FEF0F0"
+                                                Opacity="0.72" />
+
+                            </ChartStriplines>
+
+                        </ChartPrimaryYAxis>
+                        <ChartTooltipSettings Enable="true" Shared="true" />
+                        <ChartLegendSettings Visible="true" Position="LegendPosition.Bottom" />
+                        <ChartSeriesCollection>
+                            <ChartSeries DataSource="@EventsOverTime"
+                                         XName="Label"
+                                         YName="Pending"
+                                         Name="Pending"
+                                         Type="ChartSeriesType.SplineArea"
+                                         Opacity="0.15"
+                                         Width="2.5"
+                                         Fill="#6d28d9">
+                                <ChartMarker Visible="true" Width="5" Height="5" />
+                            </ChartSeries>
+                            <ChartSeries DataSource="@EventsOverTime"
+                                         XName="Label"
+                                         YName="Retry"
+                                         Name="Retry"
+                                         Type="ChartSeriesType.Spline"
+                                         Width="2.5"
+                                         Fill="#f59e0b">
+                                <ChartMarker Visible="true" Width="5" Height="5" />
+                            </ChartSeries>
+                            <ChartSeries DataSource="@EventsOverTime"
+                                         XName="Label"
+                                         YName="Published"
+                                         Name="Published"
+                                         Type="ChartSeriesType.Spline"
+                                         Width="2.5"
+                                         Fill="#10b981">
+                                <ChartMarker Visible="true" Width="5" Height="5" />
+                            </ChartSeries>
+                            <ChartSeries DataSource="@EventsOverTime"
+                                         XName="Label"
+                                         YName="DeadLetter"
+                                         Name="Dead letter"
+                                         Type="ChartSeriesType.Spline"
+                                         Width="2.5"
+                                         Fill="#ef4444">
+                                <ChartMarker Visible="true" Width="5" Height="5" />
+                            </ChartSeries>
+                        </ChartSeriesCollection>
+                    </SfChart>
+                </div>
+            </article>
+        </section>
+
+        <section class="ops-bottom-grid">
+            <article class="ops-panel ops-summary-card">
+                <div class="ops-summary-header">
+                    <div>
+                        <h2>Workflow Integrity Findings</h2>
+                        <p>Governance conditions requiring review.</p>
+                    </div>
+                    <span class="ops-count-badge">@Health.WorkflowIntegrityFindings</span>
+                </div>
+                <div class="ops-summary-body">
+                    <span class="ops-summary-icon ops-summary-purple"><i class="e-icons e-shield"></i></span>
+                    <div>
+                        <strong>@Health.WorkflowIntegrityFindings open finding(s)</strong>
+                        <p>Classify, acknowledge, and resolve workflow inconsistencies in the integrity console.</p>
+                    </div>
+                </div>
+                <div class="ops-summary-footer">
+                    <span>Integrity posture</span>
+                    <strong class="@(Health.WorkflowIntegrityFindings == 0 ? "healthy" : "attention")">@(Health.WorkflowIntegrityFindings == 0 ? "Healthy" : "Review required")</strong>
+                </div>
+            </article>
+
+            <article class="ops-panel ops-summary-card">
+                <div class="ops-summary-header">
+                    <div>
+                        <h2>SLA Timers</h2>
+                        <p>Execution commitments and active breaches.</p>
+                    </div>
+                    <span class="ops-count-badge">@Health.ActiveSlaBreaches</span>
+                </div>
+                <div class="ops-summary-body">
+                    <span class="ops-summary-icon ops-summary-orange"><i class="e-icons e-clock"></i></span>
+                    <div>
+                        <strong>@SlaCompliancePercent.ToString("0.0")% operational compliance</strong>
+                        <p>@Health.ActiveSlaBreaches active breach(es) are represented in the current health snapshot.</p>
+                    </div>
+                </div>
+                <div class="ops-summary-progress"><span style="@($"width:{SlaCompliancePercent:0.#}%")"></span></div>
+            </article>
+
+            <article class="ops-panel ops-summary-card ops-notification-card">
+                <div class="ops-summary-header">
+                    <div>
+                        <h2>Failed Notifications</h2>
+                        <p>Notification delivery health.</p>
+                    </div>
+                    <span class="ops-count-badge">@Health.FailedNotificationDeliveries</span>
+                </div>
+                <div class="ops-notification-state">
+                    <span class="ops-notification-ring @(Health.FailedNotificationDeliveries == 0 ? "healthy" : "critical")">
+                        <i class="e-icons @(Health.FailedNotificationDeliveries == 0 ? "e-circle-check" : "e-circle-close")"></i>
+                    </span>
+                    <strong>@(Health.FailedNotificationDeliveries == 0 ? "No failed notifications" : "Notification intervention required")</strong>
+                    <p>@(Health.FailedNotificationDeliveries == 0 ? "All captured notification deliveries are healthy." : "Review provider responses before replaying failed deliveries.")</p>
+                </div>
+            </article>
+
+            <article class="ops-panel ops-system-health">
+                <div class="ops-summary-header">
+                    <div>
+                        <h2>System Health</h2>
+                        <p>Operational indicators from the current snapshot.</p>
+                    </div>
+                    <span class="ops-health-badge @OverallStatusCss">@Health.OverallStatus</span>
+                </div>
+                <div class="ops-health-list">
+                    <div><span>Outbox service</span><strong class="@(Health.PendingOutbox == 0 ? "healthy" : "attention")">@Health.PendingOutbox pending</strong></div>
+                    <div><span>Retry pressure</span><strong class="@(Health.RetryOutbox == 0 ? "healthy" : "attention")">@Health.RetryOutbox retries</strong></div>
+                    <div><span>Dead letters</span><strong class="@(Health.DeadLetterOutbox == 0 ? "healthy" : "critical")">@Health.DeadLetterOutbox events</strong></div>
+                    <div><span>Notifications</span><strong class="@(Health.FailedNotificationDeliveries == 0 ? "healthy" : "critical")">@Health.FailedNotificationDeliveries failed</strong></div>
+                    <div><span>Lease health</span><strong class="@((Health.ExpiredEventLeases + Health.ExpiredHandlerLeases) == 0 ? "healthy" : "attention")">@(Health.ExpiredEventLeases + Health.ExpiredHandlerLeases) expired</strong></div>
+                    <div><span>Command queue</span><strong class="@(Health.StaleCommands == 0 ? "healthy" : "attention")">@Health.StaleCommands stale</strong></div>
+                </div>
+                @if (TopErrorCodes.Count > 0)
+                {
+                    <div class="ops-error-code-list">
+                        <h3>Top error codes</h3>
+                        @foreach (var errorCode in TopErrorCodes)
+                        {
+                            <div><span title="@errorCode.Code">@errorCode.Code</span><strong>@errorCode.Count</strong></div>
+                        }
+                    </div>
+                }
+            </article>
+        </section>
+    }
+</div>
+
+<style>
+    .ops-page {
+        --ops-purple: var(--sh-table-bg-color, #6d28d9);
+        min-height: 100%;
+        padding: 14px 13px 26px;
+        color: var(--ops-text);
+        background: radial-gradient( circle at 0% 0%, color-mix( in srgb, var(--ops-purple) 14%, transparent ) 0, transparent 58rem ), radial-gradient( circle at 100% 12%, color-mix( in srgb, var(--ops-purple) 7%, transparent ) 0, transparent 34rem ), linear-gradient( 180deg, color-mix( in srgb, var(--ops-purple) 3%, #ffffff ) 0%, #f8f9fc 42%, #f5f6fa 100% );
+        font-family: "Segoe UI", Inter, Arial, sans-serif;
+    }
+
+    .ops-page *, .ops-page *::before, .ops-page *::after { box-sizing: border-box; }
+
+    .ops-page-header, .ops-title-block, .ops-header-actions, .ops-update-meta,
+    .ops-kpi-topline, .ops-event-heading-row, .ops-event-meta, .ops-event-toolbar,
+    .ops-panel-header, .ops-chart-summary, .ops-summary-header, .ops-summary-body,
+    .ops-summary-footer { display: flex; align-items: center; }
+
+    .ops-page-header {
+        min-height: 58px;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 13px;
+    }
+
+    .ops-title-block { gap: 12px; min-width: 0; }
+    .ops-title-icon {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        border: 1px solid #e9ddff;
+        border-radius: 14px;
+        color: var(--ops-purple);
+        background: linear-gradient(145deg, #fbf8ff, #eee6ff);
+        box-shadow: 0 8px 20px rgba(109, 40, 217, 0.09);
+    }
+    .ops-title-icon .e-icons { font-size: 20px; }
+    .ops-title-block h1 { margin: 0; color: #111322; font-size: 21px; font-weight: 900; letter-spacing: -0.028em; }
+    .ops-title-block p { margin: 4px 0 0; color: var(--ops-muted); font-size: .72rem; }
+
+    .ops-header-actions { justify-content: flex-end; gap: 8px; }
+    .ops-update-meta { gap: 10px; margin-right: 4px; color: var(--ops-muted); font-size: .66rem; white-space: nowrap; }
+    .ops-update-meta strong { color: #475467; }
+    .ops-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid #d1fae5; border-radius: 999px; color: #047857; background: #ecfdf5; font-weight: 800; }
+    .ops-live i, .ops-auto-refresh i { width: 7px; height: 7px; border-radius: 50%; background: var(--ops-green); box-shadow: 0 0 0 3px rgba(16,185,129,.13); }
+
+    .ops-page .ops-header-button.e-btn,
+    .ops-page .ops-filter-button.e-btn,
+    .ops-page .ops-toolbar-button.e-btn {
+        width: auto !important;
+        min-height: 34px;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px !important;
+        font-size: .69rem !important;
+        font-weight: 750 !important;
+        white-space: nowrap;
+    }
+    .ops-page .ops-header-button.e-btn { min-width: 88px; }
+    .ops-page .ops-primary-button.e-btn { border-color: var(--ops-purple) !important; color: #fff !important; background: linear-gradient(135deg, #7c3aed, #5b21b6) !important; box-shadow: 0 7px 17px rgba(109,40,217,.18) !important; }
+    .ops-page .ops-secondary-button.e-btn, .ops-page .ops-toolbar-button.e-btn { border-color: #d9ddea !important; color: #46365f !important; background: #fff !important; }
+    .ops-page .ops-toolbar-button.e-btn { position: relative; min-width: 84px; }
+
+    .ops-feedback { display: flex; align-items: flex-start; gap: 10px; padding: 10px 13px; margin-bottom: 12px; border: 1px solid; border-radius: 11px; }
+    .ops-feedback > div { display: grid; gap: 2px; }
+    .ops-feedback strong { font-size: .75rem; }
+    .ops-feedback span:not(.e-icons) { font-size: .7rem; }
+    .ops-feedback-error { color: #991b1b; border-color: #fecaca; background: #fef2f2; }
+
+    .ops-filter-shell {
+        display: grid;
+        grid-template-columns: minmax(130px,.78fr) minmax(135px,.78fr) minmax(180px,1fr) minmax(200px,1.08fr) auto;
+        gap: 10px;
+        align-items: end;
+        padding: 11px 12px;
+        margin-bottom: 10px;
+        border: 1px solid var(--ops-border);
+        border-radius: 13px;
+        background: rgba(255,255,255,.97);
+        box-shadow: var(--ops-shadow);
+    }
+    .ops-filter-field { min-width: 0; }
+    .ops-filter-field label { display: block; margin: 0 0 5px 1px; color: #475467; font-size: .61rem; font-weight: 800; text-transform: uppercase; letter-spacing: .045em; }
+    .ops-filter-actions { display: flex; align-items: flex-end; gap: 7px; }
+    .ops-filter-actions .e-btn { min-width: 76px; }
+    .ops-active-filter-count, .ops-toolbar-count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; color: #fff; background: var(--ops-purple); font-size: .55rem; font-weight: 800; }
+    .ops-toolbar-count { position: absolute; top: -7px; right: -6px; border: 2px solid #fff; }
+    .ops-page .ops-control.e-control-wrapper, .ops-page .ops-control .e-control-wrapper { min-height: 34px; border-color: #d8dde8 !important; border-radius: 8px !important; background: #fff !important; box-shadow: none !important; }
+    .ops-page .ops-control input { color: #344054 !important; font-size: .69rem !important; }
+
+    .ops-kpi-grid { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 9px; margin-bottom: 12px; }
+    .ops-kpi-card { position: relative; min-width: 0; min-height: 102px; padding: 12px; overflow: hidden; border: 1px solid var(--ops-border); border-radius: 13px; color: var(--ops-purple); background: linear-gradient(160deg,#fff 70%,color-mix(in srgb,currentColor 5%,white)); box-shadow: 0 7px 22px rgba(16,24,40,.04); }
+    .ops-kpi-card::after { content:""; position:absolute; right:-30px; bottom:-42px; width:94px; height:94px; border-radius:50%; background:currentColor; opacity:.035; }
+    .ops-kpi-topline { position:relative; z-index:1; gap:7px; min-width:0; }
+    .ops-kpi-topline > span:last-child { overflow:hidden; color:#475467; font-size:14px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+    .ops-kpi-icon { display:grid; place-items:center; width:25px; height:25px; flex:0 0 auto; border-radius:8px; background:color-mix(in srgb,currentColor 11%,white); }
+    .ops-kpi-icon .e-icons { font-size:12px; }
+    .ops-kpi-card > strong { position:relative; z-index:1; display:block; margin-top:7px; color:#101828; font-size:1.27rem; font-weight:780; line-height:1; }
+    .ops-kpi-card > small { position:relative; z-index:1; display:block; margin-top:6px; overflow:hidden; color:currentColor; font-size:.56rem; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+    .ops-kpi-meter { position:absolute; right:12px; bottom:10px; left:12px; height:2px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,currentColor 13%,white); }
+    .ops-kpi-meter span { display:block; height:100%; min-width:4%; border-radius:inherit; background:currentColor; }
+    .ops-kpi-wave { position:absolute; right:10px; bottom:8px; left:10px; display:flex; align-items:end; gap:3px; height:15px; }
+    .ops-kpi-wave i { display:block; width:8%; height:3px; border-radius:999px; background:currentColor; }
+    .ops-kpi-wave i:nth-child(2){height:7px}.ops-kpi-wave i:nth-child(3){height:4px}.ops-kpi-wave i:nth-child(4){height:13px}.ops-kpi-wave i:nth-child(5){height:5px}.ops-kpi-wave i:nth-child(6){height:9px}.ops-kpi-wave i:nth-child(7){height:4px}.ops-kpi-wave i:nth-child(8){height:7px}
+    .ops-kpi-purple{color:#7c3aed}.ops-kpi-orange{color:#f59e0b}.ops-kpi-red{color:#ef4444}.ops-kpi-violet{color:#6d28d9}.ops-kpi-green{color:#10b981}.ops-kpi-blue{color:#2563eb}.ops-kpi-slate{color:#64748b}
+    .ops-state-critical{color:#b42318!important}.ops-state-warning{color:#b45309!important}.ops-state-healthy{color:#047857!important}
+
+    .ops-panel { min-width:0; overflow:hidden; border:1px solid var(--ops-border); border-radius:14px; background:rgba(255,255,255,.985); box-shadow:var(--ops-shadow); }
+    .ops-workbench { display:grid; grid-template-columns:minmax(0,1.34fr) minmax(390px,.86fr); gap:12px; margin-bottom:12px; align-items:stretch; }
+    .ops-event-panel, .ops-trend-panel { min-height:552px; }
+    .ops-event-heading-row { justify-content:space-between; gap:12px; min-height:57px; padding:13px 15px 9px; }
+    .ops-event-heading-row h2, .ops-panel-header h2, .ops-summary-header h2 { margin:0; color:#171725; font-size:16px; font-weight:800; }
+    .ops-event-heading-row p, .ops-panel-header p, .ops-summary-header p { margin:4px 0 0; color:black; font-size:14px; }
+    .ops-count-badge, .ops-panel-chip, .ops-health-badge { display:inline-flex; align-items:center; justify-content:center; border-radius:999px; font-size:14px; font-weight:800; white-space:nowrap; }
+    .ops-count-badge { min-width:22px; padding:7px 13px; color:#5b21b6; background:var(--ops-purple-soft); vertical-align:middle; }
+    .ops-event-meta { justify-content:flex-end; gap:7px; flex-wrap:wrap; }
+    .ops-event-meta span { display:inline-flex; align-items:center; gap:4px; padding:4px 7px; border:1px solid #edf0f5; border-radius:999px; color:#667085; background:#fafbfc; font-size:.56rem; font-weight:700; }
+    .ops-event-meta i, .ops-chart-summary i { width:6px; height:6px; border-radius:50%; }
+    .ops-event-toolbar { gap:8px; min-height:49px; padding:7px 13px 10px; border-top:1px solid var(--ops-border-soft); border-bottom:1px solid var(--ops-border-soft); background:#fcfcfe; }
+    .ops-event-search-box { position:relative; display:flex; align-items:center; width:min(340px,48%); min-width:210px; height:34px; overflow:hidden; border:1px solid #dfe3eb; border-radius:7px; background:#fff; }
+    .ops-event-search-box > .e-icons { margin-left:10px; color:#98a2b3; font-size:12px; }
+    .ops-event-search-box .e-input-group, .ops-event-search-box .e-control-wrapper { height:100%!important; border:0!important; box-shadow:none!important; background:transparent!important; }
+    .ops-event-search-box .e-input { height:32px!important; padding:0 9px!important; font-size:.61rem!important; }
+    .ops-toolbar-spacer { flex:1 1 auto; }
+    .ops-auto-refresh { display:inline-flex; align-items:center; gap:7px; color:#667085; font-size:.58rem; font-weight:750; white-space:nowrap; }
+    .ops-button-glyph { font-size:13px; }
+
+    .ops-page .resource-themed-grid .e-grid .e-gridheader,
+    .ops-page .resource-themed-grid .e-grid .e-headercontent { background-color:var(--ops-purple)!important; border-color:var(--ops-purple)!important; }
+    .ops-page .resource-themed-grid .e-grid .e-headercell,
+    .ops-page .resource-themed-grid .e-grid .e-headercell:hover { height:34px!important; padding:4px 8px!important; color:#fff!important; background-color:var(--ops-purple)!important; border-color:rgba(255,255,255,.17)!important; font-size:.61rem!important; font-weight:800!important; }
+    .ops-page .resource-themed-grid .e-grid .e-headercelldiv,
+    .ops-page .resource-themed-grid .e-grid .e-headertext,
+    .ops-page .resource-themed-grid .e-grid .e-headercell .e-icons,
+    .ops-page .resource-themed-grid .e-grid .e-filtermenudiv,
+    .ops-page .resource-themed-grid .e-grid .e-sortfilterdiv { color:#fff!important; font-weight:800!important; }
+    .ops-page .ops-outbox-grid .e-grid { border:0!important; font-family:inherit!important; }
+    .ops-page .ops-outbox-grid .e-rowcell { height:42px!important; padding:8px 10px!important; border-color:#f0f1f5!important; color:#344054!important; background:#fff!important; font-size:.62rem!important; vertical-align:middle!important; }
+    .ops-page .ops-outbox-grid .e-row:hover .e-rowcell { background:#faf7ff!important; }
+    .ops-page .ops-outbox-grid .e-selectionbackground .e-rowcell,
+    .ops-page .ops-outbox-grid .e-active .e-rowcell { color:#2f1b4c!important; background:#f3edff!important; }
+    .ops-page .ops-outbox-grid .e-pager { border-top:1px solid #edf0f5!important; color:#667085!important; background:#fff!important; font-size:.6rem!important; }
+    .ops-page .ops-outbox-grid .e-pager .e-currentitem { border-color:var(--ops-purple)!important; color:#fff!important; background:var(--ops-purple)!important; }
+    .ops-event-cell { display:flex; align-items:center; gap:8px; min-width:0; }
+    .ops-event-cell > div, .ops-two-line-cell { display:grid; gap:2px; min-width:0; }
+    .ops-event-cell strong, .ops-two-line-cell strong { overflow:hidden; color:#293056; font-size:.62rem; font-weight:760; text-overflow:ellipsis; white-space:nowrap; }
+    .ops-event-cell span, .ops-two-line-cell span { overflow:hidden; color:#98a2b3; font-size:.53rem; text-overflow:ellipsis; white-space:nowrap; }
+    .ops-event-dot { display:inline-block; width:7px; height:7px; flex:0 0 auto; border-radius:50%; box-shadow:0 0 0 3px color-mix(in srgb,currentColor 10%,transparent); }
+    .event-dot-success{color:#10b981;background:#10b981}.event-dot-warning{color:#f59e0b;background:#f59e0b}.event-dot-danger{color:#ef4444;background:#ef4444}.event-dot-violet{color:#7c3aed;background:#7c3aed}.event-dot-blue{color:#2563eb;background:#2563eb}.event-dot-neutral{color:#94a3b8;background:#94a3b8}
+    .ops-status-pill { display:inline-flex; align-items:center; justify-content:center; min-width:56px; padding:4px 8px; border-radius:999px; font-size:.55rem; font-weight:800; line-height:1; }
+    .status-published{color:#047857;background:#dcfae6}.status-pending{color:#1d4ed8;background:#e6efff}.status-processing{color:#5b21b6;background:#eee8ff}.status-retry{color:#b45309;background:#fff3d6}.status-dead-letter{color:#b42318;background:#fee8e7}.status-ignored{color:#475467;background:#edf0f4}.status-neutral{color:#475467;background:#f2f4f7}
+    .lease-healthy{color:#047857!important}.lease-warning{color:#b45309!important}.lease-expired{color:#b42318!important}.lease-neutral{color:#98a2b3!important}
+
+    .ops-panel-header { justify-content:space-between; gap:12px; min-height:58px; padding:13px 15px 8px; }
+    .ops-panel-chip { padding:5px 8px; color:#5b21b6; background:var(--ops-purple-soft); }
+    .ops-info-dot { display:inline-grid; place-items:center; width:14px; height:14px; margin-left:4px; border:1px solid #cfd4df; border-radius:50%; color:#667085; font-size:.52rem; }
+    .ops-chart-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; padding:7px 13px 2px; }
+    .ops-chart-summary > div { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:5px; padding:7px 8px; border:1px solid #edf0f5; border-radius:8px; background:#fbfbfd; }
+    .ops-chart-summary span { color:#667085; font-size:.55rem; }
+    .ops-chart-summary strong { color:#293056; font-size:.66rem; }
+    .ops-trend-chart { padding:2px 7px 4px; }
+
+    .ops-bottom-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .ops-summary-card, .ops-system-health { min-height:196px; padding:13px; }
+    .ops-summary-header { justify-content:space-between; align-items:flex-start; gap:10px; }
+    .ops-summary-body { gap:11px; margin-top:19px; }
+    .ops-summary-body strong { display:block; color:#293056; font-size:.69rem; }
+    .ops-summary-body p { margin:4px 0 0; color:#667085; font-size:.58rem; line-height:1.45; }
+    .ops-summary-icon { display:grid; place-items:center; width:38px; height:38px; flex:0 0 auto; border-radius:11px; }
+    .ops-summary-purple{color:#6d28d9;background:#f2eaff}.ops-summary-orange{color:#d97706;background:#fff5df}
+    .ops-summary-footer { justify-content:space-between; margin-top:18px; padding-top:10px; border-top:1px solid #edf0f5; color:#667085; font-size:.58rem; }
+    .ops-summary-footer strong, .ops-health-list strong { font-weight:800; }
+    .healthy{color:#047857!important}.attention{color:#b45309!important}.critical{color:#b42318!important}
+    .ops-summary-progress { height:3px; margin-top:22px; overflow:hidden; border-radius:999px; background:#edf0f5; }
+    .ops-summary-progress span { display:block; height:100%; background:#10b981; }
+    .ops-notification-state { display:grid; place-items:center; gap:7px; padding-top:20px; text-align:center; }
+    .ops-notification-ring { display:grid; place-items:center; width:40px; height:40px; border:2px solid currentColor; border-radius:50%; }
+    .ops-notification-state strong { color:#293056; font-size:.68rem; }
+    .ops-notification-state p { margin:0; color:#667085; font-size:.57rem; }
+    .ops-health-badge { padding:4px 7px; background:#f2f4f7; }
+    .ops-health-list { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin-top:16px; }
+    .ops-health-list div { display:flex; justify-content:space-between; gap:8px; color:#667085; font-size:.57rem; }
+    .ops-error-code-list { margin-top:14px; padding-top:10px; border-top:1px solid #edf0f5; }
+    .ops-error-code-list h3 { margin:0 0 7px; color:#475467; font-size:.58rem; }
+    .ops-error-code-list div { display:flex; justify-content:space-between; gap:8px; padding:2px 0; color:#667085; font-size:.54rem; }
+
+    @@media (max-width: 1500px) {
+        .ops-kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+        .ops-workbench { grid-template-columns:minmax(0,1.22fr) minmax(370px,.78fr); }
+    }
+
+    @@media (max-width: 1180px) {
+        .ops-workbench { grid-template-columns:1fr; }
+        .ops-event-panel, .ops-trend-panel { min-height:unset; }
+        .ops-bottom-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .ops-filter-shell { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+
+    @@media (max-width: 760px) {
+        .ops-page { padding:13px; }
+        .ops-page-header { align-items:flex-start; flex-direction:column; }
+        .ops-header-actions { width:100%; flex-wrap:wrap; justify-content:flex-start; }
+        .ops-update-meta { width:100%; }
+        .ops-kpi-grid, .ops-bottom-grid { grid-template-columns:1fr; }
+        .ops-event-heading-row { align-items:flex-start; flex-direction:column; }
+        .ops-event-toolbar { flex-wrap:wrap; }
+        .ops-event-search-box { width:100%; }
+        .ops-toolbar-spacer { display:none; }
+        .ops-chart-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+    @@media (min-width: 641px) {
+    .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+        padding-left: 2px !important;
+        padding-right: 1px !important;
+    }
+}
+.content {
+    flex: 1;
+        overflow: auto !important;
+    padding: 0;
+    background: #f7f8fa;
+}
+        .ops-page .ops-outbox-grid .e-grid {
+        border: 0 !important;
+        font-family: inherit !important;
+        padding: 12px !important;
+    }
+
+    .e-grid .e-gridcontent {
+        background-color: #fff;
+        height: 19rem;
+    }
+</style>

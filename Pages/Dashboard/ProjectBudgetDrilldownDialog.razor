@@ -1,0 +1,694 @@
+﻿@using SmartHouse.Modules.Dashboard.Dtos
+@using SmartHouse.Modules.Dashboard.Interface
+@using Syncfusion.Blazor.Spreadsheet
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.ProgressBar
+@inject IProjectDashboardService DashboardService
+
+<div class="budget-excel-dialog">
+
+    <div class="excel-dashboard-header">
+
+        <div class="excel-dashboard-header-left">
+
+            <div class="excel-header-icon">
+                <i class="fa-solid fa-chart-pie"></i>
+            </div>
+
+            <div class="excel-header-text">
+
+                <div class="excel-header-title">
+                    PROJECT BUDGET BREAKDOWN
+                </div>
+
+                <div class="excel-header-subtitle">
+                    Financial Performance & Cost Analysis Dashboard
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="excel-dashboard-header-right">
+
+            <div class="excel-header-info">
+                <span>Project</span>
+                <strong>
+                    @(string.IsNullOrWhiteSpace(ProjectCode)
+                                        ? "All Projects"
+                                        : ProjectCode)
+                </strong>
+            </div>
+
+            <div class="excel-header-info">
+                <span>Updated</span>
+                <strong>@DateTime.Now.ToString("dd MMM yyyy")</strong>
+            </div>
+
+            <button class="excel-header-close" @onclick="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+        </div>
+
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="excel-report-loading">
+            Loading project budget workbook...
+        </div>
+    }
+    else if (_view is not null)
+    {
+        <div class="excel-report-canvas">
+
+            <div class="excel-top-strip improved-excel-top-strip">
+
+                <div class="excel-dashboard-card excel-dashboard-card-main">
+                    <div class="excel-card-title">
+                        Project Budget Planner - Dashboard
+                    </div>
+
+                    <div class="excel-main-card-body">
+                        <div class="excel-brand-area">
+                            <div class="excel-brand-logo">
+                                <i class="fa-solid fa-coins"></i>
+                            </div>
+                            <span>SmartMinds PMA</span>
+                        </div>
+
+                        <div class="excel-main-metrics">
+                            <div class="excel-metric-line">
+                                <label>Project Filter</label>
+                                <div class="excel-cell-value">
+                                    @(string.IsNullOrWhiteSpace(ProjectCode) ? "All Projects" : ProjectCode)
+                                </div>
+                            </div>
+
+                            <div class="excel-metric-line">
+                                <label>Total Project Budget</label>
+                                <div class="excel-cell-value">@FormatCurrency(_view.TotalBudget)</div>
+                            </div>
+
+                            <div class="excel-metric-line">
+                                <label>Actual Cost</label>
+                                <div class="excel-cell-value">@FormatCurrency(_view.ActualCost)</div>
+                            </div>
+
+                            <div class="excel-metric-line">
+                                <label>% Budget Used</label>
+                                <div class="excel-cell-value">@_view.UtilizationPercent.ToString("N1")%</div>
+                            </div>
+
+                            <div class="excel-progress-row">
+                                <SfProgressBar Type="ProgressType.Linear"
+                                               Value="@Math.Min(_view.UtilizationPercent, 100)"
+                                               Minimum="0"
+                                               Maximum="100"
+                                               Height="16px"
+                                               TrackThickness="16"
+                                               ProgressThickness="16">
+                                </SfProgressBar>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="excel-priority-note">
+                        <strong>@(string.IsNullOrWhiteSpace(ProjectCode) ? "All Projects" : ProjectCode)</strong>
+                        <span>Budget performance and cost breakdown analysis</span>
+                    </div>
+                </div>
+
+                <div class="excel-dashboard-card excel-dashboard-card-numbers">
+                    <div class="excel-number-cell">
+                        <span>Total Budget</span>
+                        <strong>@FormatCurrency(_view.TotalBudget)</strong>
+                    </div>
+
+                    <div class="excel-number-cell">
+                        <span>Estimated</span>
+                        <strong>@FormatCurrency(_view.EstimatedCost)</strong>
+                    </div>
+
+                    <div class="excel-number-cell">
+                        <span>Actual</span>
+                        <strong>@FormatCurrency(_view.ActualCost)</strong>
+                    </div>
+
+                    <div class="excel-number-cell excel-number-cell-success">
+                        <span>Remaining</span>
+                        <strong>@FormatCurrency(_view.RemainingBudget)</strong>
+                    </div>
+                </div>
+
+                <div class="excel-dashboard-card excel-dashboard-card-chart">
+                    <div class="excel-card-title text-center">
+                        Cost Priority Summary
+                    </div>
+
+                    <div class="excel-priority-table">
+                        <div class="priority-head over">Over Budget</div>
+                        <div class="priority-head estimated">Estimated</div>
+                        <div class="priority-head actual">Actual</div>
+                        <div class="priority-head remaining">Remaining</div>
+
+                        <div class="priority-value">@FormatCurrency(Math.Max(0, -_view.RemainingBudget))</div>
+                        <div class="priority-value">@FormatCurrency(_view.EstimatedCost)</div>
+                        <div class="priority-value">@FormatCurrency(_view.ActualCost)</div>
+                        <div class="priority-value">@FormatCurrency(_view.RemainingBudget)</div>
+                    </div>
+
+                    <div class="excel-chart-area">
+                        <div class="excel-bar-chart">
+                            <SfChart Height="95px">
+                                <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category">
+                                    <ChartAxisMajorGridLines Width="0"></ChartAxisMajorGridLines>
+                                </ChartPrimaryXAxis>
+
+                                <ChartPrimaryYAxis LabelFormat="{value}">
+                                    <ChartAxisMajorGridLines Width="1"></ChartAxisMajorGridLines>
+                                </ChartPrimaryYAxis>
+
+                                <ChartTooltipSettings Enable="true"></ChartTooltipSettings>
+
+                                <ChartSeriesCollection>
+                                    <ChartSeries DataSource="@GetTopCostChart()"
+                                                 XName="Label"
+                                                 YName="Value"
+                                                 Type="ChartSeriesType.Bar"
+                                                 PointColorMapping="Color">
+                                    </ChartSeries>
+                                </ChartSeriesCollection>
+
+                                <ChartLegendSettings Visible="false"></ChartLegendSettings>
+                            </SfChart>
+                        </div>
+
+                        <div class="excel-donut-chart">
+                            <SfAccumulationChart Height="95px" Width="110px">
+                                <AccumulationChartSeriesCollection>
+                                    <AccumulationChartSeries DataSource="@GetBudgetDonutChart()"
+                                                             XName="Label"
+                                                             YName="Value"
+                                                             Type="AccumulationType.Pie"
+                                                             PointColorMapping="Color"
+                                                             InnerRadius="55%">
+                                    </AccumulationChartSeries>
+                                </AccumulationChartSeriesCollection>
+
+                                <AccumulationChartLegendSettings Visible="false"></AccumulationChartLegendSettings>
+                                <AccumulationChartTooltipSettings Enable="true"></AccumulationChartTooltipSettings>
+                            </SfAccumulationChart>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="excel-section-d">
+                @* <div class="excel-section-label d-label">D</div> *@
+
+                <SfSpreadsheet DataSource="@_view.WorkbookBytes"
+                               Height="500px"
+                               Width="100%">
+                    <SpreadsheetRibbon></SpreadsheetRibbon>
+                </SfSpreadsheet>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .excel-dashboard-header {
+        height: 72px;
+        background: linear-gradient( 135deg, #0f766e, #14b8a6 );
+        color: white;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 18px;
+        border-bottom: 3px solid #99f6e4;
+        box-shadow: 0 6px 18px rgba(0,0,0,.12);
+    }
+
+    .excel-dashboard-header-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .excel-header-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: rgba(255,255,255,.18);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+    }
+
+    .excel-header-title {
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: .8px;
+    }
+
+    .excel-header-subtitle {
+        font-size: 12px;
+        opacity: .9;
+        font-weight: 600;
+    }
+
+    .excel-dashboard-header-right {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+    }
+
+    .excel-header-info {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+        .excel-header-info span {
+            font-size: 11px;
+            opacity: .8;
+        }
+
+        .excel-header-info strong {
+            font-size: 13px;
+            font-weight: 900;
+        }
+
+    .excel-header-close {
+        width: 40px;
+        height: 40px;
+        border: none;
+        border-radius: 10px;
+        background: rgba(255,255,255,.18);
+        color: white;
+        cursor: pointer;
+        transition: .2s;
+    }
+
+        .excel-header-close:hover {
+            background: rgba(255,255,255,.30);
+            transform: scale(1.05);
+        }
+
+    .budget-excel-dialog {
+        background: #f4f7f2;
+        padding: 0;
+        width: 100%;
+        overflow: hidden;
+    }
+
+    .mud-dialog .mud-dialog-title {
+        padding: 0 !important;
+    }
+
+    .mud-dialog .mud-dialog-content {
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .excel-report-title-bar {
+        height: 34px;
+        background: #a8d5b5;
+        border: 1px solid #5f9f73;
+        color: #0f3f24;
+        font-weight: 900;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 14px;
+        text-transform: uppercase;
+    }
+
+        .excel-report-title-bar button {
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            color: #0f172a;
+            font-size: 16px;
+        }
+
+    .excel-report-canvas {
+        background: #ffffff;
+        padding: 10px;
+        border: 1px solid #a3c9aa;
+        overflow: hidden;
+    }
+
+    .improved-excel-top-strip {
+        display: grid;
+        grid-template-columns: minmax(430px, 1.45fr) minmax(250px, 0.75fr) minmax(430px, 1.45fr);
+        gap: 8px;
+        margin-bottom: 10px;
+        width: 100%;
+    }
+
+    .excel-dashboard-card {
+        background: #ffffff;
+        /* border: 2px solid #ef4444; */
+        height: 180px;
+        padding: 10px;
+        overflow: hidden;
+        min-width: 0;
+    }
+
+    .excel-card-title {
+        font-size: 13px;
+        font-weight: 900;
+        color: #111827;
+        margin-bottom: 8px;
+    }
+
+    .text-center {
+        text-align: center;
+    }
+
+    .excel-main-card-body {
+        display: grid;
+        grid-template-columns: 120px minmax(0, 1fr);
+        gap: 14px;
+        align-items: center;
+    }
+
+    .excel-brand-area {
+        text-align: center;
+        font-weight: 800;
+        font-size: 12px;
+        color: #64748b;
+        margin-bottom: 27px;
+    }
+
+    .excel-brand-logo {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        margin: 0 auto 7px;
+        background: linear-gradient(135deg, #0ea5e9, #0369a1);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+    }
+
+    .excel-main-metrics {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .excel-metric-line {
+        display: grid;
+        grid-template-columns: 160px minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+        .excel-metric-line label {
+            font-size: 12px;
+            font-weight: 900;
+            color: #111827;
+            white-space: nowrap;
+        }
+
+    .excel-cell-value {
+        min-height: 24px;
+        border: 1px solid #93c5fd;
+        background: #f8fbff;
+        padding: 4px 8px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .excel-progress-row {
+        margin-top: 4px;
+        width: 200px;
+        max-width: 100%;
+    }
+
+    .excel-priority-note {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: 145px minmax(0, 1fr);
+        gap: 10px;
+        font-size: 12px;
+        align-items: center;
+    }
+
+        .excel-priority-note strong {
+            color: #dc2626;
+            font-weight: 900;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .excel-priority-note span {
+            color: #111827;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+    .excel-dashboard-card-numbers {
+        display: grid;
+        align-content: center;
+        gap: 7px;
+        padding: 10px;
+    }
+
+    .excel-number-cell {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr);
+        border: 1px solid #cbd5e1;
+        min-height: 32px;
+        overflow: hidden;
+    }
+
+        .excel-number-cell span {
+            background: #f8fafc;
+            padding: 7px 8px;
+            font-size: 12px;
+            font-weight: 900;
+            color: #111827;
+            white-space: normal;
+            line-height: 15px;
+        }
+
+        .excel-number-cell strong {
+            padding: 7px 8px;
+            text-align: right;
+            font-size: 11px;
+            font-weight: 900;
+            color: #111827;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+    .excel-number-cell-success span,
+    .excel-number-cell-success strong {
+        background: #dcfce7;
+        color: #14532d;
+    }
+
+    .excel-priority-table {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border: 1px solid #94a3b8;
+        margin-bottom: 8px;
+        overflow: hidden;
+    }
+
+    .priority-head,
+    .priority-value {
+        text-align: center;
+        border-right: 1px solid #94a3b8;
+        padding: 4px 3px;
+        font-size: 10.5px;
+        font-weight: 900;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+        .priority-head:nth-child(4),
+        .priority-value:nth-child(8) {
+            border-right: none;
+        }
+
+        .priority-head.over {
+            background: #fecaca;
+        }
+
+        .priority-head.estimated {
+            background: #fef3c7;
+        }
+
+        .priority-head.actual {
+            background: #dbeafe;
+        }
+
+        .priority-head.remaining {
+            background: #dcfce7;
+        }
+
+    .priority-value {
+        background: #ffffff;
+        color: #111827;
+    }
+
+    .excel-chart-area {
+        display: grid;
+        grid-template-columns: minmax(260px, 1fr) 105px;
+        gap: 8px;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .excel-bar-chart {
+        min-width: 0;
+        height: 90px;
+        overflow: hidden;
+    }
+
+    .excel-donut-chart {
+        width: 105px;
+        min-width: 105px;
+        height: 90px;
+        overflow: hidden;
+    }
+
+    .excel-section-d {
+        position: relative;
+        /* border: 3px solid #fed7aa; */
+        background: #ffffff;
+        padding: 8px;
+        overflow: hidden;
+    }
+
+    .excel-report-loading {
+        min-height: 500px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        color: #475569;
+    }
+
+    .budget-excel-dialog .e-spreadsheet {
+        border: 1px solid #9ca3af !important;
+    }
+
+    @@media (max-width: 1280px) {
+        .improved-excel-top-strip {
+            grid-template-columns: minmax(390px, 1.35fr) minmax(245px, .8fr) minmax(390px, 1.35fr);
+        }
+
+        .excel-metric-line {
+            grid-template-columns: 145px minmax(0, 1fr);
+        }
+
+        .excel-chart-area {
+            grid-template-columns: minmax(220px, 1fr) 95px;
+        }
+
+        .excel-donut-chart {
+            width: 95px;
+            min-width: 95px;
+        }
+    }
+
+    @@media (max-width: 1100px) {
+        .improved-excel-top-strip {
+            grid-template-columns: 1fr;
+        }
+
+        .excel-dashboard-card {
+            height: auto;
+            min-height: 165px;
+        }
+
+        .excel-chart-area {
+            grid-template-columns: minmax(0, 1fr) 110px;
+        }
+    }
+</style>
+@code {
+    [CascadingParameter] private MudBlazor.IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public string? ProjectCode { get; set; }
+
+    private bool _isLoading = true;
+    private ProjectBudgetDrilldownView? _view;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = await DashboardService.GetProjectBudgetDrilldownAsync(ProjectCode);
+        _isLoading = false;
+    }
+
+    private void Close() => MudDialog.Close();
+
+    private static string FormatCurrency(decimal value)
+        => value.ToString("C2", System.Globalization.CultureInfo.CurrentCulture);
+    private List<ProjectDashboardChartPoint> GetTopCostChart()
+    {
+        if (_view is null)
+            return new();
+
+        return new List<ProjectDashboardChartPoint>
+    {
+        new()
+        {
+            Label = "Actual",
+            Value = Convert.ToDouble(_view.ActualCost),
+            Color = "#bbf7d0"
+        },
+        new()
+        {
+            Label = "Estimated",
+            Value = Convert.ToDouble(_view.EstimatedCost),
+            Color = "#fde68a"
+        }
+    };
+    }
+
+    private List<ProjectDashboardChartPoint> GetBudgetDonutChart()
+    {
+        if (_view is null)
+            return new();
+
+        var used = Math.Max(0, _view.ActualCost);
+        var remaining = Math.Max(0, _view.RemainingBudget);
+
+        return new List<ProjectDashboardChartPoint>
+    {
+        new()
+        {
+            Label = "Used",
+            Value = Convert.ToDouble(used),
+            Color = "#fbbf24"
+        },
+        new()
+        {
+            Label = "Remaining",
+            Value = Convert.ToDouble(remaining),
+            Color = "#93c5fd"
+        }
+    };
+    }
+}

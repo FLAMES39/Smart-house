@@ -1,0 +1,1448 @@
+﻿@page "/task/breakdown-approvals"
+
+@using MudBlazor
+@using SmartHouse.Pages.Projectinitialization.Tasks
+@using SmartHouse.Pages.Projectinitialization.Tasks.Interfaces
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using static SmartHouse.Pages.Projectinitialization.Tasks.Dtos.TaskBreakdownDtos
+
+@inject ITaskBreakdownService TaskBreakdownService
+
+<div class="approval-page">
+
+    <div class="visual-page-header approval-header">
+        <div class="visual-title-block">
+            <div class="visual-title-icon approval">
+                <MudIcon Icon="@Icons.Material.Filled.Gavel" Size="Size.Medium" />
+            </div>
+
+            <div>
+                <div class="visual-kicker">Approval Control Desk</div>
+                <h2>Task Breakdown Approvals</h2>
+                <p>Review, approve, reject, and audit breakdown requests submitted by assigned resources.</p>
+            </div>
+        </div>
+
+        <div class="visual-header-actions">
+            <span class="pending-pill">@PendingRequests pending</span>
+
+            <button type="button" class="visual-refresh-btn" @onclick="LoadAsync">
+                <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                Refresh
+            </button>
+
+            <button type="button" class="visual-icon-btn">
+                <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" />
+            </button>
+        </div>
+    </div>
+
+    <div class="visual-metrics-row approval-metrics">
+        <div class="visual-metric-card attention">
+            <div class="visual-metric-icon red-soft">
+                <MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Pending Approval</span>
+                <strong>@PendingRequests</strong>
+                <small>Awaiting your action</small>
+            </div>
+        </div>
+
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon green">
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Approved</span>
+                <strong>@ApprovedRequests</strong>
+                <small>Breakdowns approved</small>
+            </div>
+        </div>
+
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon red">
+                <MudIcon Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Rejected</span>
+                <strong>@RejectedRequests</strong>
+                <small>Breakdowns rejected</small>
+            </div>
+        </div>
+
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon orange">
+                <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Total Requests</span>
+                <strong>@TotalRequests</strong>
+                <small>@_filteredRequests.Count currently displayed</small>
+            </div>
+        </div>
+
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon blue">
+                <MudIcon Icon="@Icons.Material.Filled.Inventory" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Total Items</span>
+                <strong>@TotalItems</strong>
+                <small>Requested breakdown items</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="visual-filter-row approval-filter-row">
+        <div class="visual-status-tabs">
+            @foreach (var tab in _approvalStatusTabs)
+            {
+                <button type="button"
+                        class="@GetStatusTabCss(tab)"
+                        @onclick="@(() => SetStatusFilter(tab))">
+                    @DisplayStatusFilter(tab)
+                </button>
+            }
+        </div>
+
+        <div class="visual-search-box">
+            <SfTextBox @bind-Value="_searchText"
+                       Placeholder="Search by request no, parent task, requester, or workflow..."
+                       CssClass="visual-sync-input">
+            </SfTextBox>
+        </div>
+
+        <div class="visual-date-box">
+            <SfDateRangePicker TValue="DateTime ?"
+                               @bind-StartDate="_rangeStart"
+                               @bind-EndDate="_rangeEnd"
+                               Format="dd/MM/yyyy"
+                               Placeholder="Request date range"
+                               Width="240px"
+                               CssClass="visual-sync-input visual-date-range-picker">
+            </SfDateRangePicker>
+        </div>
+
+        <div class="visual-requester-box">
+            <SfDropDownList TValue="string"
+                            TItem="string"
+                            DataSource="@RequesterFilterOptions"
+                            @bind-Value="_requesterFilter"
+                            Width="160px"
+                            PopupWidth="190px"
+                            PopupHeight="220px"
+                            Placeholder="All Requesters"
+                            CssClass="visual-sync-input visual-requester-ddl">
+            </SfDropDownList>
+        </div>
+
+        <div class="visual-workflow-box">
+            <SfDropDownList TValue="string"
+                            TItem="string"
+                            DataSource="@WorkflowFilterOptions"
+                            @bind-Value="_workflowFilter"
+                            Width="160px"
+                            PopupWidth="180px"
+                            PopupHeight="220px"
+                            Placeholder="All Workflows"
+                            CssClass="visual-sync-input visual-workflow-ddl">
+            </SfDropDownList>
+        </div>
+
+        <button type="button" class="visual-apply-btn" @onclick="ApplyFilters">
+            <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" />
+            Apply Filters
+        </button>
+
+        <button type="button" class="visual-clear-link" @onclick="ClearFilters">
+            Clear
+        </button>
+    </div>
+
+    <div class="resource-themed-grid">
+        <SfGrid TValue="TaskBreakdownRequestListItem"
+                DataSource="@_filteredRequests"
+                AllowPaging="true"
+                AllowSorting="true"
+                Width="100%"
+                Height="calc(100vh - 430px)">
+        <GridPageSettings PageSize="12"></GridPageSettings>
+
+        <GridColumns>
+            <GridColumn Field="@nameof(TaskBreakdownRequestListItem.RequestNo)" HeaderText="Request No" Width="130" />
+            <GridColumn Field="@nameof(TaskBreakdownRequestListItem.ParentTaskId)" HeaderText="Parent Task ID" Width="130" />
+            <GridColumn Field="@nameof(TaskBreakdownRequestListItem.ParentTaskName)" HeaderText="Parent Task" Width="220" />
+            <GridColumn Field="@nameof(TaskBreakdownRequestListItem.RequestedByName)" HeaderText="Requested By" Width="170" />
+            <GridColumn Field="@nameof(TaskBreakdownRequestListItem.ItemCount)" HeaderText="Items" Width="80" TextAlign="TextAlign.Center" />
+            <GridColumn Field="@nameof(TaskBreakdownRequestListItem.Status)" HeaderText="Status" Width="110" TextAlign="TextAlign.Center" />
+            <GridColumn Field="@nameof(TaskBreakdownRequestListItem.WorkflowCode)" HeaderText="Workflow" Width="100" />
+            <GridColumn HeaderText="Action" Width="150" TextAlign="TextAlign.Center">
+                <Template>
+                    @{
+                        var row = context as TaskBreakdownRequestListItem;
+                    }
+
+                    @if (row is not null)
+                    {
+                        <MudMenu Dense="true"
+                                 Icon="@Icons.Material.Filled.MoreVert"
+                                 AnchorOrigin="Origin.BottomCenter"
+                                 TransformOrigin="Origin.TopCenter">
+                            <MudMenuItem Icon="@Icons.Material.Filled.Visibility"
+                                         OnClick="@(() => OpenReviewAsync(row, false))">
+                                View Request
+                            </MudMenuItem>
+
+                            @if (row.CanApproveCurrentUser && row.IsPending)
+                            {
+                                <MudDivider />
+                                <MudMenuItem Icon="@Icons.Material.Filled.Gavel"
+                                             OnClick="@(() => OpenReviewAsync(row, true))">
+                                    Review Approval
+                                </MudMenuItem>
+                            }
+                        </MudMenu>
+                    }
+                </Template>
+            </GridColumn>
+        </GridColumns>
+    </SfGrid>
+    </div>
+</div>
+
+<SfDialog @bind-Visible="_showReviewDialog"
+          IsModal="true"
+          Width="980px"
+          Height="84vh"
+          ShowCloseIcon="false"
+          CssClass="task-breakdown-review-dialog"
+          AllowDragging="true">
+    @if (_review is not null)
+    {
+        <div class="review-shell">
+            <div class="review-hero">
+                <div>
+                    <h2>Task Breakdown Review</h2>
+                    <p>@_review.Header.RequestNo - @_review.Header.ParentTaskName</p>
+                </div>
+
+                <button type="button" class="close-btn" @onclick="CloseReview">×</button>
+            </div>
+
+            <div class="review-content">
+                <div class="review-summary">
+                    <div><span>Request No</span><strong>@_review.Header.RequestNo</strong></div>
+                    <div><span>Status</span><strong>@_review.Header.Status</strong></div>
+                    <div><span>Workflow</span><strong>@_review.Header.WorkflowCode</strong></div>
+                    <div><span>Requested By</span><strong>@_review.Header.RequestedByName</strong></div>
+                </div>
+
+                <div class="review-section">
+                    <h4>Proposed Subtasks</h4>
+                    <div class="resource-themed-grid">
+                    <SfGrid TValue="TaskBreakdownRequestItemReview"
+                            DataSource="@_review.Items"
+                            AllowPaging="false"
+                            Width="100%"
+                            Height="240px">
+                        <GridColumns>
+                            <GridColumn Field="@nameof(TaskBreakdownRequestItemReview.ItemNo)" HeaderText="#" Width="60" />
+                            <GridColumn Field="@nameof(TaskBreakdownRequestItemReview.TaskName)" HeaderText="Task Name" Width="220" />
+                            <GridColumn Field="@nameof(TaskBreakdownRequestItemReview.BaselineStartDate)" HeaderText="Start" Width="120" Format="dd-MM-yyyy" />
+                            <GridColumn Field="@nameof(TaskBreakdownRequestItemReview.BaselineEndDate)" HeaderText="End" Width="120" Format="dd-MM-yyyy" />
+                            <GridColumn Field="@nameof(TaskBreakdownRequestItemReview.BaselineDuration)" HeaderText="Duration" Width="100" />
+                            <GridColumn Field="@nameof(TaskBreakdownRequestItemReview.BaselineCost)" HeaderText="Cost" Width="120" Format="C2" />
+                            <GridColumn Field="@nameof(TaskBreakdownRequestItemReview.Priority)" HeaderText="Priority" Width="100" />
+                        </GridColumns>
+                    </SfGrid>
+                    </div>
+                </div>
+
+                <div class="review-section">
+                    <h4>Reason</h4>
+                    <p>@_review.Header.Reason</p>
+
+                    <h4>Remarks</h4>
+                    <p>@DisplayText(_review.Header.Remarks)</p>
+                </div>
+
+                @if (_decisionMode)
+                {
+                    <div class="review-section">
+                        <h4>Approval Comment</h4>
+                        <SfTextBox @bind-Value="_comment"
+                                   Multiline="true"
+                                   Placeholder="Enter approval or rejection comment">
+                        </SfTextBox>
+                    </div>
+                }
+            </div>
+
+            <div class="review-footer">
+                <span>Decision will be recorded in workflow trail.</span>
+
+                <div>
+                    @if (_decisionMode)
+                    {
+                        <button type="button" class="approve-btn" disabled="@_isBusy" @onclick="ApproveAsync">Approve</button>
+                        <button type="button" class="reject-btn" disabled="@_isBusy" @onclick="RejectAsync">Reject</button>
+                    }
+
+                    <button type="button" class="secondary-btn" @onclick="CloseReview">Close</button>
+                </div>
+            </div>
+        </div>
+    }
+</SfDialog>
+
+<SfToast @ref="_toast" Timeout="4000" ShowCloseButton="true">
+    <ToastPosition X="Right" Y="Top"></ToastPosition>
+</SfToast>
+
+
+
+<style>
+    .approval-page {
+        padding: 14px;
+        background: #f8fafc;
+        min-height: calc(100vh - 80px);
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        text-align: left !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 700 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-gridpager {
+        border-top: 1px solid #e5e7eb !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-pager {
+        padding: 0 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+
+    .approval-header {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .approval-header h2 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+        .approval-header p {
+            margin: 3px 0 0;
+            color: #667085;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+    .refresh-btn,
+    .approve-btn,
+    .reject-btn,
+    .secondary-btn {
+        height: 34px;
+        border-radius: 8px;
+        padding: 0 14px;
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+        border: 0;
+    }
+
+    .refresh-btn,
+    .approve-btn {
+        background: #16a34a;
+        color: #ffffff;
+    }
+
+    .reject-btn {
+        background: #dc2626;
+        color: #ffffff;
+    }
+
+    .secondary-btn {
+        background: #ffffff;
+        border: 1px solid #d0d5dd;
+        color: #344054;
+    }
+
+    .task-breakdown-review-dialog.e-dialog {
+        border-radius: 16px !important;
+        overflow: hidden !important;
+    }
+
+    .task-breakdown-review-dialog .e-dlg-content {
+        padding: 0 !important;
+    }
+
+    .review-shell {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .review-hero {
+        height: 76px;
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        color: #ffffff;
+        padding: 0 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .review-hero h2 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 900;
+        }
+
+        .review-hero p {
+            margin: 3px 0 0;
+            font-size: 12px;
+            font-weight: 700;
+            opacity: .9;
+        }
+
+    .close-btn {
+        background: transparent;
+        color: #ffffff;
+        border: 0;
+        font-size: 24px;
+        cursor: pointer;
+    }
+
+    .review-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 14px;
+        background: #f8fafc;
+    }
+
+    .review-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+        .review-summary div,
+        .review-section {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+        .review-summary span {
+            display: block;
+            font-size: 10px;
+            font-weight: 900;
+            color: #667085;
+            text-transform: uppercase;
+        }
+
+        .review-summary strong {
+            font-size: 13px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+    .review-section {
+        margin-bottom: 12px;
+    }
+
+        .review-section h4 {
+            margin: 0 0 8px;
+            font-size: 14px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+        .review-section p {
+            margin: 0 0 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #344054;
+        }
+
+    .review-footer {
+        height: 56px;
+        border-top: 1px solid #e5e7eb;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+        color: #475467;
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        text-align: left !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 700 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-gridpager {
+        border-top: 1px solid #e5e7eb !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-pager {
+        padding: 0 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+
+    .premium-task-header {
+        background: linear-gradient(135deg, #ffffff 0%, #f3e8ff 100%);
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        padding: 16px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+    }
+
+        .premium-task-header.approval-mode {
+            background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+        }
+
+    .premium-header-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .premium-header-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 12px 26px rgba(124, 58, 237, 0.25);
+    }
+
+    .premium-task-header h2 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .premium-task-header p {
+        margin: 3px 0 0;
+        font-size: 12px;
+        font-weight: 700;
+        color: #667085;
+    }
+
+    .premium-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .premium-refresh-btn {
+        height: 36px;
+        min-width: 110px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 16px;
+    }
+
+    .task-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .task-summary-card {
+        min-height: 86px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+        padding: 14px;
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        gap: 12px;
+        align-items: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .task-summary-card::after {
+            content: "";
+            position: absolute;
+            right: -32px;
+            top: -32px;
+            width: 100px;
+            height: 100px;
+            border-radius: 999px;
+            opacity: 0.16;
+        }
+
+        .task-summary-card.purple::after {
+            background: #7c3aed;
+        }
+
+        .task-summary-card.orange::after {
+            background: #f97316;
+        }
+
+        .task-summary-card.blue::after {
+            background: #0ea5e9;
+        }
+
+        .task-summary-card.green::after {
+            background: #16a34a;
+        }
+
+        .task-summary-card.red::after {
+            background: #dc2626;
+        }
+
+    .summary-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .task-summary-card.purple .summary-icon {
+        background: #f3e8ff;
+        color: #7c3aed;
+    }
+
+    .task-summary-card.orange .summary-icon {
+        background: #fff7ed;
+        color: #f97316;
+    }
+
+    .task-summary-card.blue .summary-icon {
+        background: #e0f2fe;
+        color: #0ea5e9;
+    }
+
+    .task-summary-card.green .summary-icon {
+        background: #dcfce7;
+        color: #16a34a;
+    }
+
+    .task-summary-card.red .summary-icon {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .task-summary-card span {
+        display: block;
+        font-size: 10px;
+        font-weight: 900;
+        color: #667085;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .task-summary-card strong {
+        display: block;
+        margin-top: 3px;
+        font-size: 20px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .task-summary-card small {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #667085;
+    }
+
+    .premium-filter-panel {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        padding: 14px;
+        margin-bottom: 12px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
+    }
+
+    .filter-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 12px;
+    }
+
+        .filter-title-row h4 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+        .filter-title-row p {
+            margin: 3px 0 0;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #667085;
+        }
+
+    .premium-filter-grid {
+        display: grid;
+        grid-template-columns: 210px 250px minmax(280px, 1fr) 150px;
+        gap: 12px;
+        align-items: end;
+    }
+
+    .filter-field label {
+        display: block;
+        font-size: 10.5px;
+        font-weight: 900;
+        color: #344054;
+        margin-bottom: 5px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .filter-control,
+    .filter-control.e-control,
+    .filter-control .e-control,
+    .filter-control.e-input-group {
+        width: 100% !important;
+    }
+
+    .apply-filter-btn,
+    .clear-filter-btn {
+        height: 34px;
+        border: 0;
+        border-radius: 9px;
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+    }
+
+    .apply-filter-btn {
+        width: 100%;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+    }
+
+    .clear-filter-btn {
+        min-width: 78px;
+        background: #f2f4f7;
+        color: #344054;
+    }
+
+        .clear-filter-btn:hover {
+            background: #e5e7eb;
+        }
+
+    .apply-filter-btn:hover,
+    .premium-refresh-btn:hover {
+        filter: brightness(0.96);
+    }
+
+    .resource-themed-grid {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        padding: 10px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
+    }
+
+    @@media (max-width: 1100px) {
+        .task-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .premium-filter-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .filter-action-field {
+            grid-column: span 2;
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 0.2rem !important;
+            padding-right: 0.2rem !important;
+        }
+    }
+    /* =========================================================
+       VISUAL TASK OPERATIONS UI - SCREENSHOT STYLE
+       ========================================================= */
+
+    .visual-page-header {
+        min-height: 74px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.045);
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .visual-page-header.approval-header {
+            background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%);
+        }
+
+    .visual-title-block {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .visual-title-icon {
+        width: 48px;
+        height: 48px;
+        min-width: 48px;
+        border-radius: 13px;
+        background: linear-gradient(135deg, var(--sh-table-bg-color, #7c3aed), #4f46e5);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 12px 26px rgba(124, 58, 237, 0.24);
+    }
+
+        .visual-title-icon.approval {
+            background: linear-gradient(135deg, #7c3aed, #4c1d95);
+        }
+
+    .visual-kicker {
+        font-size: 10px;
+        font-weight: 950;
+        color: var(--sh-table-bg-color, #7c3aed);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-bottom: 2px;
+    }
+
+    .visual-title-block h2 {
+        margin: 0;
+        color: #0f172a;
+        font-size: 21px;
+        line-height: 1.05;
+        font-weight: 950;
+    }
+
+    .visual-title-block p {
+        margin: 5px 0 0;
+        color: #475569;
+        font-size: 12px;
+        line-height: 1.25;
+        font-weight: 750;
+    }
+
+    .visual-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .visual-refresh-btn {
+        height: 36px;
+        min-width: 104px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        padding: 0 15px;
+        font-size: 12px;
+        font-weight: 950;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        box-shadow: 0 12px 24px rgba(124, 58, 237, 0.22);
+    }
+
+    .visual-icon-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        border: 1px solid #ddd6fe;
+        background: #ffffff;
+        color: #4c1d95;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pending-pill {
+        height: 30px;
+        border-radius: 999px;
+        border: 1px solid #fed7aa;
+        background: #fff7ed;
+        color: #ea580c;
+        padding: 0 12px;
+        font-size: 11px;
+        font-weight: 950;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .visual-metrics-row {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .visual-metric-card {
+        min-height: 96px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.045);
+        padding: 15px;
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        align-items: center;
+        gap: 13px;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .visual-metric-card::after {
+            content: "";
+            position: absolute;
+            right: -35px;
+            top: -38px;
+            width: 112px;
+            height: 112px;
+            border-radius: 999px;
+            opacity: 0.16;
+            background: #7c3aed;
+        }
+
+        .visual-metric-card.attention {
+            border-color: #fed7aa;
+        }
+
+            .visual-metric-card.attention::after {
+                background: #ef4444;
+            }
+
+    .visual-metric-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1;
+    }
+
+        .visual-metric-icon.purple {
+            background: #f3e8ff;
+            color: #7c3aed;
+        }
+
+        .visual-metric-icon.orange {
+            background: #fff7ed;
+            color: #f97316;
+        }
+
+        .visual-metric-icon.blue {
+            background: #e0f2fe;
+            color: #0284c7;
+        }
+
+        .visual-metric-icon.green {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+
+        .visual-metric-icon.red,
+        .visual-metric-icon.red-soft {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+    .visual-metric-body {
+        min-width: 0;
+        z-index: 1;
+    }
+
+        .visual-metric-body span {
+            display: block;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 950;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+        }
+
+        .visual-metric-body strong {
+            display: block;
+            margin-top: 4px;
+            color: #0f172a;
+            font-size: 22px;
+            line-height: 1;
+            font-weight: 950;
+        }
+
+        .visual-metric-body small {
+            display: block;
+            margin-top: 6px;
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+    .progress-card {
+        grid-template-columns: 62px minmax(0, 1fr);
+    }
+
+    .visual-progress-ring {
+        width: 58px;
+        height: 58px;
+        border-radius: 999px;
+        background: radial-gradient(circle at center, #ffffff 55%, transparent 57%), conic-gradient(var(--sh-table-bg-color, #7c3aed) 0deg, var(--sh-table-bg-color, #7c3aed) 220deg, #ede9fe 221deg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 950;
+        z-index: 1;
+    }
+
+    .mini-progress-bars {
+        display: flex;
+        gap: 7px;
+        align-items: end;
+        margin-top: 9px;
+        height: 22px;
+    }
+
+        .mini-progress-bars i {
+            width: 4px;
+            border-radius: 999px;
+            background: var(--sh-table-bg-color, #7c3aed);
+            opacity: 0.75;
+        }
+
+            .mini-progress-bars i:nth-child(1) {
+                height: 9px;
+            }
+
+            .mini-progress-bars i:nth-child(2) {
+                height: 15px;
+                opacity: .45;
+            }
+
+            .mini-progress-bars i:nth-child(3) {
+                height: 20px;
+            }
+
+            .mini-progress-bars i:nth-child(4) {
+                height: 11px;
+                opacity: .55;
+            }
+
+            .mini-progress-bars i:nth-child(5) {
+                height: 17px;
+                opacity: .65;
+            }
+
+            .mini-progress-bars i:nth-child(6) {
+                height: 13px;
+            }
+
+    .visual-filter-row {
+        min-height: 54px;
+        border-radius: 14px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.035);
+        padding: 10px;
+        margin-bottom: 12px;
+        display: grid;
+        grid-template-columns: auto minmax(260px, 1fr) 240px 155px 126px 60px;
+        gap: 10px;
+        align-items: center;
+        overflow: visible;
+    }
+
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: auto minmax(260px, 1fr) 240px 160px 160px 126px 60px;
+        }
+
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: auto minmax(260px, 1fr) 240px 160px 160px 126px 60px;
+        }
+
+    .visual-status-tabs {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border-radius: 11px;
+        background: #f8fafc;
+        padding: 4px;
+    }
+
+    .visual-status-tab {
+        height: 30px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: #334155;
+        padding: 0 13px;
+        font-size: 11px;
+        font-weight: 950;
+        cursor: pointer;
+        position: relative;
+        white-space: nowrap;
+    }
+
+        .visual-status-tab.active {
+            background: var(--sh-table-bg-color, #7c3aed);
+            color: var(--sh-fore-color, #ffffff);
+            box-shadow: 0 8px 18px rgba(124, 58, 237, 0.20);
+        }
+
+    .tab-alert-badge {
+        margin-left: 6px;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .visual-sync-input,
+    .visual-sync-input.e-control,
+    .visual-sync-input .e-control,
+    .visual-sync-input.e-input-group,
+    .visual-sync-input.e-control-wrapper {
+        width: 100% !important;
+    }
+
+    .visual-filter-row .e-input-group,
+    .visual-filter-row .e-control-wrapper {
+        min-height: 34px !important;
+        height: 34px !important;
+        border-radius: 9px !important;
+    }
+
+    .visual-apply-btn {
+        height: 34px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        padding: 0 13px;
+        font-size: 12px;
+        font-weight: 950;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        white-space: nowrap;
+    }
+
+    .visual-clear-link {
+        height: 34px;
+        border: 0;
+        background: transparent;
+        color: var(--sh-table-bg-color, #7c3aed);
+        font-size: 12px;
+        font-weight: 950;
+        cursor: pointer;
+    }
+
+    .visual-refresh-btn:hover,
+    .visual-apply-btn:hover {
+        filter: brightness(0.96);
+    }
+
+    .visual-icon-btn:hover,
+    .visual-clear-link:hover {
+        background: #f8fafc;
+    }
+
+    /* Keep the grid like the screenshot */
+    .resource-themed-grid {
+        border-radius: 16px !important;
+        background: #ffffff !important;
+        border: 1px solid #e5e7eb !important;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.035) !important;
+        padding: 10px !important;
+    }
+
+        .resource-themed-grid .e-grid {
+            border-radius: 12px !important;
+            overflow: hidden !important;
+        }
+
+            .resource-themed-grid .e-grid .e-headercell {
+                height: 32px !important;
+                background: var(--sh-table-bg-color, #7c3aed) !important;
+                color: var(--sh-fore-color, #ffffff) !important;
+                font-size: 12px !important;
+                font-weight: 900 !important;
+                padding: 4px 8px !important;
+            }
+
+            .resource-themed-grid .e-grid .e-headercelldiv {
+                color: var(--sh-fore-color, #ffffff) !important;
+                font-weight: 900 !important;
+            }
+
+            .resource-themed-grid .e-grid .e-rowcell,
+            .resource-themed-grid .e-grid .e-emptyrow {
+                height: 32px !important;
+                min-height: 32px !important;
+                padding: 4px 8px !important;
+                font-size: 12px !important;
+            }
+    /* =========================================================
+       SYNCFUSION FILTER POPUP WIDTH FIX
+       Prevent dropdown/calendar popups from stretching
+       ========================================================= */
+
+    .visual-date-box {
+        width: 240px !important;
+        min-width: 240px !important;
+        max-width: 240px !important;
+    }
+
+    .visual-priority-box {
+        width: 155px !important;
+        min-width: 155px !important;
+        max-width: 155px !important;
+    }
+
+    .visual-requester-box,
+    .visual-workflow-box {
+        width: 160px !important;
+        min-width: 160px !important;
+        max-width: 160px !important;
+    }
+
+    .visual-sync-input,
+    .visual-sync-input.e-control,
+    .visual-sync-input .e-control,
+    .visual-sync-input.e-input-group,
+    .visual-sync-input.e-control-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .visual-priority-ddl,
+    .visual-priority-ddl.e-control,
+    .visual-priority-ddl.e-input-group,
+    .visual-priority-ddl.e-control-wrapper {
+        width: 155px !important;
+        max-width: 155px !important;
+    }
+
+    .visual-requester-ddl,
+    .visual-workflow-ddl,
+    .visual-requester-ddl.e-control,
+    .visual-workflow-ddl.e-control,
+    .visual-requester-ddl.e-input-group,
+    .visual-workflow-ddl.e-input-group,
+    .visual-requester-ddl.e-control-wrapper,
+    .visual-workflow-ddl.e-control-wrapper {
+        width: 160px !important;
+        max-width: 160px !important;
+    }
+
+    .visual-date-range-picker,
+    .visual-date-range-picker.e-control,
+    .visual-date-range-picker.e-input-group,
+    .visual-date-range-picker.e-control-wrapper {
+        width: 240px !important;
+        max-width: 240px !important;
+    }
+
+    .e-dropdownbase.e-popup.visual-priority-ddl,
+    .e-dropdownbase.e-popup.visual-requester-ddl,
+    .e-dropdownbase.e-popup.visual-workflow-ddl {
+        width: auto !important;
+        min-width: unset !important;
+        max-width: unset !important;
+    }
+
+    .e-popup.e-ddl.e-lib.e-control.e-popup-open {
+        max-width: 260px !important;
+    }
+
+    .e-dropdownbase.e-popup {
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18) !important;
+        border-radius: 10px !important;
+        overflow: hidden !important;
+    }
+
+        .e-dropdownbase.e-popup .e-list-item {
+            min-height: 34px !important;
+            line-height: 34px !important;
+            font-size: 12px !important;
+        }
+
+    /* Date range popup: keep it compact like your Tasks page */
+    .e-daterangepicker.e-popup,
+    .e-date-range-wrapper.e-popup {
+        width: 500px !important;
+        max-width: 500px !important;
+        min-width: 500px !important;
+        border-radius: 10px !important;
+        overflow: hidden !important;
+        box-shadow: 0 22px 55px rgba(15, 23, 42, 0.22) !important;
+    }
+
+        .e-daterangepicker.e-popup .e-calendar,
+        .e-date-range-wrapper.e-popup .e-calendar {
+            width: 245px !important;
+            max-width: 245px !important;
+        }
+
+        .e-daterangepicker.e-popup .e-footer,
+        .e-date-range-wrapper.e-popup .e-footer {
+            padding: 10px !important;
+        }
+
+    @@media (max-width: 1350px) {
+        .visual-metrics-row {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .visual-filter-row,
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .visual-status-tabs {
+            overflow-x: auto;
+        }
+    }
+
+    @@media (max-width: 850px) {
+        .visual-page-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .visual-header-actions {
+            width: 100%;
+            justify-content: space-between;
+        }
+
+        .visual-metrics-row {
+            grid-template-columns: 1fr;
+        }
+
+        .visual-filter-row,
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>

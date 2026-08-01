@@ -1,572 +1,935 @@
 ﻿@page "/Projects"
-@using Syncfusion.Blazor
-@using Syncfusion.Blazor.Layouts
-@using Syncfusion.Blazor.Buttons
-@using Syncfusion.Blazor.Charts
-@using Syncfusion.Blazor.Grids
-@using Syncfusion.Blazor.Calendars
-@using Syncfusion.Blazor.Cards
-@using Syncfusion.Blazor.DropDowns
-@using SmartHouse.Pages.Projectinitialization.Projects
-@using Syncfusion.Blazor.Lists
-@using Syncfusion.Blazor.Navigations
-@using Syncfusion.Blazor.Popups
-@using Syncfusion.Blazor.Inputs
-@using Syncfusion.Blazor.RichTextEditor
-@using Syncfusion.Blazor.DataForm
 @using System.ComponentModel.DataAnnotations
-@using MudBlazor
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@using MudBlazor
+@using SmartHouse.Pages.Projectinitialization.Projects.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
 @using Syncfusion.Blazor.Notifications
-@using System.Collections.Generic
+@using Syncfusion.Blazor.Popups
+@using SmartHouse.Pages.Projectinitialization.Projects
+
 @inject NavigationManager NavigationManager
 @inject ProjectRepository projectrepository
-@inject ISnackbar Snackbar
 @inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<div class="projects-page">
+
+    <MudTabs Rounded="true"
+             Elevation="0"
+             PanelClass="projects-tab-panel"
+             Class="projects-tabs">
+
+        <MudTabPanel Icon="@Icons.Material.Filled.List" Style="text-transform: capitalize;" Text="Projects">
 
 
-<div class="control-section" CellSpacing="@Spacing" CellAspectRatio="@Ratio"><div>
-  <SfCard>
-    <CardHeader Title="Projects" /><CardContent>                       
-        <div class="button-section">
-            <div id="button-control" class="flex-container">
-                <div class="button-group"></div>
-                <div class="right-group">
-                    <SfDateRangePicker TValue="DateTime?" 
-                        @bind-StartDate="dateRangeStart" @bind-EndDate="dateRangeEnd" 
-                        Placeholder="Filter with Date Range"
-                        FullScreen="false"
-                        CssClass="datepicker"
-                        ShowClearButton="true">
-                        <DateRangePickerEvents TValue="DateTime?" ValueChange="RangeSelectHandler"></DateRangePickerEvents>
-                    </SfDateRangePicker>
+            <div class="projects-toolbar-row">
+                <div class="projects-toolbar-left">
 
-                    <select @onchange="@(e => OnProjectStatusChange(e.Value.ToString()))">
-                        <option value="Active">Active Projects</option>
-                        <option value="Inactive">Inactive Projects</option>
-                        <option value="All Projects">All Projects</option>
-                    </select> 
+                    <div class="toolbar-filter-item status-filter">
+                        <label class="toolbar-label">Project Status</label>
+
+                        <MudSelect T="string"
+                                   Value="@selectedStatus"
+                                   ValueChanged="OnProjectStatusChanged"
+                                   Variant="Variant.Outlined"
+                                   Dense="true"
+                                   Margin="Margin.Dense"
+                                   Class="toolbar-control project-status-select">
+                            <MudSelectItem Value='@("Active")'>Active Projects</MudSelectItem>
+                            <MudSelectItem Value='@("Inactive")'>Inactive Projects</MudSelectItem>
+                            <MudSelectItem Value='@("All Projects")'>All Projects</MudSelectItem>
+                        </MudSelect>
+                    </div>
+
+                    <div class="toolbar-filter-item date-filter">
+                        <label class="toolbar-label">Date Range</label>
+
+                        <SfDateRangePicker TValue="DateTime ?"
+                                           @bind-StartDate="dateRangeStart"
+                                           @bind-EndDate="dateRangeEnd"
+                                           Placeholder="Filter with Date Range"
+                                           ShowClearButton="true"
+                                           CssClass="toolbar-daterange">
+                            <DateRangePickerEvents TValue="DateTime ?"
+                                                   ValueChange="RangeSelectHandler" />
+                        </SfDateRangePicker>
+                    </div>
+
+                    <div class="toolbar-filter-item search-filter">
+                        <label class="toolbar-label">Search</label>
+
+                        <MudTextField T="string"
+                                      Value="@searchText"
+                                      ValueChanged="OnSearchChanged"
+                                      Placeholder="Search by ID, name, location, or status"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Immediate="true"
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      Clearable="true"
+                                      Class="toolbar-control project-search-input" />
+                    </div>
+
+                </div>
+
+                <div class="projects-toolbar-right">
+                    @* <MudButton Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="NavigateToNewProject"
+                               Class="pm-primary-button">
+                        Add
+                    </MudButton> *@
+                  <SfButton CssClass="pm-primary-button"
+                      IconCss="e-icons e-plus"
+                      Content="ADD"
+                      OnClick="@(() => _showProjectDialog = true)" />
+
+                        <ProjectCreateDialog @bind-Visible="_showProjectDialog"
+                                             OnSaved="LoadProjectsAsync" />
                 </div>
             </div>
-        </div>
-    </CardContent>
-</SfCard>
+            <div class="resource-themed-grid">
+
+            <SfGrid @ref="ProjectsGrid"
+                    TValue="ProjectModel"
+                    DataSource="@projectmodel"
+                    AllowExcelExport="true"
+                    AllowPdfExport="true"
+                    AllowResizing="true"
+                    AllowSorting="true"
+                    EnableHover="true"
+                    AllowPaging="true"
+                    GridLines="GridLine.Both"
+                    Height="@ScreenHeight"
+                    Width="100%">
+
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ProjectModel.ProjectId)"
+                                    HeaderText="Project ID"
+                                    Width="110"
+                                    TextAlign="TextAlign.Center" />
+
+                        <GridColumn Field="@nameof(ProjectModel.ProjectName)"
+                                    HeaderText="Project Name"
+                                    Width="220"
+                                    TextAlign="TextAlign.Left">
+                            <Template>
+                                @{
+                                    var project = context as ProjectModel;
+                                }
+                                <div class="project-name-cell">@project?.ProjectName</div>
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn Field="@nameof(ProjectModel.StartDate)"
+                                    HeaderText="Start Date"
+                                    Width="140"
+                                    TextAlign="TextAlign.Left"
+                                    Format="dd-MM-yyyy" />
+
+                        <GridColumn Field="@nameof(ProjectModel.EndDate)"
+                                    HeaderText="End Date"
+                                    Width="140"
+                                    TextAlign="TextAlign.Left"
+                                    Format="dd-MM-yyyy" />
+
+                        <GridColumn Field="@nameof(ProjectModel.Location)"
+                                    HeaderText="Location"
+                                    Width="180"
+                                    TextAlign="TextAlign.Left" />
+
+                        <GridColumn Field="@nameof(ProjectModel.Status)"
+                                    HeaderText="Status"
+                                    Width="140"
+                                    TextAlign="TextAlign.Left">
+                            <Template>
+                                @{
+                                    var project = context as ProjectModel;
+                                }
+
+                                @if (project?.Status == "Active")
+                                {
+                                    <div class="status-chip status-chip-active">Active</div>
+                                }
+                                else
+                                {
+                                    <div class="status-chip status-chip-inactive">Inactive</div>
+                                }
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn Field="@nameof(ProjectModel.Progress)"
+                                    HeaderText="Progress"
+                                    Width="180"
+                                    TextAlign="TextAlign.Left">
+                            <Template>
+                                @{
+                                    var project = context as ProjectModel;
+                                }
+
+                                @if (project is not null)
+                                {
+                                    <div class="progress-cell">
+                                        <div class="progress-track">
+                                            <div class="@(project.Status == "Active" ? "progress-fill-active" : "progress-fill-inactive")"
+                                                 style="width:@($"{project.Progress}%")">
+                                            </div>
+                                        </div>
+                                        <span class="progress-text">@project.Progress.ToString("0.00")%</span>
+                                    </div>
+                                }
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn HeaderText="Actions"
+                                    Width="110"
+                                    AllowSorting="false"
+                                    TextAlign="TextAlign.Center">
+                            <Template>
+                                @{
+                                    var project = context as ProjectModel;
+                                }
+
+                                @if (project is not null)
+                                {
+                                    <div class="actions-cell">
+                                        <MudMenu Dense="true"
+                                                 Icon="@Icons.Material.Filled.MoreVert"
+                                                 AnchorOrigin="Origin.BottomCenter"
+                                                 TransformOrigin="Origin.TopCenter">
+                                            <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                         OnClick="@(() => OpenEditDialog(project))">
+                                                Edit
+                                            </MudMenuItem>
+                                            <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                                         OnClick="@(() => OpenDeleteDialog(project))">
+                                                Delete
+                                            </MudMenuItem>
+                                        </MudMenu>
+                                    </div>
+                                }
+                            </Template>
+                        </GridColumn>
+                    </GridColumns>
+                </SfGrid>
+            </div>
+
+        </MudTabPanel>
+    </MudTabs>
 </div>
 
-<SfGrid CssClass="datagrid e-rowcell" TValue="ProjectModel" DataSource="@projectmodel"
-        Toolbar="@(new List<string>() {"Add","Edit" ,"Delete","ExcelExport", "CsvExport", "PdfExport", "Search" })"
-        AllowExcelExport="true" AllowPdfExport="true" AllowResizing="true" AllowSorting="true"
-        EnableHover="false" AllowPaging="false" Height="@ScreenHeight" Width="100%" RowHeight="37"
-        >
-    <GridEvents OnToolbarClick="ToolbarClickHandler" TValue="ProjectModel" RowSelected="RowSelectHandler"></GridEvents>
-    <GridEditSettings AllowEditOnDblClick="false" AllowAdding="true" AllowEditing="true" AllowDeleting="true" Mode="@EditMode.Dialog" Dialog="DialogParams"></GridEditSettings>
-        <GridColumns>
-        <GridColumn Field="@nameof(ProjectModel.ProjectId)" HeaderText="Project ID" Width="80" TextAlign="@TextAlign.Left"></GridColumn>
-        <GridColumn Field="@nameof(ProjectModel.ProjectName)" HeaderText="Project Name" Width="180" TextAlign="@TextAlign.Left">
-            <Template>
-                @{
-                    var projectname = (context as ProjectModel);
-                    <div class="normalRes">
-                        <div class='category-text'>@projectname.ProjectName</div>
-                    </div>
-                }
-            </Template>
-        </GridColumn>
-<GridColumn Field="@nameof(ProjectModel.StartDate)" HeaderText="Start Date" Width="60" TextAlign="TextAlign.Left" Format="dd-MM-yyyy">
-    <EditTemplate>
-        @* Cast context to ProjectModel *@
-        @if (context is ProjectModel project)
-        {
-            <InputDate @bind-Value="project.StartDate" />
-        }
-    </EditTemplate>
-</GridColumn>
-
-<GridColumn Field="@nameof(ProjectModel.EndDate)" HeaderText="End Date" Width="60" TextAlign="TextAlign.Left" Format="dd-MM-yyyy">
-    <EditTemplate>
-        @* Cast context to ProjectModel *@
-        @if (context is ProjectModel project)
-        {
-            <InputDate @bind-Value="project.EndDate" />
-        }
-    </EditTemplate>
-</GridColumn>
-
-            <GridColumn Field="@nameof(ProjectModel.Location)" HeaderText="Location" Width="100" TextAlign="@TextAlign.Left"></GridColumn>
-            <GridColumn Field="@nameof(ProjectModel.Status)" HeaderText="Status" Width="80" TextAlign="@TextAlign.Left">
-                <Template>
-                    @{
-                        var status = (context as ProjectModel);
-                        if (status.Status == "Active")
-                        {
-                            <div class="statustemp e-activecolor">
-                                <span class="e-activecolor">@status.Status</span>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="statustemp e-inactivecolor">
-                                <span class="e-inactivecolor">@status.Status</span>
-                            </div>
-                        }
-                    }
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(ProjectModel.Progress)" HeaderText="Progress" Width="100" TextAlign="@TextAlign.Left">
-                <Template>
-                    @{
-                        var progress = (context as ProjectModel);
-                        @if (progress.Status == "Active")
-                        {
-                            <div id="myProgress" class="pbar" style="height: 10px; line-height: 20px;">
-                                <div id="myBar" style="width:@progress.Progress%" class="bar">
-                                    <div id="label" class="barlabel">@progress.Progress.ToString("0.00")%</div>
-                                </div>
-                            </div>
-                        }
-                        @if (progress.Status == "Inactive")
-                        {
-                            <div id="myProgress" class="pbar" style="height: 10px; line-height: 20px;">
-                                <div id="myBar" style="width:@progress.Progress%" class="barprogressdisable">
-                                    <div id="label" class="barlabelprogressdisable">@progress.Progress%</div>
-                                </div>
-                            </div>
-                        }
-                    }
-                </Template>
-            </GridColumn>
-        </GridColumns>
-    </SfGrid>
-</div>
-
-        <SfDialog Visible="@isDialogVisible" IsModal="true" Width="550px" Height="380px" ShowCloseIcon="true" Header="Edit Project" CssClass="custom-dialog" AllowDragging="true"> 
-            <DialogEvents OnClose="@OnDialogClose" ></DialogEvents>
-        <DialogContent>
-            <div class="form-placeholder">
-            <EditForm Model="@selectedProject" OnValidSubmit="@OnDialogSave" >
+<SfDialog Visible="@isEditDialogVisible"
+          IsModal="true"
+          Width="600px"
+          ShowCloseIcon="true"
+          Header="Edit Project"
+          CssClass="custom-dialog"
+          AllowDragging="true">
+    <DialogEvents OnClose="@OnEditDialogClose" />
+        <div class="dialog-form-wrapper">
+            <EditForm Model="@editProjectModel" OnValidSubmit="@SaveEditedProjectAsync">
                 <DataAnnotationsValidator />
-                <!-- Edit form fields -->
-                <div class="form-horizontal">
-                <div class="form-group row mb-3">
-                    <div class="col">
-                    <label for="ProjectName">Project Name</label>
-                    <InputText id="ProjectName" class="form-control" @bind-Value="selectedProject.ProjectName" />
-                </div>
-                </div>
-                <div class="form-group row mb-3">
-                <div class="col">
-                    <label for="StartDate">Start Date</label>
-                    <SfDatePicker TValue="DateTime?" @bind-Value="selectedProject.StartDate">
-                         <DatePickerEvents TValue="DateTime?" ValueChange="ValidateBaselineDates"></DatePickerEvents>
-                    </SfDatePicker>                   
-                </div>
-                <div class="col">
-                    <label for="EndDate">End Date</label>
-                     <SfDatePicker TValue="DateTime?" @bind-Value="selectedProject.EndDate">
-                         <DatePickerEvents TValue="DateTime?" ValueChange="ValidateBaselineDates"></DatePickerEvents>
-                    </SfDatePicker> 
-                </div>
-                </div>
-                <div class="form-group row mb-3">
-                     <div class="col">
-                    <label for="Location">Location</label>
-                    <InputText id="Location" class="form-control" @bind-Value="selectedProject.Location" />
-                </div>
-                     <div class="col">
-                       <label class="bold-label">Status</label> 
-                       <SfDropDownList TItem="string" TValue="string" Placeholder="Select Project Status" @bind-Value="@selectedProject.Status" DataSource="@projectstatus"></SfDropDownList>
-                </div>
-                </div>
+
+                <div class="edit-form-grid">
+                    <div class="edit-form-field full-width">
+                        <label for="ProjectName">Project Name</label>
+                        <InputText id="ProjectName"
+                                   class="form-control"
+                                   @bind-Value="editProjectModel.ProjectName" />
+                    </div>
+
+                    <div class="edit-form-field">
+                        <label for="StartDate">Start Date</label>
+                        <SfDatePicker TValue="DateTime?"
+                                      @bind-Value="editProjectModel.StartDate">
+                            <DatePickerEvents TValue="DateTime?"
+                                              ValueChange="ValidateBaselineDates" />
+                        </SfDatePicker>
+                    </div>
+
+                    <div class="edit-form-field">
+                        <label for="EndDate">End Date</label>
+                        <SfDatePicker TValue="DateTime?"
+                                      @bind-Value="editProjectModel.EndDate">
+                            <DatePickerEvents TValue="DateTime?"
+                                              ValueChange="ValidateBaselineDates" />
+                        </SfDatePicker>
+                    </div>
+
+                    <div class="edit-form-field">
+                        <label for="Location">Location</label>
+                        <InputText id="Location"
+                                   class="form-control"
+                                   @bind-Value="editProjectModel.Location" />
+                    </div>
+
+                    <div class="edit-form-field">
+                        <label for="Status">Status</label>
+                        <SfDropDownList TItem="string"
+                                        TValue="string"
+                                        Placeholder="Select Project Status"
+                                        @bind-Value="editProjectModel.Status"
+                                        DataSource="@projectStatusOptions" />
+                    </div>
                 </div>
             </EditForm>
-            </div>
-        </DialogContent>
-        <DialogFooter>
-            <div class="dialog-button-container">
-        <SfButton @onclick="OnDialogSave" CssClass="e-primary mx-2">Save</SfButton>
-        <SfButton @onclick="OnDialogCancel" CssClass="e-primary2 mx-2">Cancel</SfButton>
         </div>
-        </DialogFooter>        
-    </SfDialog>
 
-    <div class="col-lg-4 control-section">
-     <SfToast @ref="ToastObj" ID="toast_type">
-        <ToastPosition X="@ToastPosition"></ToastPosition>
-     </SfToast>
-    </div>
+        <div class="dialog-footer-actions">
+            <SfButton CssClass="e-primary" @onclick="SaveEditedProjectAsync">Save</SfButton>
+            <SfButton CssClass="e-danger" @onclick="CloseEditDialog">Cancel</SfButton>
+        </div>
+</SfDialog>
+
+<SfDialog Visible="@isDeleteDialogVisible"
+          IsModal="true"
+          Width="420px"
+          ShowCloseIcon="true"
+          Header="Confirm Delete"
+          CssClass="delete-confirm-dialog"
+          AllowDragging="false">
+    <DialogEvents OnClose="@CloseDeleteDialog" />
+        <div class="delete-dialog-content">
+            <MudIcon Icon="@Icons.Material.Filled.WarningAmber"
+                     Size="Size.Large"
+                     Color="Color.Warning" />
+
+            <div class="delete-dialog-text">
+                <MudText Typo="Typo.subtitle1">
+                    Are you sure you want to delete this project?
+                </MudText>
+
+                @if (projectPendingDelete is not null)
+                {
+                    <MudText Typo="Typo.body2" Class="delete-project-name">
+                        <strong>@projectPendingDelete.ProjectName</strong>
+                    </MudText>
+                }
+            </div>
+        </div>
+
+        <div class="dialog-footer-actions">
+            <SfButton CssClass="e-danger" @onclick="ConfirmDeleteAsync">Confirm Delete</SfButton>
+            <SfButton CssClass="e-secondary" @onclick="CloseDeleteDialog">Cancel</SfButton>
+        </div>
+</SfDialog>
+
+<div class="col-lg-4 control-section">
+    <SfToast @ref="ToastObj" ID="toast_type">
+        <ToastPosition X="@ToastPosition" />
+    </SfToast>
+</div>
+
+
+<style>
+    .projects-tabs {
+        background: transparent;
+        margin-top: 1rem;
+    }
+
+    .projects-tab-panel {
+        padding-top: 8px;
+    }
+
+    .projects-toolbar-card,
+    .projects-grid-card {
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .projects-toolbar-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        margin: 10px 0 18px;
+        width: 100%;
+    }
+
+    .projects-toolbar-left {
+        display: grid;
+        grid-template-columns: 260px 300px minmax(360px, 1fr);
+        gap: 14px;
+        flex: 1;
+        align-items: flex-end;
+    }
+
+    .toolbar-filter-item {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .status-filter,
+    .date-filter,
+    .search-filter {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .toolbar-label {
+        font-size: 13px;
+        font-weight: 800;
+        color: #334155;
+        line-height: 1;
+        margin: 0;
+        margin-left: 0.7rem;
+    }
+
+    .toolbar-control,
+    .toolbar-daterange {
+        width: 100%;
+        background: #ffffff;
+    }
+
+    .projects-toolbar-right {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        padding-bottom: 1px;
+        margin-bottom: 0;
+    }
+
+    .projects-add-button {
+        height: 36px !important;
+        min-width: 92px !important;
+        border-radius: 6px !important;
+        font-weight: 900 !important;
+        text-transform: uppercase;
+    }
+
+    .projects-toolbar-row .mud-input-control {
+        margin: 0 !important;
+        width: 100% !important;
+    }
+
+    .projects-toolbar-row .mud-input {
+        height: 36px !important;
+        min-height: 36px !important;
+        font-size: 14px !important;
+        align-items: center !important;
+    }
+
+    .projects-toolbar-row .mud-input-slot {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+
+    .projects-toolbar-row .mud-input-adornment {
+        height: 36px !important;
+        display: flex !important;
+        align-items: center !important;
+    }
+
+    .projects-toolbar-row .toolbar-daterange.e-input-group,
+    .projects-toolbar-row .toolbar-daterange .e-input-group {
+        height: 36px !important;
+        min-height: 36px !important;
+        border-radius: 6px !important;
+        width: 100% !important;
+    }
+
+    .projects-toolbar-row .toolbar-daterange input.e-input {
+        height: 34px !important;
+        min-height: 34px !important;
+        font-size: 14px !important;
+    }
+
+    .projects-toolbar-row .toolbar-daterange .e-input-group-icon {
+        min-height: 34px !important;
+        height: 34px !important;
+    }
+
+    .projects-grid-card {
+        margin-top: 6px;
+        padding: 12px;
+    }
+
+    .projects-grid .e-gridheader {
+        border-top: 1px solid #e5e7eb;
+        border-radius: 8px 8px 0 0;
+    }
+
+    .projects-grid .e-gridcontent {
+        border-top: none;
+    }
+
+    .project-name-cell {
+        font-weight: 500;
+        color: #111827;
+        padding-left: 1rem;
+    }
+
+    .status-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .status-chip-active {
+        background-color: #ecfdf3;
+        color: #027a48;
+    }
+
+    .status-chip-inactive {
+        background-color: #fef3f2;
+        color: #b42318;
+    }
+
+    .progress-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .progress-track {
+        width: 100px;
+        height: 10px;
+        background: #eaecf0;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .progress-fill-active,
+    .progress-fill-inactive {
+        height: 100%;
+        border-radius: 999px;
+    }
+
+    .progress-fill-active {
+        background: #22c55e;
+    }
+
+    .progress-fill-inactive {
+        background: #ef4444;
+    }
+
+    .progress-text {
+        font-size: 12px;
+        font-weight: 700;
+        color: #344054;
+        min-width: 55px;
+    }
+
+    .actions-cell {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .dialog-form-wrapper {
+        padding: 4px 2px;
+    }
+
+    .edit-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 20px;
+    }
+
+    .edit-form-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+        .edit-form-field.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .edit-form-field label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #344054;
+        }
+
+    .form-control {
+        width: 100%;
+        min-height: 38px;
+        border: 1px solid #d0d5dd;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 14px;
+    }
+
+    .dialog-footer-actions {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .delete-dialog-content {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 0;
+    }
+
+    .delete-dialog-text {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .delete-project-name {
+        color: #475467;
+    }
+
+    .pm-primary-button {
+        min-width: 90px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        text-align: left !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 700 !important;
+        /* line-height: 20px !important; */
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-gridpager {
+        border-top: 1px solid #e5e7eb !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-pager {
+        padding: 0 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+
+    .projects-toolbar-row .mud-input-control {
+        margin: 0 !important;
+        width: 50% !important;
+    }
+
+    .e-daterangepicker.e-popup {
+        border: 1px solid #dee2e6;
+        border-radius: 0;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, .175);
+        max-height: 500px;
+        max-width: 500px;
+        left: 412px;
+    }
+
+    @@media (max-width: 1100px) {
+        .projects-toolbar-row {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .projects-toolbar-left {
+            grid-template-columns: 1fr;
+        }
+
+        .projects-toolbar-right {
+            justify-content: flex-start;
+        }
+    }
+
+    @@media (max-width: 992px) {
+        .edit-form-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw],
+        article[b-f64xr4cdcw] {
+            padding-left: 1.2rem !important;
+            padding-right: 1rem !important;
+        }
+    }
+</style>
 
 @code {
-    SfToast ToastObj;
+    private SfGrid<ProjectModel>? ProjectsGrid;
+    private SfToast? ToastObj;
+
     private string ToastPosition = "Right";
-    private double[] Spacing = new double[] { 15, 15 };
-    private double Ratio = 160 / 100;
-    private bool isDialogVisible = false;
-    private bool isDeleteDialogVisible = false;
-    private ProjectModel selectedProject = new ProjectModel(); // This will hold the selected project
-    private List<ProjectModel> projectmodel;
-    private string selectedProjectStatus = "Active"; // Default value
-    private List<string> projectsts = new List<string> { "All", "Active", "Inactive"};
-    string media = "someValue"; // Declare 'media' variable                              
+    private string ScreenHeight = "600px";
+    private bool _showProjectDialog;
+
+    private bool isEditDialogVisible;
+    private bool isDeleteDialogVisible;
+
+    private List<ProjectModel> allProjects = new();
+    private List<ProjectModel> projectmodel = new();
+
+    private ProjectModel editProjectModel = new();
+    private ProjectModel? projectPendingDelete;
+
     private DateTime? dateRangeStart;
     private DateTime? dateRangeEnd;
-    private string selectedStatus = "All Projects";
-    private IEnumerable<ProjectModel> projects;
-    private DialogSettings DialogParams = new DialogSettings { MinHeight = "400px", Width = "450px" };
-    private List<string> projectstatus = new List<string> { "Active", "Inactive" };
-    private string ScreenHeight = "520px"; // default
 
-    private List<ToastModel> Toast = new List<ToastModel>
+    private string selectedStatus = "Active";
+    private string searchText = string.Empty;
+    private bool _showTaskDialog;
+
+    private readonly List<string> projectStatusOptions = new() { "Active", "Inactive" };
+
+    private readonly List<ToastModel> Toast = new()
     {
-        new ToastModel{ Title = "Warning!", Content="Fill mantatory fields with correct information", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
-        new ToastModel{ Title = "Success!", Content="Submitted successfully.", CssClass="e-toast-success", Icon="e-success toast-icons" },
-        new ToastModel{ Title = "Error!", Content="Start Date cannot be later than End Date", CssClass="e-toast-danger", Icon="e-error toast-icons" },
-        new ToastModel{ Title = "Information!", Content="...............", CssClass="e-toast-info", Icon="e-info toast-icons" }
+        new ToastModel
+        {
+            Title = "Warning!",
+            Content = "Fill mandatory fields with correct information.",
+            CssClass = "e-toast-warning",
+            Icon = "e-warning toast-icons"
+        },
+        new ToastModel
+        {
+            Title = "Success!",
+            Content = "Submitted successfully.",
+            CssClass = "e-toast-success",
+            Icon = "e-success toast-icons"
+        },
+        new ToastModel
+        {
+            Title = "Error!",
+            Content = "Start Date cannot be later than End Date.",
+            CssClass = "e-toast-danger",
+            Icon = "e-error toast-icons"
+        },
+        new ToastModel
+        {
+            Title = "Deleted!",
+            Content = "Project deleted successfully.",
+            CssClass = "e-toast-success",
+            Icon = "e-success toast-icons"
+        }
     };
 
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjectsAsync();
+    }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-        {
-            var height = await JS.InvokeAsync<int>("getViewportHeight");
-            // Subtract header/footer or adjust margin as needed (e.g., 100px buffer)
-            int adjustedHeight = height - 260;
-            ScreenHeight = $"{adjustedHeight}px";
-            StateHasChanged(); // re-render component with new height
-        }
+        if (!firstRender)
+            return;
+
+        var height = await JS.InvokeAsync<int>("getViewportHeight");
+        var adjustedHeight = height - 320;
+        ScreenHeight = $"{adjustedHeight}px";
+        StateHasChanged();
     }
 
-    private async Task ValidateBaselineDates(ChangedEventArgs<DateTime?> args)
+    private async Task LoadProjectsAsync()
     {
-        if (selectedProject.StartDate.HasValue && selectedProject.EndDate.HasValue && selectedProject.StartDate > selectedProject.EndDate)
+        var statusFilter = selectedStatus == "All Projects" ? null : selectedStatus;
+
+        if (dateRangeStart.HasValue && dateRangeEnd.HasValue)
         {
-            await this.ToastObj.ShowAsync(Toast[2]);
-            selectedProject.EndDate = null;
-            StateHasChanged();
-        }      
+            allProjects = (await projectrepository.FetchProjectsAsync(
+                dateRangeStart.Value.ToString("yyyy-MM-dd"),
+                dateRangeEnd.Value.ToString("yyyy-MM-dd"),
+                statusFilter)).ToList();
+        }
+        else
+        {
+            allProjects = (await projectrepository.GetProjectsAsync(statusFilter)).ToList();
+        }
+
+        ApplyClientSideFilters();
     }
 
-    protected override void OnInitialized()
+    private void ApplyClientSideFilters()
     {
+        IEnumerable<ProjectModel> filtered = allProjects;
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            var term = searchText.Trim();
+
+            filtered = filtered.Where(p =>
+                (!string.IsNullOrWhiteSpace(p.ProjectId) && p.ProjectId.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(p.ProjectName) && p.ProjectName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(p.Location) && p.Location.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(p.Status) && p.Status.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        projectmodel = filtered.ToList();
+        StateHasChanged();
     }
 
-    public void ToolbarClickHandler(Syncfusion.Blazor.Navigations.ClickEventArgs args)
+    private async Task OnProjectStatusChanged(string value)
     {
-        if (args.Item.Text == "Add")
-        {
-            // Cancel the Add action to prevent the dialog from opening
-            args.Cancel = true;
-            OnNewClick();
-        }
-        if (args.Item.Text == "Edit")
-        {   
-            args.Cancel = true;
-            OnEditProject();
-        }
-        if (args.Item.Text == "Delete")
-        {   
-            args.Cancel = true;
-            OnDeleteConfirmed();
-        }
+        selectedStatus = value;
+        await LoadProjectsAsync();
     }
 
-
-    private async Task OnProjectStatusChange(string value)
+    private async Task OnSearchChanged(string value)
     {
-        try
-        {
-            if (value == "Active")
-                selectedProjectStatus = "Active";
-            else if (value == "Inactive")
-                selectedProjectStatus = "Inactive";
-            else
-                selectedProjectStatus = null;
-
-            projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList();
-        }
-        catch (Exception ex)
-        {
-        }
-
-        await FetchProjects();
-    }
-
-
-
-    // Method triggered when button is clicked
-    private async Task FetchProjects()
-    {
-        if (dateRangeStart != null && dateRangeEnd != null)
-        {
-            string startDateStr = dateRangeStart.Value.ToString("yyyy-MM-dd");
-            string endDateStr = dateRangeEnd.Value.ToString("yyyy-MM-dd");
-            string status = selectedProjectStatus; 
-            projects = await FetchProjectsAsync(startDateStr, endDateStr, status);
-            projectmodel = projects.ToList();
-            StateHasChanged();
-        }
+        searchText = value ?? string.Empty;
+        ApplyClientSideFilters();
+        await Task.CompletedTask;
     }
 
     private async Task RangeSelectHandler(RangePickerEventArgs<DateTime?> args)
     {
-        // Ensure a valid range is selected
-        if (args.StartDate.HasValue && args.EndDate.HasValue)
-        {
-            // Format the selected dates
-            string startDateStr = args.StartDate.Value.ToString("yyyy-MM-dd");
-            string endDateStr = args.EndDate.Value.ToString("yyyy-MM-dd");
-            // Fetch the projects based on the selected date range and status
-            string status = selectedProjectStatus; 
-            projects = await FetchProjectsAsync(startDateStr, endDateStr, status);
-            projectmodel = projects.ToList();
-            // Trigger UI update
-            StateHasChanged();
-        }
-        else
-        {
-            projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList(); 
-            StateHasChanged();
-        }
+        dateRangeStart = args.StartDate;
+        dateRangeEnd = args.EndDate;
 
-    }
-    // Actual async method to fetch projects from repository
-    private async Task<IEnumerable<ProjectModel>> FetchProjectsAsync(string startDate, string endDate, string status)
-    {
-        return await projectrepository.FetchProjectsAsync(startDate, endDate, status);
+        await LoadProjectsAsync();
     }
 
-    protected override async Task OnInitializedAsync()
+    private void NavigateToNewProject()
     {
-        // Fetch only active projects
-        projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList(); 
-        // Fetch the project list from the database
-    }
-
-    private void OnNewClick()
-    {
-        // Handle the New button click event here
         NavigationManager.NavigateTo("/Newproject");
-        //NavigationManager.NavigateTo("/Calendar");
     }
 
-    // Method to handle Edit button click
-    private async Task OnEditProject()
+    private async Task ExportExcelAsync()
     {
-        if (selectedProject != null && !string.IsNullOrEmpty(selectedProject.ProjectId))
+        // if (ProjectsGrid is not null)
+        //     await ProjectsGrid.ExcelExport();
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        // if (ProjectsGrid is not null)
+        //     await ProjectsGrid.CsvExport();
+    }
+
+    private async Task ExportPdfAsync()
+    {
+        // if (ProjectsGrid is not null)
+        //     await ProjectsGrid.PdfExport();
+    }
+
+    private void OpenEditDialog(ProjectModel project)
+    {
+        editProjectModel = new ProjectModel
         {
-            isDialogVisible = true;  // Show the edit dialog
-            projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList(); 
-            StateHasChanged(); // Ensure UI updates
-        }                  
+            ProjectId = project.ProjectId,
+            ProjectName = project.ProjectName,
+            StartDate = project.StartDate,
+            EndDate = project.EndDate,
+            Location = project.Location,
+            Status = project.Status,
+            Progress = project.Progress
+        };
+
+        isEditDialogVisible = true;
     }
 
-    public void RowSelectHandler(RowSelectEventArgs<ProjectModel> args)
+    private void CloseEditDialog()
     {
-        selectedProject = args.Data;
-        isDialogVisible = false;
+        isEditDialogVisible = false;
+        editProjectModel = new ProjectModel();
     }
 
-    private async Task OnDialogSave()
+    private async Task OnEditDialogClose()
     {
-        if ((string.IsNullOrWhiteSpace(selectedProject.ProjectName))||(string.IsNullOrWhiteSpace(selectedProject.Location))||(selectedProject.StartDate == null || selectedProject.EndDate == null))
+        CloseEditDialog();
+        await LoadProjectsAsync();
+    }
+
+    private async Task SaveEditedProjectAsync()
+    {
+        if (string.IsNullOrWhiteSpace(editProjectModel.ProjectName) ||
+            string.IsNullOrWhiteSpace(editProjectModel.Location) ||
+            editProjectModel.StartDate is null ||
+            editProjectModel.EndDate is null)
         {
-            await this.ToastObj.ShowAsync(Toast[0]);
+            if (ToastObj is not null)
+                await ToastObj.ShowAsync(Toast[0]);
+
+            return;
         }
-        else
+
+        if (editProjectModel.StartDate > editProjectModel.EndDate)
         {
-         await projectrepository.UpdateProjectAsync(selectedProject);
-         projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList();
-         isDialogVisible = false;
-         StateHasChanged();
+            if (ToastObj is not null)
+                await ToastObj.ShowAsync(Toast[2]);
+
+            return;
+        }
+
+        await projectrepository.UpdateProjectAsync(editProjectModel);
+        isEditDialogVisible = false;
+
+        if (ToastObj is not null)
+            await ToastObj.ShowAsync(Toast[1]);
+
+        await LoadProjectsAsync();
+    }
+
+    private void OpenDeleteDialog(ProjectModel project)
+    {
+        projectPendingDelete = project;
+        isDeleteDialogVisible = true;
+    }
+
+    private void CloseDeleteDialog()
+    {
+        isDeleteDialogVisible = false;
+        projectPendingDelete = null;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (projectPendingDelete is null || string.IsNullOrWhiteSpace(projectPendingDelete.ProjectId))
+            return;
+
+        await projectrepository.DeleteProjectAsync(projectPendingDelete.ProjectId);
+
+        CloseDeleteDialog();
+
+        if (ToastObj is not null)
+            await ToastObj.ShowAsync(Toast[3]);
+
+        await LoadProjectsAsync();
+    }
+
+    private async Task ValidateBaselineDates(ChangedEventArgs<DateTime?> args)
+    {
+        if (editProjectModel.StartDate.HasValue &&
+            editProjectModel.EndDate.HasValue &&
+            editProjectModel.StartDate > editProjectModel.EndDate)
+        {
+            if (ToastObj is not null)
+                await ToastObj.ShowAsync(Toast[2]);
+
+            editProjectModel.EndDate = null;
+            StateHasChanged();
         }
     }
-
-
-    // Method to cancel the dialog without saving
-    private async Task OnDialogCancel()
-    {
-        // Re-fetch the updated project list and update the grid's DataSource
-        isDialogVisible = false;  // Hide the dialog without saving changes
-        projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList();
-        StateHasChanged();
-       
-    }
-
-    private async Task OnDialogClose()
-    {
-        isDialogVisible = false;  // Ensure overlay is hidden when "X" is clicked
-        projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList();
-        StateHasChanged(); // Ensure re-render
-    }
-
-    private async void OnDeleteConfirmed()
-{
-    Console.WriteLine("Delete confirmed method triggered.");
-    if (selectedProject != null)
-    {
-        Console.WriteLine($"Deleting project: {selectedProject.ProjectId}");
-        projectmodel.Remove(selectedProject);
-        await projectrepository.DeleteProjectAsync(selectedProject.ProjectId);
-        Console.WriteLine("Project deleted.");
-    }
-    else
-    {
-        Console.WriteLine("No project selected.");
-    }
-    isDeleteDialogVisible = false;
-    
-    // Re-fetch the project list and update the grid's DataSource
-    projectmodel = (await projectrepository.GetProjectsAsync(selectedProjectStatus)).ToList();
-    StateHasChanged();
 }
-}
-<style>
-	.form-placeholder {
-		border-radius: 1px; /* Rounded corners */
-		padding: 1px; /* Padding inside the placeholder */
-		background-color: #f9f9f9; /* Light background color */
-		/ max-width: 600px; /* Optional: Limit the width */
-		max-height: 210px; /* Limit the height of the placeholder */
-		overflow-y: auto; /* Add vertical scrollbar when content overflows */
-		margin: 1px auto; /* Center the placeholder */
-	}
-    .category-text {
-        float: left;
-        line-height: 30px;
-    }
-
-    .pbar {
-        width: 100%;
-        align-items: center;
-    }
-
-    .bar {
-        background-color: #4caf50;
-        color: #f44336;
-        flex: 1; /* Take up the remaining space */
-        height: 20px; /* Set a specific height */
-        position: relative; /* Positioning context for label */
-    }
-
-        .barlabel {
-        position: absolute; /* Position label absolutely inside the bar */
-        left:50%; /* Center label horizontally */
-        top:50%; /* Center label vertically */
-        transform: translate(-50%, -50%); /* Center label precisely */
-        padding: 5px; /* Padding for label */
-        color: black; /* Label text color */
-        font-weight: bold; /* Bold text */
-        font-size: 12px; /* Adjust size so it fits inside small bars */
-        white-space: nowrap;
-    }
-
-    .barprogressdisable {
-        background-color: #f44336;
-        color: #4caf50;
-        flex: 1; /* Take up the remaining space */
-        height: 20px; /* Set a specific height */
-        position: relative; /* Positioning context for label */
-    }
-
-    .barlabelprogressdisable {
-        position: absolute; /* Position label absolutely inside the bar */
-        left:50%; /* Center label horizontally */
-        top:50%; /* Center label vertically */
-        transform: translate(-50%, -50%); /* Center label precisely */
-        padding: 5px; /* Padding for label */
-        color: white; /* Label text color */
-        font-weight: bold; /* Bold text */
-    }
-
-    .statustemp {
-        display: inline-block;
-        padding: 1px;
-        border-radius: 5px;
-        text-align: center;
-        font-weight: bold;
-    }
-
-    .e-activecolor {
-        /*background-color: #BADDB8;*/
-        color: #4caf50; /* White text color for active status */
-    }
-
-    .e-inactivecolor {
-        /* background-color:*/
-        color: #f44336; /* White text color for inactive status */
-
-    }
-
-    .button-section {
-        margin-left: 10px;
-    }
-
-.right-group {
-    display: flex;
-    gap: 10px;
-    flex-direction: row; /* Arrange items in one row */
-    align-items: center; /* Align items vertically centered */
-}
-
-.button {
-    max-height: 30px;
-    min-width: 60px;
-    max-width: 100px;
-    text-align: center;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    background-color: #ccd1d1;
-    color: #000;
-    transition: background-color 0.3s, color 0.3s;
-}
-
-.dropdown {
-    max-width: 230px;
-    width: 100%; /* Full width for responsiveness */
-}
-
-.datepicker {
-    max-width: 230px;
-}
-
-@media (max-width: 768px) {
-    .flex-container {
-        flex-direction: column; /* Stack items vertically on smaller screens */
-    }
-
-    .right-group {
-        gap: 10px;
-        width: 100%; /* Full width for mobile */
-        justify-content: space-between; /* Space between items on mobile */
-    }
-
-
-    .dropdown, .datepicker {
-        width: 100%; /* Full width on mobile */
-    }
-}
-
-.filter-container {
-    margin-bottom: 10px; /* Adjust spacing between filter and dropdown */
-}
-
-.filter-button {
-    margin-left: 10px; /* Adjust space between button and date picker */
-}
-
-.flex-container {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    flex-wrap: wrap; /* Allow wrapping for mobile */
-}
-
- @@font-face {
-        font-family: 'Toast_icons';
-        src: url(data:application/x-font-ttf;charset=utf-8;base64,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) format('truetype');
-        font-weight: normal;
-        font-style: normal;
-    }
-
-</style>

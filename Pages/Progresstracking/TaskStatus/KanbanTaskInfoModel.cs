@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using SmartHouse.Pages.Progresstracking.TaskStatus.Models;
+using System.ComponentModel.DataAnnotations;
 
 namespace SmartHouse.Pages.Progresstracking.TaskStatus
 {

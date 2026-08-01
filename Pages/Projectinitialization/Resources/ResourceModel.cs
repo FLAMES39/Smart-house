@@ -14,6 +14,8 @@ namespace SmartHouse.Pages.Projectinitialization.Resources
         public string ResourceStatus{ get; set; }
         public string ResourceLocation { get; set; }
 		public string ProjectCode { get; set; }
+        public int? ParentResourceId { get; set; }
+        public string ParentResourceName { get; set; } = string.Empty;
 
-	}
+    }
 }

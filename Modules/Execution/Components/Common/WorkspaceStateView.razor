@@ -1,0 +1,30 @@
+@using SmartHouse.Modules.Execution.Application.Models
+
+@if (State == WorkspaceLoadState.Loading)
+{
+    <div class="stage12-state stage12-loading" role="status"><span class="e-icons e-spinner-pane"></span> @LoadingText</div>
+}
+else if (State == WorkspaceLoadState.Unauthorized)
+{
+    <div class="stage12-state stage12-denied"><h3>Access denied</h3><p>@UnauthorizedText</p></div>
+}
+else if (State == WorkspaceLoadState.Empty)
+{
+    <div class="stage12-state stage12-empty"><h3>@EmptyTitle</h3><p>@EmptyText</p></div>
+}
+else if (State == WorkspaceLoadState.Error)
+{
+    <div class="stage12-state stage12-error"><h3>@Error?.Title</h3><p>@Error?.Message</p>
+        @if (OnRetry.HasDelegate) { <button type="button" class="e-btn e-primary" @onclick="OnRetry">Retry</button> }
+    </div>
+}
+
+@code {
+    [Parameter] public WorkspaceLoadState State { get; set; }
+    [Parameter] public WorkspaceError? Error { get; set; }
+    [Parameter] public string LoadingText { get; set; } = "Loading workspace…";
+    [Parameter] public string UnauthorizedText { get; set; } = "You do not have permission to view this workspace.";
+    [Parameter] public string EmptyTitle { get; set; } = "Nothing to show";
+    [Parameter] public string EmptyText { get; set; } = "No records matched the current project and filters.";
+    [Parameter] public EventCallback OnRetry { get; set; }
+}

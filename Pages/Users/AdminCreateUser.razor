@@ -1,0 +1,130 @@
+﻿@page "/admin/users/create"
+
+@using SmartHouse.Modules.Security.Authentication.Dtos
+@using SmartHouse.Modules.Security.Authentication.Interfaces
+@using SmartHouse.Modules.Security.Common.Services
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DataForm
+@using Syncfusion.Blazor.Notifications
+
+@inject IAuthenticationService AuthenticationService
+@inject IEnvironmentBrandingService Branding
+@inject NavigationManager NavigationManager
+
+<div class="sh-admin-page">
+    <style>
+        @((MarkupString)Branding.GetCssVariables())
+    </style>
+
+    <SfToast @ref="_toast" Timeout="4000" ShowCloseButton="true">
+        <ToastPosition X="Right" Y="Top"></ToastPosition>
+    </SfToast>
+
+    <div class="sh-admin-card">
+        <div class="sh-admin-header">
+            <h2>Create User</h2>
+            <p>Create a new system user. Company, database, and app context are resolved automatically.</p>
+        </div>
+
+        <SfDataForm Model="@_model"
+                    Width="100%"
+                    OnValidSubmit="CreateUserAsync">
+
+            <FormValidator>
+                <DataAnnotationsValidator />  
+            </FormValidator>
+
+            <FormItems>
+                <FormItem Field="@nameof(AdminCreateUserRequest.UserId)"
+                          LabelText="User ID"
+                          Placeholder="Enter Resource ID"
+                          EditorType="FormEditorType.TextBox" />
+
+                <FormItem Field="@nameof(AdminCreateUserRequest.FullName)"
+                          LabelText="Full Name"
+                          Placeholder="Enter full name"
+                          EditorType="FormEditorType.TextBox" />
+
+                <FormItem Field="@nameof(AdminCreateUserRequest.Email)"
+                          LabelText="Email Address"
+                          Placeholder="Enter email address"
+                          EditorType="FormEditorType.TextBox" />
+
+                <FormItem Field="@nameof(AdminCreateUserRequest.tel)"
+                          LabelText="Phone Number"
+                          Placeholder="Enter phone number"
+                          EditorType="FormEditorType.TextBox" />
+
+                <FormItem Field="@nameof(AdminCreateUserRequest.UserType)"
+                          LabelText="User Type"
+                          Placeholder="Admin / Manager / User"
+                          EditorType="FormEditorType.TextBox" />
+
+                <FormItem Field="@nameof(AdminCreateUserRequest.IsActive)"
+                          LabelText="Active"
+                          EditorType="FormEditorType.Checkbox" />
+
+                <FormItem Field="@nameof(AdminCreateUserRequest.RequirePasswordSetup)"
+                          LabelText="Require Password Setup"
+                          EditorType="FormEditorType.Checkbox" />
+            </FormItems>
+
+            <FormButtons>
+                <SfButton CssClass="e-primary sh-admin-button"
+                          Type="Submit"
+                          Disabled="@_isBusy">
+                    @(_isBusy ? "Creating User..." : "Create User")
+                </SfButton>
+
+                <SfButton CssClass="e-outline sh-admin-secondary-button"
+                          Type="Button"
+                          Disabled="@_isBusy"
+                          OnClick="Cancel">
+                    Cancel
+                </SfButton>
+            </FormButtons>
+        </SfDataForm>
+    </div>
+</div>
+
+<style>
+    .sh-admin-page {
+        min-height: 100vh;
+        background: #f4f7fb;
+        padding: 36px;
+    }
+
+    .sh-admin-card {
+        max-width: 760px;
+        margin: 0 auto;
+        background: #ffffff;
+        border-radius: 8px;
+        padding: 32px; 
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    .sh-admin-header h2 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .sh-admin-header p {
+        margin-top: 6px;
+        margin-bottom: 24px;
+        color: #64748b;
+    }
+
+    .sh-admin-button {
+        min-width: 160px;
+        background: var(--sh-table-bg-color) !important;
+        border-color: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+        font-weight: 700;
+    }
+
+    .sh-admin-secondary-button {
+        margin-left: 10px;
+    }
+</style>

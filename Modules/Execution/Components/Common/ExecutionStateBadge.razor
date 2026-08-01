@@ -1,0 +1,8 @@
+@using SmartHouse.Modules.Execution.Models
+<span class="stage12-badge @CssClass">@Text</span>
+@code {
+    [Parameter] public TaskExecutionState? State { get; set; }
+    [Parameter] public string? Value { get; set; }
+    private string Text => !string.IsNullOrWhiteSpace(Value) ? Value : State?.ToString() ?? "Unknown";
+    private string CssClass => Text.ToLowerInvariant().Replace(' ', '-');
+}

@@ -1,0 +1,594 @@
+﻿@using MudBlazor
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Notifications
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using SmartHouse.Modules.Security.Common.Services
+@inject IEnvironmentBrandingService Branding
+@inherits ResourceOnboardingApprovalReviewDialogBase
+
+<MudDialog Class="resource-approval-review-dialog">
+    <DialogContent>
+        <style>
+            @((MarkupString)Branding.GetCssVariables())
+        </style>
+        <SfToast @ref="_toast" Timeout="4500" ShowCloseButton="true">
+            <ToastPosition X="Right" Y="Top"></ToastPosition>
+        </SfToast>
+
+        <div class="resource-review-modal">
+
+            <div class="resource-review-title-row">
+                <div></div>
+
+                <MudText Typo="Typo.subtitle1" Class="resource-review-title">
+                    Resource Profile Review
+                </MudText>
+
+                <MudIconButton Icon="@Icons.Material.Filled.Close"
+                               Color="Color.Default"
+                               Size="Size.Medium"
+                               OnClick="Cancel" />
+            </div>
+
+            @if (_isLoading)
+            {
+                <div class="resource-review-loader">
+                    <MudProgressCircular Indeterminate="true" Size="Size.Medium" />
+                    <span>Loading submitted onboarding request...</span>
+                </div>
+            }
+            else if (_review is null)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Filled">
+                    The selected onboarding request could not be loaded.
+                </MudAlert>
+            }
+            else
+            {
+                <div class="resource-review-toolbar">
+                    @* <MudButton Class="resource-env-button"
+                               Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.CloudDownload">
+                        Export
+                    </MudButton> *@
+                </div>
+
+                <div class="resource-review-scroll-host">
+
+                    <ReviewAccordionCard KeyName="Personal"
+                                         Title="Personal Information"
+                                         IconCss="fa-solid fa-user"
+                                         Expanded="@IsOpen("Personal")"
+                                         OnToggle="ToggleReviewSectionAsync">
+
+                        <div class="resource-review-nested-wrapper">
+
+                            <ReviewAccordionCard KeyName="Basic"
+                                                 Title="Basic Information"
+                                                 IconCss="fa-solid fa-id-card"
+                                                 Expanded="@IsOpen("Basic")"
+                                                 CompactBody="true"
+                                                 OnToggle="ToggleReviewSectionAsync">
+
+                                <div class="resource-review-field-grid">
+                                    <ReviewField Label="Full Name" Value="@DisplayValue(_review.Profile.ResourceName)" />
+                                    <ReviewField Label="Email" Value="@DisplayValue(_review.Profile.ContactEmail)" />
+                                    <ReviewField Label="Telephone" Value="@DisplayValue(_review.Profile.PhoneNo)" />
+                                    <ReviewField Label="Address" Value="@DisplayValue(_review.Profile.Address)" />
+                                    <ReviewField Label="Nationality" Value="@DisplayValue(_review.Profile.Nationality)" />
+                                    <ReviewField Label="Resource Type" Value="@DisplayValue(_review.Profile.ResourceType)" />
+                                </div>
+
+                            </ReviewAccordionCard>
+
+                            <ReviewAccordionCard KeyName="Emergency"
+                                                 Title="Emergency Contact"
+                                                 IconCss="fa-solid fa-phone"
+                                                 Expanded="@IsOpen("Emergency")"
+                                                 CompactBody="true"
+                                                 OnToggle="ToggleReviewSectionAsync">
+
+                                <div class="resource-review-field-grid">
+                                    <ReviewField Label="Name" Value="@DisplayValue(_review.Profile.EmergencyFullName)" />
+                                    <ReviewField Label="Email" Value="@DisplayValue(_review.Profile.EmergencyEmail)" />
+                                    <ReviewField Label="Telephone" Value="@DisplayValue(_review.Profile.EmergencyTel)" />
+                                    <ReviewField Label="Relationship" Value="@DisplayValue(_review.Profile.EmergencyRelationship)" />
+                                    <ReviewField Label="Address" Value="@DisplayValue(_review.Profile.EmergencyAddress)" />
+                                    <ReviewField Label="Country" Value="@DisplayValue(_review.Profile.EmergencyCountry)" />
+                                    <ReviewField Label="City" Value="@DisplayValue(_review.Profile.EmergencyCity)" />
+                                </div>
+
+                            </ReviewAccordionCard>
+
+                            <ReviewAccordionCard KeyName="Kin"
+                                                 Title="Next of Kin"
+                                                 IconCss="fa-solid fa-users"
+                                                 Expanded="@IsOpen("Kin")"
+                                                 CompactBody="true"
+                                                 OnToggle="ToggleReviewSectionAsync">
+
+                                <div class="resource-review-field-grid">
+                                    <ReviewField Label="Full Name" Value="@DisplayValue(_review.Profile.KinFullName)" />
+                                    <ReviewField Label="Email" Value="@DisplayValue(_review.Profile.KinEmail)" />
+                                    <ReviewField Label="Telephone" Value="@DisplayValue(_review.Profile.KinTel)" />
+                                    <ReviewField Label="Relationship" Value="@DisplayValue(_review.Profile.KinRelationship)" />
+                                    <ReviewField Label="Address" Value="@DisplayValue(_review.Profile.KinAddress)" />
+                                    <ReviewField Label="Street" Value="@DisplayValue(_review.Profile.KinStreet)" />
+                                    <ReviewField Label="Country" Value="@DisplayValue(_review.Profile.KinCountry)" />
+                                    <ReviewField Label="City" Value="@DisplayValue(_review.Profile.KinCity)" />
+                                </div>
+
+                            </ReviewAccordionCard>
+
+                        </div>
+                    </ReviewAccordionCard>
+
+                    <ReviewAccordionCard KeyName="Education"
+                                         Title="Education"
+                                         IconCss="fa-solid fa-graduation-cap"
+                                         Expanded="@IsOpen("Education")"
+                                         OnToggle="ToggleReviewSectionAsync">
+
+                        <div class="resource-review-grid">
+                            <SfGrid TValue="ResourceEducationRequest"
+                                    DataSource="@_review.EducationRecords"
+                                    AllowSorting="true"
+                                    AllowTextWrap="true"
+                                    GridLines="GridLine.Both"
+                                    Width="100%">
+                                <GridColumns>
+                                    <GridColumn Field="@nameof(ResourceEducationRequest.EducationLevelName)"
+                                                HeaderText="Education"
+                                                Width="170" />
+                                    <GridColumn Field="@nameof(ResourceEducationRequest.Major)"
+                                                HeaderText="Major"
+                                                Width="150" />
+                                    <GridColumn Field="@nameof(ResourceEducationRequest.Institution)"
+                                                HeaderText="Institution"
+                                                Width="170" />
+                                    <GridColumn Field="@nameof(ResourceEducationRequest.DateFrom)"
+                                                HeaderText="Date From"
+                                                Type="ColumnType.Date"
+                                                Format="dd/MM/yyyy"
+                                                Width="130" />
+                                    <GridColumn Field="@nameof(ResourceEducationRequest.DateTo)"
+                                                HeaderText="Date To"
+                                                Type="ColumnType.Date"
+                                                Format="dd/MM/yyyy"
+                                                Width="130" />
+                                    <GridColumn HeaderText="Document"
+                                                Width="110"
+                                                TextAlign="TextAlign.Center">
+                                        <Template Context="context">
+                                            @{
+                                                var row = (ResourceEducationRequest)context;
+                                            }
+
+                                            @if (row.DocumentContent is { Length: > 0 })
+                                            {
+                                                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                               Color="Color.Primary"
+                                                               Size="Size.Small"
+                                                               OnClick="@(() => OpenDocumentAsync(row.DocumentName, row.DocumentContentType, row.DocumentContent))" />
+                                            }
+                                            else
+                                            {
+                                                <span class="resource-review-empty-cell">-</span>
+                                            }
+                                        </Template>
+                                    </GridColumn>
+                                </GridColumns>
+                            </SfGrid>
+                        </div>
+
+                    </ReviewAccordionCard>
+
+                    <ReviewAccordionCard KeyName="Benevolence"
+                                         Title="Benevolence"
+                                         IconCss="fa-solid fa-handshake"
+                                         Expanded="@IsOpen("Benevolence")"
+                                         OnToggle="ToggleReviewSectionAsync">
+
+                        <div class="resource-review-grid">
+                            <SfGrid TValue="ResourceBenevolenceRequest"
+                                    DataSource="@_review.BenevolenceRecords"
+                                    AllowSorting="true"
+                                    AllowTextWrap="true"
+                                    GridLines="GridLine.Both"
+                                    Width="100%">
+                                <GridColumns>
+                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Type)"
+                                                HeaderText="Type"
+                                                Width="130" />
+                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.FullName)"
+                                                HeaderText="Full Name"
+                                                Width="170" />
+                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Gender)"
+                                                HeaderText="Gender"
+                                                Width="110" />
+                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Relationship)"
+                                                HeaderText="Relationship"
+                                                Width="150" />
+                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Telephone1)"
+                                                HeaderText="Telephone"
+                                                Width="140" />
+                                    <GridColumn Field="@nameof(ResourceBenevolenceRequest.Status)"
+                                                HeaderText="Status"
+                                                Width="120" />
+                                    <GridColumn HeaderText="Document"
+                                                Width="110"
+                                                TextAlign="TextAlign.Center">
+                                        <Template Context="context">
+                                            @{
+                                                var row = (ResourceBenevolenceRequest)context;
+                                            }
+
+                                            @if (row.DocumentContent is { Length: > 0 })
+                                            {
+                                                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                               Color="Color.Primary"
+                                                               Size="Size.Small"
+                                                               OnClick="@(() => OpenDocumentAsync(row.DocumentName, row.DocumentContentType, row.DocumentContent))" />
+                                            }
+                                            else
+                                            {
+                                                <span class="resource-review-empty-cell">-</span>
+                                            }
+                                        </Template>
+                                    </GridColumn>
+                                </GridColumns>
+                            </SfGrid>
+                        </div>
+
+                    </ReviewAccordionCard>
+
+                    <ReviewAccordionCard KeyName="Statutory"
+                                         Title="Statutory"
+                                         IconCss="fa-solid fa-file-contract"
+                                         Expanded="@IsOpen("Statutory")"
+                                         OnToggle="ToggleReviewSectionAsync">
+
+                        <div class="resource-review-grid">
+                            <SfGrid TValue="ResourceStatutoryRequest"
+                                    DataSource="@_review.StatutoryRecords"
+                                    AllowSorting="true"
+                                    AllowTextWrap="true"
+                                    GridLines="GridLine.Both"
+                                    Width="100%">
+                                <GridColumns>
+                                    <GridColumn Field="@nameof(ResourceStatutoryRequest.StatutoryName)"
+                                                HeaderText="Description"
+                                                Width="250" />
+                                    <GridColumn Field="@nameof(ResourceStatutoryRequest.ReferenceNumber)"
+                                                HeaderText="Statutory No"
+                                                Width="180" />
+                                    <GridColumn HeaderText="Document"
+                                                Width="110"
+                                                TextAlign="TextAlign.Center">
+                                        <Template Context="context">
+                                            @{
+                                                var row = (ResourceStatutoryRequest)context;
+                                            }
+
+                                            @if (row.DocumentContent is { Length: > 0 })
+                                            {
+                                                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                                               Color="Color.Primary"
+                                                               Size="Size.Small"
+                                                               OnClick="@(() => OpenDocumentAsync(row.DocumentName, row.DocumentContentType, row.DocumentContent))" />
+                                            }
+                                            else
+                                            {
+                                                <span class="resource-review-empty-cell">-</span>
+                                            }
+                                        </Template>
+                                    </GridColumn>
+                                </GridColumns>
+                            </SfGrid>
+                        </div>
+
+                    </ReviewAccordionCard>
+
+                </div>
+                @if (CanAction)
+                {
+                <div class="resource-review-footer">
+                    <MudMenu Label="Action"
+                             Class="resource-env-button"
+                             Variant="Variant.Filled"
+                             EndIcon="@Icons.Material.Filled.MoreVert"
+                             Disabled="@_isProcessing">
+                        <MudMenuItem Icon="@Icons.Material.Filled.CheckCircle"
+                                     OnClick="ApproveAsync">
+                            Approve
+                        </MudMenuItem>
+
+                        <MudMenuItem Icon="@Icons.Material.Filled.Cancel"
+                                     OnClick="RejectAsync">
+                            Reject
+                        </MudMenuItem>
+                    </MudMenu>
+                </div>
+            }
+            }
+        </div>
+
+        <SfDialog Width="75vw"
+                  Height="82vh"
+                  IsModal="true"
+                  ShowCloseIcon="true"
+                  Visible="@_showDocumentDialog"
+                  Header="@_documentDialogTitle"
+                  CssClass="resource-document-preview-dialog">
+            <DialogTemplates>
+                <Content>
+                    @if (!string.IsNullOrWhiteSpace(_documentSource))
+                    {
+                        <iframe src="@_documentSource"
+                                class="resource-document-frame"
+                                title="@_documentDialogTitle">
+                        </iframe>
+                    }
+                </Content>
+            </DialogTemplates>
+        </SfDialog>
+    </DialogContent>
+</MudDialog>
+
+<style>
+    .resource-approval-review-dialog .mud-dialog {
+        border-radius: 10px !important;
+        border: 2px solid var(--sh-table-bg-color, #58b51c);
+        overflow: hidden;
+    }
+
+
+
+        .mud-dialog .mud-dialog-title {
+        z-index: 1;
+        flex: 0 0 auto;
+        margin: 0;
+        padding: 2px 1px; 
+        border-top-left-radius: var(--mud-default-borderradius);
+        border-top-right-radius: var(--mud-default-borderradius);
+    }
+    .resource-approval-review-dialog .mud-dialog-content {
+        padding: 0 !important;
+    }
+
+    .mud-dialog-width-full {
+        width: 55vw;
+        height: 95vh;
+    }
+    .resource-review-modal {
+        width: 100%;
+        height: 86vh;
+        background: #ffffff;
+        display: flex;
+        flex-direction: column;
+        padding: 16px 18px 0;
+    }
+
+    .resource-review-title-row {
+        height: 42px;
+        display: grid;
+        grid-template-columns: 42px 1fr 42px;
+        align-items: center;
+        /* margin-bottom: 1rem; */
+    }
+
+    .resource-review-title {
+        text-align: center;
+        color: var(--sh-table-bg-color, #58b51c);
+        font-weight: 900 !important;
+        font-size: 15px !important;
+    }
+
+    .resource-review-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        padding: 6px 28px 13px 0;
+    }
+
+    .resource-review-scroll-host {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 0 28px 14px;
+    }
+
+    .resource-review-loader {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        color: #334155;
+        font-weight: 800;
+    }
+
+    .resource-review-nested-wrapper {
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .resource-review-field-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px 22px;
+        padding: 12px 16px 18px;
+    }
+
+    .resource-review-field {
+        border: 1px solid #d7dee8;
+        border-radius: 6px;
+        min-height: 58px;
+        padding: 9px 12px;
+        overflow: hidden;
+    }
+
+    .resource-review-field-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 900;
+        color: #64748b;
+        margin-bottom: 5px;
+    }
+
+    .resource-review-field-value {
+        display: block;
+        font-size: 13px;
+        font-weight: 900;
+        color: #111827;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .resource-review-grid {
+        padding: 14px 18px 18px;
+    }
+
+    .resource-review-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #58b51c) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 900 !important;
+        height: 30px !important;
+        padding: 3px 8px !important;
+    }
+
+    .resource-review-grid .e-grid .e-headercelldiv {
+        line-height: 20px !important;
+        font-weight: 900 !important;
+    }
+
+    .resource-review-grid .e-grid .e-rowcell,
+    .resource-review-grid .e-grid .e-emptyrow {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        padding: 7px 8px !important;
+    }
+
+    .resource-review-empty-cell {
+        color: #9ca3af;
+        font-weight: 800;
+    }
+
+    .resource-review-footer {
+        height: 6px;
+        border-top: 1px solid #e5e7eb;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        padding: 0 28px;
+        background: #ffffff;
+    }
+
+    .resource-document-frame {
+        width: 100%;
+        height: 100%;
+        min-height: 68vh;
+        border: none;
+    }
+
+    @@media (max-width: 900px) {
+        .resource-review-field-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @@media (max-width: 640px) {
+        .resource-review-field-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .resource-review-scroll-host {
+            padding: 0 8px 14px;
+        }
+    }
+    .review-accordion-card {
+        border-radius: 9px;
+        background: #ffffff;
+        border: 1px solid #d8e0e8;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.07);
+        overflow: hidden;
+        margin-bottom: 12px;
+    }
+
+    .review-accordion-header {
+        height: 29px;
+        display: flex;
+        align-items: stretch;
+        cursor: pointer;
+    }
+
+    .review-accordion-icon {
+        width: 42px;
+        background: var(--sh-table-bg-color, #58b51c);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+        .review-accordion-icon i {
+            font-size: 15px;
+        }
+
+    .review-accordion-title {
+        flex: 1;
+        background: #e6ebef;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 14px;
+        color: #111827;
+        font-size: 14px;
+        font-weight: 900;
+    }
+
+        .review-accordion-title i {
+            color: #111827;
+            font-size: 13px;
+        }
+
+    .resource-env-button {
+        background: var(--sh-table-bg-color) !important;
+        border-color: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+        font-weight: 800 !important;
+    }
+
+    .resource-review-grid .e-grid .e-headercell,
+    .resource-review-grid .e-grid .e-stackedheadercell {
+        background: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+    }
+
+    .resource-review-grid .e-grid .e-headercelldiv {
+        color: var(--sh-fore-color) !important;
+    }
+
+    .review-accordion-body {
+        background: #ffffff;
+    }
+
+        .review-accordion-body.compact {
+            padding: 0;
+        }
+
+    .review-accordion-icon1 {
+        width: 42px;
+        background: radial-gradient(black, transparent);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+</style>

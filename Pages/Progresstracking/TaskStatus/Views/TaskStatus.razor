@@ -1,0 +1,2427 @@
+@page "/Taskstatus"
+
+@using MudBlazor
+@using SmartHouse.Pages.Progresstracking.TaskStatus.Models
+@using SmartHouse.Modules.Execution.Models
+@using SmartHouse.Pages.Progresstracking.TaskStatus.Views
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Kanban
+@using Syncfusion.Blazor.Notifications
+
+@inject Taskstatusrepository taskstsrepository
+
+<PageTitle>Task Execution Command Center</PageTitle>
+
+<HeadContent>
+    <link href="css/task-status-command-center.css" rel="stylesheet" />
+    <link href="css/task-progress-workspace.css" rel="stylesheet" />
+</HeadContent>
+
+<SfToast @ref="_toast"
+         Timeout="4500"
+         ShowCloseButton="true"
+         NewestOnTop="true"
+         CssClass="task-status-toast">
+    <ToastPosition X="Right" Y="Top"></ToastPosition>
+</SfToast>
+
+<div class="task-command-page">
+
+    <section class="task-command-header">
+        <div class="task-command-title">
+            <div class="task-command-mark">
+                <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Large" />
+            </div>
+
+            <div>
+                <span>PROGRESS TRACKING • EXECUTION CONTROL</span>
+                <h1>Task Execution Command Center</h1>
+                <p>
+                    Control live delivery, inspect task health, and record verified progress
+                    without leaving the project execution workspace.
+                </p>
+            </div>
+        </div>
+
+        <div class="task-command-actions">
+            <div class="task-search-shell">
+                <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
+
+                <SfTextBox Value="@_searchText"
+                           Placeholder="Search task, resource, priority or status..."
+                           Input="OnSearchInput"
+                           CssClass="task-command-search">
+                </SfTextBox>
+            </div>
+
+            <SfButton CssClass="task-command-filter"
+                      OnClick="ClearFilters">
+                <MudIcon Icon="@Icons.Material.Filled.FilterAltOff" Size="Size.Small" />
+                Reset
+
+                @if (ActiveFilterCount > 0)
+                {
+                    <span>@ActiveFilterCount</span>
+                }
+            </SfButton>
+
+            <SfButton CssClass="task-command-refresh"
+                      Disabled="@(_isLoading || _isRefreshing)"
+                      OnClick="RefreshAsync">
+                <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                Refresh
+            </SfButton>
+        </div>
+    </section>
+
+    <section class="task-kpi-grid">
+        <article class="task-kpi-card total">
+            <div class="task-kpi-icon">
+                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Medium" />
+            </div>
+
+            <div>
+                <span>Total Tasks</span>
+                <strong>@TotalTaskCount</strong>
+                <small>All visible project work</small>
+            </div>
+
+            <div class="task-kpi-track">
+                <span style="width:100%;"></span>
+            </div>
+        </article>
+
+        <article class="task-kpi-card ready">
+            <div class="task-kpi-icon">
+                <MudIcon Icon="@Icons.Material.Filled.RocketLaunch" Size="Size.Medium" />
+            </div>
+
+            <div>
+                <span>Launch Queue</span>
+                <strong>@ReadyTaskCount</strong>
+                <small>Prepared to begin</small>
+            </div>
+
+            <div class="task-kpi-track">
+                <span style="@GetKpiProgressStyle(ReadyTaskCount)"></span>
+            </div>
+        </article>
+
+        <article class="task-kpi-card active">
+            <div class="task-kpi-icon">
+                <MudIcon Icon="@Icons.Material.Filled.Bolt" Size="Size.Medium" />
+            </div>
+
+            <div>
+                <span>Live Delivery</span>
+                <strong>@ActiveTaskCount</strong>
+                <small>Currently being executed</small>
+            </div>
+
+            <div class="task-kpi-track">
+                <span style="@GetKpiProgressStyle(ActiveTaskCount)"></span>
+            </div>
+        </article>
+
+        <article class="task-kpi-card attention">
+            <div class="task-kpi-icon">
+                <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Medium" />
+            </div>
+
+            <div>
+                <span>Delivery Attention</span>
+                <strong>@DelayedTaskCount</strong>
+                <small>@CriticalTaskCount critical task(s)</small>
+            </div>
+
+            <div class="task-kpi-track">
+                <span style="@GetKpiProgressStyle(DelayedTaskCount)"></span>
+            </div>
+        </article>
+
+        <article class="task-kpi-card completed">
+            <div class="task-kpi-icon">
+                <MudIcon Icon="@Icons.Material.Filled.Verified" Size="Size.Medium" />
+            </div>
+
+            <div>
+                <span>Delivery Closed</span>
+                <strong>@CompletedTaskCount</strong>
+                <small>Verified completed work</small>
+            </div>
+
+            <div class="task-kpi-track">
+                <span style="@GetKpiProgressStyle(CompletedTaskCount)"></span>
+            </div>
+        </article>
+
+        <article class="task-kpi-card progress">
+            <div class="task-progress-ring"
+                 style="@GetRingStyle(OverallProgress)">
+                <span>@OverallProgress.ToString("N0")%</span>
+            </div>
+
+            <div>
+                <span>Overall Delivery</span>
+                <strong>@OverallProgress.ToString("N1")%</strong>
+                <small>Duration-weighted progress</small>
+            </div>
+        </article>
+    </section>
+
+    <section class="task-command-controls">
+        <div class="task-view-switch">
+            <SfButton CssClass="@GetViewButtonClass(ViewExecutionFlow)"
+                      OnClick="@(() => SetActiveView(ViewExecutionFlow))">
+                <MudIcon Icon="@Icons.Material.Filled.ViewKanban" Size="Size.Small" />
+                Execution Flow
+            </SfButton>
+
+            <SfButton CssClass="@GetViewButtonClass(ViewTaskGrid)"
+                      OnClick="@(() => SetActiveView(ViewTaskGrid))">
+                <MudIcon Icon="@Icons.Material.Filled.TableRows" Size="Size.Small" />
+                Task Grid
+            </SfButton>
+        </div>
+
+        <div class="task-filter-strip">
+            <div class="task-filter-field status">
+                <label>Execution State</label>
+
+                <SfDropDownList TValue="string"
+                                TItem="TaskFilterOption"
+                                DataSource="@_statusOptions"
+                                Value="@_statusFilter"
+                                CssClass="task-filter-control">
+                    <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+                    <DropDownListEvents TValue="string"
+                                        TItem="TaskFilterOption"
+                                        ValueChange="OnStatusFilterChanged">
+                    </DropDownListEvents>
+                </SfDropDownList>
+            </div>
+
+            <div class="task-filter-field priority">
+                <label>Priority</label>
+
+                <SfDropDownList TValue="string"
+                                TItem="TaskFilterOption"
+                                DataSource="@_priorityOptions"
+                                Value="@_priorityFilter"
+                                CssClass="task-filter-control">
+                    <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+                    <DropDownListEvents TValue="string"
+                                        TItem="TaskFilterOption"
+                                        ValueChange="OnPriorityFilterChanged">
+                    </DropDownListEvents>
+                </SfDropDownList>
+            </div>
+
+            <SfButton CssClass="@(_showParentTasks ? "task-parent-toggle active" : "task-parent-toggle")"
+                      OnClick="ToggleParentTasks">
+                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                @(_showParentTasks ? "Roll-ups Visible" : "Delivery Tasks Only")
+            </SfButton>
+        </div>
+
+        <div class="task-selection-command">
+            @if (_selectedTask is not null)
+            {
+                <span>
+                    Selected:
+                    <strong>@_selectedTask.CardId</strong>
+                </span>
+            }
+
+            <SfButton CssClass="task-update-button"
+                      Disabled="@(!_taskRights.CanUpdate || _selectedTask is null || _selectedTask.IsParent)"
+                      OnClick="OpenSelectedTaskWorkspaceAsync">
+                <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" />
+                Update Progress
+            </SfButton>
+        </div>
+    </section>
+
+    <section class="task-command-workspace">
+        <main class="task-primary-workspace">
+            @if (!_taskRights.CanView)
+            {
+                <div class="task-empty-state access-denied">
+                    <MudIcon Icon="@Icons.Material.Filled.LockPerson" Size="Size.Large" />
+                    <strong>Task status access is restricted</strong>
+                    <p>Your current rights do not allow you to view task execution information.</p>
+                </div>
+            }
+            else if (_isLoading && !_hasLoaded)
+            {
+                <div class="task-loading-state">
+                    <div class="task-loading-orbit"><span></span></div>
+                    <strong>Building task execution intelligence</strong>
+                    <p>Loading tasks, assignments, dependencies and delivery indicators.</p>
+                </div>
+            }
+            else if (_visibleCards.Count == 0)
+            {
+                <div class="task-empty-state">
+                    <div>
+                        <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Large" />
+                    </div>
+                    <strong>No tasks match the current view</strong>
+                    <p>Reset the filters or select another project to continue.</p>
+                    <SfButton CssClass="task-empty-reset" OnClick="ClearFilters">Reset Filters</SfButton>
+                </div>
+            }
+            else if (_activeView == ViewExecutionFlow)
+            {
+                <div class="execution-flow-shell">
+                    <div class="execution-flow-heading">
+                        <div>
+                            <span>EXECUTION FLOW</span>
+                            <h2>Live Delivery Movement</h2>
+                            <p>Double-click a task to update progress. Drag cards only through valid execution transitions.</p>
+                        </div>
+
+                        <div class="execution-flow-legend">
+                            <span><i class="ready"></i> Prepared</span>
+                            <span><i class="active"></i> Executing</span>
+                            <span><i class="completed"></i> Closed</span>
+                        </div>
+                    </div>
+
+                    <div class="execution-journey">
+                        <div class="execution-journey-main">
+
+                            <div class="execution-journey-labels">
+                                <span>Prepared</span>
+                                <span>Executing</span>
+                                <span>Closed</span>
+                            </div>
+
+                            <div class="execution-journey-track" aria-hidden="true">
+                                <span class="execution-track-base"></span>
+                                <span class="execution-track-progress"></span>
+                            </div>
+
+                            <div class="execution-stage-grid">
+                                <article class="execution-stage ready">
+                                    <div class="execution-stage-node">
+                                        <span>@GetLaneCount(TaskExecutionLanes.Ready)</span>
+                                    </div>
+
+                                    <div class="execution-stage-copy">
+                                        <strong>@GetLaneTitle(TaskExecutionLanes.Ready)</strong>
+                                        <small>@GetLaneCaption(TaskExecutionLanes.Ready)</small>
+                                    </div>
+                                </article>
+
+                                <article class="execution-stage active">
+                                    <div class="execution-stage-node">
+                                        <span>@GetLaneCount(TaskExecutionLanes.Active)</span>
+                                    </div>
+
+                                    <div class="execution-stage-copy">
+                                        <strong>@GetLaneTitle(TaskExecutionLanes.Active)</strong>
+                                        <small>@GetLaneCaption(TaskExecutionLanes.Active)</small>
+                                    </div>
+                                </article>
+
+                                <article class="execution-stage completed">
+                                    <div class="execution-stage-node">
+                                        <span>@GetLaneCount(TaskExecutionLanes.Completed)</span>
+                                    </div>
+
+                                    <div class="execution-stage-copy">
+                                        <strong>@GetLaneTitle(TaskExecutionLanes.Completed)</strong>
+                                        <small>@GetLaneCaption(TaskExecutionLanes.Completed)</small>
+                                    </div>
+                                </article>
+                            </div>
+                        </div>
+
+                        <aside class="execution-journey-health">
+                            <div class="execution-health-ring"
+                                 style="@GetRingStyle(OverallProgress)">
+                                <strong>@OverallProgress.ToString("N0")%</strong>
+                            </div>
+
+                            <span>Task Health</span>
+
+                            <strong class="execution-health-status">
+                                @(OverallProgress >= 75
+                                                            ? "Good"
+                                                            : OverallProgress >= 40
+                                                            ? "Needs Attention"
+                                                            : "Early Stage")
+                            </strong>
+
+                            <small>Overall project execution position</small>
+                        </aside>
+                    </div>
+                    <SfKanban @ref="_kanban" Height="33rem"
+                              TValue="TaskExecutionCardModel"
+                              KeyField="Lane"
+                              DataSource="@_visibleCards"
+                              AllowDragAndDrop="@(_taskRights.CanUpdate && !_isExecutionCommandRunning)"
+                              CssClass="task-execution-kanban">
+
+                        <KanbanColumns>
+                            <KanbanColumn HeaderText="Launch Queue"
+                                          KeyField="@(new List<string> { TaskExecutionLanes.Ready })"
+                                          AllowToggle="true">
+                            </KanbanColumn>
+
+                            <KanbanColumn HeaderText="Live Delivery"
+                                          KeyField="@(new List<string> { TaskExecutionLanes.Active })"
+                                          AllowToggle="true">
+                            </KanbanColumn>
+
+                            <KanbanColumn HeaderText="Delivery Closed"
+                                          KeyField="@(new List<string> { TaskExecutionLanes.Completed })"
+                                          AllowToggle="true">
+                            </KanbanColumn>
+                        </KanbanColumns>
+
+                        <KanbanCardSettings HeaderField="CardId" ContentField="Name">
+                            <Template>
+                                @{
+                                    var card = context as TaskExecutionCardModel;
+                                }
+
+                                @if (card is not null)
+                                {
+                                    <article class="@GetCardCss(card)">
+                                        <header>
+                                            <div class="execution-card-identity">
+                                                <span class="execution-card-icon">
+                                                    <MudIcon Icon="@GetTaskIcon(card)" Size="Size.Small" />
+                                                </span>
+
+                                                <div>
+                                                    <strong>@card.CardId</strong>
+                                                    <small>Project @card.ProjectCode</small>
+                                                </div>
+                                            </div>
+
+                                            <div class="execution-card-badges">
+                                                @if (card.IsParent)
+                                                {
+                                                    <span class="task-rollup-chip">ROLL-UP</span>
+                                                }
+                                                <span class="@GetPriorityCss(card.Priority)">@card.Priority</span>
+                                            </div>
+                                        </header>
+
+                                        <h3 title="@card.Name">@card.Name</h3>
+
+                                        <div class="execution-card-status-row">
+                                            <span class="@GetStatusCss(card.Status)">@card.Status</span>
+                                            <span class="@GetRiskCss(card)">
+                                                <i></i>
+                                                @GetRiskText(card)
+                                            </span>
+                                        </div>
+
+                                        <div class="execution-card-progress">
+                                            <div>
+                                                <span>Execution Progress</span>
+                                                <strong>@card.Progress.ToString("N1")%</strong>
+                                            </div>
+                                            <div class="execution-card-progress-track">
+                                                <span style="@GetProgressStyle(card.Progress)"></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="execution-card-facts">
+                                            <div>
+                                                <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" />
+                                                <span>@FormatDate(card.EndDate)</span>
+                                            </div>
+                                            <div>
+                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                                                <span>@FormatHours(card.Work)</span>
+                                            </div>
+                                            <div>
+                                                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                                                <span>@card.DependencyCount dep.</span>
+                                            </div>
+                                        </div>
+
+                                        <footer>
+                                            <div class="execution-resource-stack">
+                                                @foreach (var resource in card.AssignedResources.Take(3))
+                                                {
+                                                    <span title="@resource.Name">@resource.Initials</span>
+                                                }
+
+                                                @if (card.AssignedResourceCount > 3)
+                                                {
+                                                    <span>+@(card.AssignedResourceCount - 3)</span>
+                                                }
+
+                                                @if (card.AssignedResourceCount == 0)
+                                                {
+                                                    <em>Unassigned</em>
+                                                }
+                                            </div>
+
+                                            <span class="execution-open-hint">
+                                                Double-click
+                                                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+                                            </span>
+                                        </footer>
+                                    </article>
+                                }
+                            </Template>
+                        </KanbanCardSettings>
+
+                        <KanbanEvents TValue="TaskExecutionCardModel"
+                                      CardClick="OnKanbanCardClick"
+                                      CardDoubleClick="OnKanbanCardDoubleClick"
+                                      DragStart="OnKanbanDragStart"
+                                      DragStop="OnKanbanDragStop">
+                        </KanbanEvents>
+                    </SfKanban>
+                </div>
+            }
+            else
+            {
+                <div class="task-grid-shell">
+                    <div class="task-grid-heading">
+                        <div>
+                            <span>DELIVERY REGISTER</span>
+                            <h2>Task Execution Grid</h2>
+                            <p>Select a row for intelligence. Double-click a delivery task to open its progress workspace.</p>
+                        </div>
+                    </div>
+                            <div class="resource-themed-grid">
+                    <SfGrid @ref="_taskGrid"
+                            TValue="TaskExecutionCardModel"
+                            DataSource="@_visibleCards"
+                            AllowPaging="true"
+                            AllowSorting="true"
+                            AllowFiltering="true"
+                            AllowResizing="true"
+                            EnableHover="true"
+                            Height="33rem"
+                            GridLines="GridLine.Horizontal"
+                            >
+
+                        <GridPageSettings PageSize="12"
+                                          PageSizes="@(new string[] { "12", "20", "30" })">
+                        </GridPageSettings>
+
+                        <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.Excel"></GridFilterSettings>
+
+                        <GridSelectionSettings Type="Syncfusion.Blazor.Grids.SelectionType.Single"
+                                               Mode="Syncfusion.Blazor.Grids.SelectionMode.Row">
+                        </GridSelectionSettings>
+
+                        <GridEvents TValue="TaskExecutionCardModel"
+                                    RowSelected="OnGridRowSelected"
+                                    OnRecordDoubleClick="OnGridRecordDoubleClick">
+                        </GridEvents>
+
+                        <GridColumns>
+                            <GridColumn Field="@nameof(TaskExecutionCardModel.TaskId)"
+                                        HeaderText="ID"
+                                        Width="72"
+                                        TextAlign="TextAlign.Center"
+                                        IsPrimaryKey="true">
+                            </GridColumn>
+
+                            <GridColumn HeaderText="Task Execution"
+                                        Width="290">
+                                <Template>
+                                    @{
+                                        var task = context as TaskExecutionCardModel;
+                                    }
+
+                                    @if (task is not null)
+                                    {
+                                        <div class="task-grid-identity">
+                                            <span class="task-grid-icon">
+                                                <MudIcon Icon="@GetTaskIcon(task)" Size="Size.Small" />
+                                            </span>
+                                            <div>
+                                                <strong>@task.Name</strong>
+                                                <small>@task.CardId • Project @task.ProjectCode</small>
+                                            </div>
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(TaskExecutionCardModel.Status)"
+                                        HeaderText="Status"
+                                        Width="130">
+                                <Template>
+                                    @{
+                                        var task = context as TaskExecutionCardModel;
+                                    }
+                                    @if (task is not null)
+                                    {
+                                        <span class="@GetStatusCss(task.Status)">@task.Status</span>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(TaskExecutionCardModel.Progress)"
+                                        HeaderText="Progress"
+                                        Width="165"
+                                        TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var task = context as TaskExecutionCardModel;
+                                    }
+                                    @if (task is not null)
+                                    {
+                                        <div class="task-grid-progress">
+                                            <div class="task-grid-progress-track">
+                                                <span style="@GetProgressStyle(task.Progress)"></span>
+                                            </div>
+                                            <strong>@task.Progress.ToString("N1")%</strong>
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(TaskExecutionCardModel.Priority)"
+                                        HeaderText="Priority"
+                                        Width="105"
+                                        TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var task = context as TaskExecutionCardModel;
+                                    }
+                                    @if (task is not null)
+                                    {
+                                        <span class="@GetPriorityCss(task.Priority)">@task.Priority</span>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(TaskExecutionCardModel.StartDate)"
+                                        HeaderText="Start"
+                                        Type="ColumnType.Date"
+                                        Format="dd MMM yyyy"
+                                        Width="125">
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(TaskExecutionCardModel.EndDate)"
+                                        HeaderText="Finish"
+                                        Type="ColumnType.Date"
+                                        Format="dd MMM yyyy"
+                                        Width="125">
+                            </GridColumn>
+
+                            <GridColumn Field="@nameof(TaskExecutionCardModel.Work)"
+                                        HeaderText="Work"
+                                        Width="105"
+                                        TextAlign="TextAlign.Right">
+                                <Template>
+                                    @{
+                                        var task = context as TaskExecutionCardModel;
+                                    }
+                                    @if (task is not null)
+                                    {
+                                        <strong class="task-grid-number">@FormatHours(task.Work)</strong>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn HeaderText="Resources"
+                                        Width="145">
+                                <Template>
+                                    @{
+                                        var task = context as TaskExecutionCardModel;
+                                    }
+                                    @if (task is not null)
+                                    {
+                                        <div class="task-grid-resources">
+                                            @foreach (var resource in task.AssignedResources.Take(3))
+                                            {
+                                                <span title="@resource.Name">@resource.Initials</span>
+                                            }
+                                            @if (task.AssignedResourceCount == 0)
+                                            {
+                                                <em>None</em>
+                                            }
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn HeaderText="Risk"
+                                        Width="105"
+                                        TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var task = context as TaskExecutionCardModel;
+                                    }
+                                    @if (task is not null)
+                                    {
+                                        <span class="@GetRiskCss(task)">
+                                            <i></i>
+                                            @GetRiskText(task)
+                                        </span>
+                                    }
+                                </Template>
+                            </GridColumn>
+                        </GridColumns>
+                    </SfGrid>
+                    </div>
+                </div>
+            }
+        </main>
+
+        <aside class="task-intelligence-panel">
+            @if (_selectedTask is null)
+            {
+                <div class="task-intelligence-empty">
+                    <div>
+                        <MudIcon Icon="@Icons.Material.Filled.TouchApp" Size="Size.Large" />
+                    </div>
+                    <strong>Select a task</strong>
+                    <p>Task intelligence and update commands will appear here.</p>
+                </div>
+            }
+            else
+            {
+                <header class="task-intelligence-header">
+                    <span>TASK INTELLIGENCE</span>
+                    <div>
+                        <strong>@_selectedTask.CardId</strong>
+                        <span class="@GetStatusCss(_selectedTask.Status)">@_selectedTask.Status</span>
+                    </div>
+                    <h2>@_selectedTask.Name</h2>
+                </header>
+
+                <section class="task-intelligence-hero">
+                    <div class="task-health-ring"
+                         style="@GetRingStyle(_selectedTask.Progress)">
+                        <strong>@_selectedTask.Progress.ToString("N0")%</strong>
+                        <span>Complete</span>
+                    </div>
+
+                    <div class="task-health-copy">
+                        <span>Delivery Health</span>
+                        <strong>@GetRiskText(_selectedTask)</strong>
+                        <small>@(_selectedTask.IsDelayed ? "Schedule recovery is required." : "Execution indicators are currently controlled.")</small>
+                    </div>
+                </section>
+
+                <section class="task-intelligence-card">
+                    <div class="task-intelligence-card-title">
+                        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" />
+                        <strong>Schedule Position</strong>
+                    </div>
+
+                    <div class="task-intelligence-facts">
+                        <div>
+                            <span>Planned Start</span>
+                            <strong>@FormatDate(_selectedTask.StartDate)</strong>
+                        </div>
+                        <div>
+                            <span>Planned Finish</span>
+                            <strong>@FormatDate(_selectedTask.EndDate)</strong>
+                        </div>
+                        <div>
+                            <span>Duration</span>
+                            <strong>@FormatDuration(_selectedTask.Duration)</strong>
+                        </div>
+                        <div>
+                            <span>Work</span>
+                            <strong>@FormatHours(_selectedTask.Work)</strong>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="task-intelligence-card">
+                    <div class="task-intelligence-card-title">
+                        <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                        <strong>Assigned Team</strong>
+                    </div>
+
+                    @if (_selectedTask.AssignedResources.Count == 0)
+                    {
+                        <div class="task-no-team">
+                            <MudIcon Icon="@Icons.Material.Filled.PersonOff" Size="Size.Small" />
+                            No resource is currently assigned.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="task-team-list">
+                            @foreach (var resource in _selectedTask.AssignedResources.Take(5))
+                            {
+                                <div>
+                                    <span>@resource.Initials</span>
+                                    <div>
+                                        <strong>@resource.Name</strong>
+                                        <small>@(string.IsNullOrWhiteSpace(resource.Role) ? "Project Resource" : resource.Role)</small>
+                                    </div>
+                                    <em>@resource.Unit.ToString("N0")%</em>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+
+                <section class="task-intelligence-card">
+                    <div class="task-intelligence-card-title">
+                        <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                        <strong>Execution Controls</strong>
+                    </div>
+
+                    <div class="task-control-list">
+                        <div>
+                            <span>Dependencies</span>
+                            <strong>@_selectedTask.DependencyCount</strong>
+                        </div>
+                        <div>
+                            <span>Priority</span>
+                            <span class="@GetPriorityCss(_selectedTask.Priority)">@_selectedTask.Priority</span>
+                        </div>
+                        <div>
+                            <span>Task Type</span>
+                            <strong>@(_selectedTask.IsParent ? "Roll-up Task" : "Delivery Task")</strong>
+                        </div>
+                        <div>
+                            <span>Execution State</span>
+                            <strong>@_selectedTask.ExecutionState</strong>
+                        </div>
+                        <div>
+                            <span>Execution Version</span>
+                            <strong>@_selectedTask.ExecutionVersion</strong>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="task-intelligence-command-stack">
+                    <SfButton CssClass="task-intelligence-primary"
+                              Disabled="@(!_taskRights.CanUpdate ||
+                                          _selectedTask.IsParent ||
+                                          _selectedTask.ExecutionState != TaskExecutionState.Executing ||
+                                          _isExecutionCommandRunning)"
+                              OnClick="OpenSelectedTaskWorkspaceAsync">
+                        <MudIcon Icon="@Icons.Material.Filled.EditNote" Size="Size.Small" />
+                        Open Progress Workspace
+                    </SfButton>
+
+                    @if (HasLifecycleCommands(_selectedTask))
+                    {
+                        <SfButton CssClass="task-intelligence-lifecycle"
+                                  Disabled="@(!_taskRights.CanUpdate || _isExecutionCommandRunning)"
+                                  OnClick="OpenLifecycleDialogAsync">
+                            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                            @GetLifecycleButtonText(_selectedTask)
+                        </SfButton>
+                    }
+                </div>
+            }
+        </aside>
+    </section>
+</div>
+
+<TaskProgressWorkspace @bind-Visible="_workspaceVisible"
+                       TaskId="@_workspaceTaskId"
+                       OnSaved="HandleWorkspaceSavedAsync">
+</TaskProgressWorkspace>
+
+@if (_selectedTask is not null)
+{
+    <TaskLifecycleDialog @bind-Visible="_lifecycleDialogVisible"
+                     TaskId="@(_selectedTask?.TaskId ?? 0)"
+                     TaskName="@(_selectedTask?.Name ?? string.Empty)"
+                     CurrentState="@(_selectedTask?.ExecutionState ?? TaskExecutionState.Prepared)"
+                     CurrentPhase="@_selectedTask?.ExecutionPhase"
+                     ExpectedVersion="@(_selectedTask?.ExecutionVersion ?? 0)"
+                     Progress="@Convert.ToDecimal(_selectedTask?.Progress ?? 0d)"
+                     Work="@Convert.ToDecimal(_selectedTask?.Work ?? 0d)"
+                     Duration="@Convert.ToDecimal(_selectedTask?.Duration ?? 0d)"
+                     AssignedResourceCount="@(_selectedTask?.AssignedResourceCount ?? 0)"
+                     DependencyCount="@(_selectedTask?.DependencyCount ?? 0)"
+                     StartDate="@_selectedTask?.StartDate"
+                     EndDate="@_selectedTask?.EndDate"
+                     IsDelayed="@(_selectedTask?.IsDelayed ?? false)"
+                     OnCompleted="HandleLifecycleChangedAsync" />
+}
+
+<style>
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        text-align: left !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 700 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-gridpager {
+        border-top: 1px solid #e5e7eb !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-pager {
+        padding: 0 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+
+
+.task-command-page {
+    --task-primary: var(--sh-table-bg-color, var(--env-primary-color, #7c3aed));
+    --task-on-primary: var(--sh-fore-color, #ffffff);
+    --task-primary-soft: color-mix(in srgb, var(--task-primary) 10%, #ffffff);
+    --task-primary-softer: color-mix(in srgb, var(--task-primary) 5%, #ffffff);
+    --task-primary-border: color-mix(in srgb, var(--task-primary) 25%, #dbe3ef);
+    --task-ink: #111827;
+    --task-muted: #64748b;
+    --task-border: #dfe5ee;
+    --task-panel: #ffffff;
+    --task-page: #f7f8fc;
+    --task-success: #10b981;
+    --task-success-soft: #ecfdf5;
+    --task-info: #2186eb;
+    --task-info-soft: #eff6ff;
+    --task-warning: #f59e0b;
+    --task-warning-soft: #fff7e8;
+    --task-danger: #ef4444;
+    --task-danger-soft: #fff1f2;
+    min-height: calc(100vh - 64px);
+    padding: 18px;
+    background:
+        radial-gradient(circle at 0 0, var(--task-primary-soft), transparent 28%),
+        linear-gradient(180deg, #fbfbfe 0%, var(--task-page) 100%);
+    color: var(--task-ink);
+}
+
+.task-command-page *,
+.task-command-page *::before,
+.task-command-page *::after {
+    box-sizing: border-box;
+}
+
+.task-command-header {
+    min-height: 106px;
+    padding: 20px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    border: 1px solid var(--task-border);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .96);
+    box-shadow: 0 12px 34px rgba(15, 23, 42, .06);
+}
+
+.task-command-title {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.task-command-mark {
+    width: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+    display: grid;
+    place-items: center;
+    color: var(--task-on-primary);
+    border-radius: 16px;
+    background: linear-gradient(145deg,
+        color-mix(in srgb, var(--task-primary) 74%, #ffffff),
+        var(--task-primary));
+    box-shadow: 0 14px 26px color-mix(in srgb, var(--task-primary) 28%, transparent);
+}
+
+.task-command-title > div:last-child {
+    min-width: 0;
+}
+
+.task-command-title span,
+.task-grid-heading span,
+    .execution-flow-heading span,
+.task-intelligence-header > span {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--task-primary);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.task-command-title h1,
+    .execution-flow-heading h2,
+.task-grid-heading h2,
+.task-intelligence-header h2 {
+    margin: 0;
+    color: var(--task-ink);
+    font-weight: 900;
+    letter-spacing: -.025em;
+}
+
+.task-command-title h1 {
+    font-size: clamp(22px, 2vw, 29px);
+    line-height: 1.08;
+}
+
+.task-command-title p {
+    max-width: 760px;
+    margin: 6px 0 0;
+    color: var(--task-muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.task-command-actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.task-search-shell {
+    width: clamp(250px, 25vw, 390px);
+    height: 44px;
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--task-border);
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--task-muted);
+}
+
+.task-search-shell:focus-within {
+    border-color: var(--task-primary-border);
+    box-shadow: 0 0 0 3px var(--task-primary-soft);
+}
+
+.task-command-search.e-control-wrapper,
+.task-command-search .e-input-group,
+.task-command-search.e-input-group {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+.task-command-search input {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+}
+
+.task-command-filter.e-btn,
+.task-command-refresh.e-btn,
+.task-view-button.e-btn,
+.task-parent-toggle.e-btn,
+.task-update-button.e-btn,
+.task-intelligence-primary.e-btn {
+    min-height: 42px;
+    border-radius: 11px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-weight: 800 !important;
+    text-transform: none !important;
+}
+
+.task-command-filter.e-btn {
+    color: #334155 !important;
+    border: 1px solid var(--task-border) !important;
+    background: #ffffff !important;
+}
+
+.task-command-filter.e-btn span:last-child {
+    min-width: 20px;
+    height: 20px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    color: var(--task-on-primary);
+    background: var(--task-primary);
+    font-size: 10px;
+}
+
+.task-command-refresh.e-btn,
+.task-update-button.e-btn,
+.task-intelligence-primary.e-btn {
+    color: var(--task-on-primary) !important;
+    border-color: var(--task-primary) !important;
+    background: var(--task-primary) !important;
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--task-primary) 22%, transparent) !important;
+}
+
+.task-kpi-grid {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.task-kpi-card {
+    min-height: 116px;
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 17px 16px 22px;
+    border: 1px solid var(--task-border);
+    border-radius: 16px;
+    background: var(--task-panel);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .04);
+}
+
+.task-kpi-card::after {
+    content: "";
+    position: absolute;
+    width: 90px;
+    height: 90px;
+    right: -36px;
+    top: -40px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .055;
+}
+
+.task-kpi-icon {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    background: currentColor;
+}
+
+.task-kpi-icon svg {
+    color: #ffffff;
+}
+
+.task-kpi-card > div:nth-child(2) {
+    min-width: 0;
+}
+
+.task-kpi-card > div:nth-child(2) > span,
+.task-kpi-card.progress > div:last-child > span {
+    display: block;
+    color: #475569;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: .025em;
+}
+
+.task-kpi-card strong {
+    display: block;
+    margin-top: 3px;
+    color: var(--task-ink);
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 900;
+}
+
+.task-kpi-card small {
+    display: block;
+    margin-top: 6px;
+    overflow: hidden;
+    color: var(--task-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.task-kpi-track {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 9px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #edf1f6;
+}
+
+.task-kpi-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: currentColor;
+}
+
+.task-kpi-card.total { color: var(--task-primary); }
+.task-kpi-card.ready { color: #6366f1; }
+.task-kpi-card.active { color: var(--task-info); }
+.task-kpi-card.attention { color: var(--task-warning); }
+.task-kpi-card.completed { color: var(--task-success); }
+
+.task-kpi-card.progress {
+    grid-template-columns: 64px minmax(0, 1fr);
+    color: var(--task-primary);
+}
+
+.task-progress-ring,
+.task-health-ring {
+    --task-progress: 0;
+    width: 62px;
+    height: 62px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle closest-side, #ffffff 69%, transparent 70% 100%),
+        conic-gradient(var(--task-primary) calc(var(--task-progress) * 1%), #e8edf4 0);
+}
+
+.task-progress-ring span {
+    color: var(--task-ink);
+    font-size: 15px;
+    font-weight: 900;
+}
+
+.task-command-controls {
+    min-height: 68px;
+    margin-top: 14px;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+    border: 1px solid var(--task-border);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .97);
+}
+
+.task-view-switch {
+    display: inline-flex;
+    padding: 4px;
+    gap: 4px;
+    border: 1px solid var(--task-border);
+    border-radius: 12px;
+    background: #f7f8fb;
+}
+
+.task-view-button.e-btn {
+    min-height: 36px;
+    padding: 0 13px !important;
+    border: 0 !important;
+    color: #475569 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.task-view-button.active.e-btn {
+    color: var(--task-on-primary) !important;
+    background: var(--task-primary) !important;
+    box-shadow: 0 7px 16px color-mix(in srgb, var(--task-primary) 18%, transparent) !important;
+}
+
+.task-filter-strip {
+    min-width: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.task-filter-field {
+    width: 180px;
+}
+
+.task-filter-field.priority {
+    width: 145px;
+}
+
+.task-filter-field label {
+    display: block;
+    margin: 0 0 5px 2px;
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.task-filter-control.e-control-wrapper,
+.task-filter-control .e-input-group {
+    min-height: 38px !important;
+    border-color: var(--task-border) !important;
+    border-radius: 9px !important;
+    background: #ffffff !important;
+}
+
+.task-parent-toggle.e-btn {
+    min-height: 38px;
+    color: #475569 !important;
+    border: 1px solid var(--task-border) !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.task-parent-toggle.active.e-btn {
+    color: var(--task-primary) !important;
+    border-color: var(--task-primary-border) !important;
+    background: var(--task-primary-soft) !important;
+}
+
+.task-selection-command {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.task-selection-command > span {
+    color: var(--task-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.task-selection-command > span strong {
+    color: var(--task-ink);
+}
+
+.task-command-workspace {
+    min-height: 580px;
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 318px;
+    gap: 14px;
+}
+
+.task-primary-workspace,
+.task-intelligence-panel {
+    min-width: 0;
+    border: 1px solid var(--task-border);
+    border-radius: 17px;
+    background: var(--task-panel);
+    box-shadow: 0 8px 26px rgba(15, 23, 42, .045);
+}
+
+.task-primary-workspace {
+    overflow: hidden;
+}
+
+.task-loading-state,
+.task-empty-state,
+.task-intelligence-empty {
+    min-height: 520px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.task-loading-orbit {
+    width: 54px;
+    height: 54px;
+    position: relative;
+    border: 4px solid var(--task-primary-soft);
+    border-top-color: var(--task-primary);
+    border-radius: 50%;
+    animation: task-spin .8s linear infinite;
+}
+
+.task-loading-state strong,
+.task-empty-state strong,
+.task-intelligence-empty strong {
+    margin-top: 15px;
+    color: var(--task-ink);
+    font-size: 15px;
+    font-weight: 900;
+}
+
+.task-loading-state p,
+.task-empty-state p,
+.task-intelligence-empty p {
+    max-width: 360px;
+    margin: 5px 0 0;
+    color: var(--task-muted);
+    font-size: 12px;
+}
+
+    @@keyframes task-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .execution-flow-shell,
+    .task-grid-shell {
+    height: 100%;
+    min-height: 580px;
+    display: flex;
+    flex-direction: column;
+}
+
+    .execution-flow-heading,
+    .task-grid-heading {
+    min-height: 78px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    border-bottom: 1px solid var(--task-border);
+}
+
+        .execution-flow-heading h2,
+.task-grid-heading h2 {
+    font-size: 19px;
+}
+
+.execution-flow-heading p,
+.task-grid-heading p {
+    margin: 5px 0 0;
+    color: var(--task-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+    .execution-flow-legend {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    color: var(--task-muted);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.execution-flow-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+        .execution-flow-legend i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.execution-flow-legend i.ready { background: #6366f1; }
+.execution-flow-legend i.active { background: var(--task-info); }
+            .execution-flow-legend i.completed {
+                background: var(--task-success);
+            }
+
+
+
+    .execution-journey {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 174px;
+        align-items: stretch;
+        gap: 18px;
+        margin: 12px 14px 4px;
+        padding: 16px 18px;
+        border: 1px solid #e8e5f4;
+        border-radius: 16px;
+        background: radial-gradient( circle at 10% 50%, rgba(124, 58, 237, 0.08), transparent 28% ), radial-gradient( circle at 55% 50%, rgba(37, 99, 235, 0.07), transparent 30% ), radial-gradient( circle at 88% 50%, rgba(16, 185, 129, 0.08), transparent 28% ), #ffffff;
+        overflow: hidden;
+    }
+
+    .execution-journey-main {
+        position: relative;
+        min-width: 0;
+        padding: 4px 8px 2px;
+    }
+
+    .execution-journey-labels {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-bottom: 10px;
+        color: var(--task-muted);
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+        .execution-journey-labels span {
+            text-align: center;
+        }
+
+    .execution-journey-track {
+        position: absolute;
+        top: 48px;
+        left: 12%;
+        right: 12%;
+        height: 18px;
+        pointer-events: none;
+    }
+
+    .execution-track-base,
+    .execution-track-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 7px;
+        height: 4px;
+        border-radius: 999px;
+    }
+
+    .execution-track-base {
+        background: linear-gradient( 90deg, rgba(99, 102, 241, 0.22), rgba(37, 99, 235, 0.22), rgba(16, 185, 129, 0.22) );
+    }
+
+    .execution-track-progress {
+        background: linear-gradient( 90deg, #7c3aed 0%, #2563eb 50%, #10b981 100% );
+        box-shadow: 0 0 12px rgba(124, 58, 237, 0.25), 0 0 18px rgba(37, 99, 235, 0.18);
+    }
+
+    .execution-stage-grid {
+        position: relative;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    .execution-stage {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .execution-stage-node {
+        width: 54px;
+        height: 54px;
+        display: grid;
+        place-items: center;
+        border: 7px solid #ffffff;
+        border-radius: 50%;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(148, 163, 184, 0.16);
+    }
+
+        .execution-stage-node span {
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 950;
+        }
+
+    .execution-stage.ready .execution-stage-node {
+        background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+    }
+
+    .execution-stage.active .execution-stage-node {
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+    }
+
+    .execution-stage.completed .execution-stage-node {
+        background: linear-gradient(135deg, #34d399, #059669);
+    }
+
+    .execution-stage-copy {
+        margin-top: 8px;
+    }
+
+        .execution-stage-copy strong,
+        .execution-stage-copy small {
+            display: block;
+        }
+
+        .execution-stage-copy strong {
+            color: var(--task-ink);
+            font-size: 11px;
+            font-weight: 950;
+        }
+
+        .execution-stage-copy small {
+            max-width: 155px;
+            margin: 3px auto 0;
+            color: var(--task-muted);
+            font-size: 9px;
+            font-weight: 650;
+            line-height: 1.35;
+        }
+
+    .execution-journey-health {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding-left: 16px;
+        border-left: 1px solid #ece9f5;
+        text-align: center;
+    }
+
+    .execution-health-ring {
+        --workspace-progress: 0;
+        width: 76px;
+        height: 76px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: radial-gradient( closest-side, #ffffff 74%, transparent 76% 99%, #ffffff 0 ), conic-gradient( var(--task-primary) calc(var(--workspace-progress) * 1%), #e9e7f2 0 );
+    }
+
+        .execution-health-ring strong {
+            color: var(--task-ink);
+            font-size: 17px;
+            font-weight: 950;
+        }
+
+    .execution-journey-health > span {
+        margin-top: 7px;
+        color: var(--task-muted);
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    .execution-health-status {
+        margin-top: 3px;
+        color: var(--task-success);
+        font-size: 12px;
+        font-weight: 950;
+    }
+
+    .execution-journey-health small {
+        margin-top: 3px;
+        color: var(--task-muted);
+        font-size: 8px;
+        font-weight: 650;
+    }
+/* Syncfusion Kanban */
+.task-execution-kanban.e-kanban {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 10px;
+    padding: 0 10px 10px;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+.task-execution-kanban .e-kanban-header {
+    display: none !important;
+}
+
+.task-execution-kanban .e-kanban-content {
+    background: transparent !important;
+}
+
+.task-execution-kanban .e-kanban-table {
+    border-spacing: 9px 0 !important;
+}
+
+.task-execution-kanban .e-content-cells {
+    padding: 9px !important;
+    vertical-align: top !important;
+    border: 1px solid var(--task-border) !important;
+    border-radius: 14px !important;
+    background: #f8fafc !important;
+}
+
+.task-execution-kanban .e-card {
+    margin-bottom: 10px !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 13px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.task-execution-kanban .e-card:hover,
+.task-execution-kanban .e-card.e-selection {
+    box-shadow: none !important;
+}
+
+.task-execution-kanban .e-card-content,
+.task-execution-kanban .e-card-header {
+    padding: 0 !important;
+}
+
+.execution-card {
+    min-height: 238px;
+    padding: 14px;
+    border: 1px solid #dce3ed;
+    border-radius: 13px;
+    background: #ffffff;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .045);
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.execution-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--task-primary-border);
+    box-shadow: 0 14px 25px rgba(15, 23, 42, .08);
+}
+
+.execution-card.selected {
+    border-color: var(--task-primary);
+    box-shadow:
+        0 0 0 3px var(--task-primary-soft),
+        0 14px 25px rgba(15, 23, 42, .08);
+}
+
+.execution-card.delayed {
+    border-left: 4px solid var(--task-danger);
+}
+
+.execution-card.critical:not(.delayed) {
+    border-left: 4px solid var(--task-warning);
+}
+
+.execution-card.rollup {
+    background: linear-gradient(145deg, var(--task-primary-softer), #ffffff 48%);
+}
+
+.execution-card header,
+.execution-card footer,
+.execution-card-status-row,
+.execution-card-progress > div:first-child,
+.execution-card-facts {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.execution-card-identity {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.execution-card-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--task-primary);
+    background: var(--task-primary-soft);
+}
+
+.execution-card-identity strong,
+.execution-card-identity small {
+    display: block;
+}
+
+.execution-card-identity strong {
+    color: var(--task-ink);
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.execution-card-identity small {
+    margin-top: 2px;
+    color: var(--task-muted);
+    font-size: 9px;
+}
+
+.execution-card-badges {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.task-rollup-chip,
+.task-priority-chip,
+.task-status-chip,
+.task-risk-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 8.5px;
+    font-style: normal;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.task-rollup-chip {
+    color: var(--task-primary);
+    background: var(--task-primary-soft);
+}
+
+.task-priority-chip.critical { color: #b91c1c; background: #fee2e2; }
+.task-priority-chip.high { color: #c2410c; background: #ffedd5; }
+.task-priority-chip.medium { color: #a16207; background: #fef3c7; }
+.task-priority-chip.low { color: #047857; background: #d1fae5; }
+.task-priority-chip.normal { color: #475569; background: #eef2f7; }
+
+.execution-card h3 {
+    min-height: 40px;
+    margin: 13px 0 9px;
+    overflow: hidden;
+    color: var(--task-ink);
+    font-size: 14px;
+    line-height: 1.35;
+    font-weight: 900;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.task-status-chip.completed { color: #047857; background: #d1fae5; }
+.task-status-chip.in-progress { color: #1d4ed8; background: #dbeafe; }
+.task-status-chip.not-started { color: #475569; background: #eef2f7; }
+.task-status-chip.neutral { color: #475569; background: #f1f5f9; }
+
+.task-risk-indicator i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.task-risk-indicator.high { color: #dc2626; background: #fff1f2; }
+.task-risk-indicator.medium { color: #d97706; background: #fff7e8; }
+.task-risk-indicator.low { color: #059669; background: #ecfdf5; }
+
+.execution-card-progress {
+    margin-top: 13px;
+}
+
+.execution-card-progress > div:first-child span {
+    color: var(--task-muted);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.execution-card-progress > div:first-child strong {
+    color: var(--task-ink);
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.execution-card-progress-track,
+.task-grid-progress-track,
+.task-intelligence-panel .task-health-track {
+    height: 6px;
+    margin-top: 7px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e9eef5;
+}
+
+.execution-card-progress-track span,
+.task-grid-progress-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--task-primary), var(--task-success));
+}
+
+.execution-card-facts {
+    margin-top: 12px;
+    padding: 9px 0;
+    border-top: 1px solid #edf1f5;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.execution-card-facts > div {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--task-muted);
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.execution-card footer {
+    margin-top: 11px;
+}
+
+.execution-resource-stack,
+.task-grid-resources {
+    display: flex;
+    align-items: center;
+}
+
+.execution-resource-stack span,
+.task-grid-resources span {
+    width: 27px;
+    height: 27px;
+    margin-left: -5px;
+    display: grid;
+    place-items: center;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    color: #ffffff;
+    background: linear-gradient(145deg, var(--task-primary), #2563eb);
+    font-size: 8px;
+    font-weight: 900;
+}
+
+.execution-resource-stack span:first-child,
+.task-grid-resources span:first-child {
+    margin-left: 0;
+}
+
+.execution-resource-stack em,
+.task-grid-resources em {
+    color: #94a3b8;
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.execution-open-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--task-primary);
+    font-size: 8.5px;
+    font-weight: 900;
+}
+
+/* Syncfusion task grid */
+.task-grid-shell .task-execution-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.task-execution-grid.e-grid {
+    border: 0 !important;
+}
+
+.task-execution-grid .e-gridheader {
+    border-top: 0 !important;
+}
+
+.task-execution-grid .e-headercell {
+    height: 42px !important;
+    border-color: #e5eaf1 !important;
+    background: var(--task-primary) !important;
+}
+
+.task-execution-grid .e-headercelldiv {
+    color: var(--task-on-primary) !important;
+    font-size: 10.5px !important;
+    font-weight: 900 !important;
+}
+
+.task-execution-grid .e-rowcell {
+    height: 54px !important;
+    padding: 7px 10px !important;
+    border-color: #edf1f5 !important;
+    color: #334155 !important;
+    font-size: 11px !important;
+    vertical-align: middle !important;
+}
+
+.task-execution-grid .e-row:hover .e-rowcell {
+    background: var(--task-primary-softer) !important;
+}
+
+.task-execution-grid .e-selectionbackground,
+.task-execution-grid .e-active {
+    background: var(--task-primary-soft) !important;
+}
+
+.task-grid-identity {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.task-grid-identity > span {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    display: grid;
+    place-items: center;
+    color: var(--task-primary);
+    border-radius: 10px;
+    background: var(--task-primary-soft);
+}
+
+.task-grid-identity strong,
+.task-grid-identity small {
+    display: block;
+}
+
+.task-grid-identity strong {
+    overflow: hidden;
+    color: var(--task-ink);
+    font-size: 11.5px;
+    font-weight: 900;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.task-grid-identity small {
+    margin-top: 2px;
+    color: var(--task-muted);
+    font-size: 9px;
+}
+
+.task-grid-progress {
+    display: grid;
+    grid-template-columns: minmax(55px, 1fr) 42px;
+    align-items: center;
+    gap: 8px;
+}
+
+.task-grid-progress-track {
+    margin-top: 0;
+}
+
+.task-grid-progress strong,
+.task-grid-number {
+    color: var(--task-ink);
+    font-size: 10px;
+    font-weight: 900;
+}
+
+/* Intelligence panel */
+.task-intelligence-panel {
+    padding: 14px;
+    overflow: auto;
+}
+
+.task-intelligence-empty {
+    min-height: 480px;
+}
+
+.task-intelligence-empty > div {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    color: var(--task-primary);
+    background: var(--task-primary-soft);
+}
+
+.task-intelligence-header {
+    padding: 4px 2px 14px;
+    border-bottom: 1px solid var(--task-border);
+}
+
+.task-intelligence-header > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.task-intelligence-header > div > strong {
+    color: var(--task-ink);
+    font-size: 16px;
+    font-weight: 900;
+}
+
+.task-intelligence-header h2 {
+    margin-top: 7px;
+    font-size: 15px;
+    line-height: 1.35;
+}
+
+.task-intelligence-hero {
+    margin-top: 12px;
+    padding: 14px;
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 13px;
+    border: 1px solid var(--task-primary-border);
+    border-radius: 14px;
+    background: linear-gradient(145deg, var(--task-primary-softer), #ffffff);
+}
+
+.task-health-ring {
+    width: 74px;
+    height: 74px;
+    background:
+        radial-gradient(circle closest-side, #ffffff 68%, transparent 69% 100%),
+        conic-gradient(var(--task-primary) calc(var(--task-progress) * 1%), #e8edf4 0);
+}
+
+.task-health-ring strong,
+.task-health-ring span {
+    position: absolute;
+    text-align: center;
+}
+
+.task-health-ring strong {
+    transform: translateY(-6px);
+    color: var(--task-ink);
+    font-size: 17px;
+    font-weight: 900;
+}
+
+.task-health-ring span {
+    transform: translateY(10px);
+    color: var(--task-muted);
+    font-size: 7.5px;
+    font-weight: 800;
+}
+
+.task-health-copy span,
+.task-health-copy strong,
+.task-health-copy small {
+    display: block;
+}
+
+.task-health-copy span {
+    color: var(--task-muted);
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.task-health-copy strong {
+    margin-top: 4px;
+    color: var(--task-ink);
+    font-size: 17px;
+    font-weight: 900;
+}
+
+.task-health-copy small {
+    margin-top: 5px;
+    color: var(--task-muted);
+    font-size: 9px;
+    line-height: 1.4;
+}
+
+.task-intelligence-card {
+    margin-top: 11px;
+    padding: 13px;
+    border: 1px solid var(--task-border);
+    border-radius: 13px;
+    background: #ffffff;
+}
+
+.task-intelligence-card-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--task-primary);
+}
+
+.task-intelligence-card-title strong {
+    color: var(--task-ink);
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.task-intelligence-facts {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.task-intelligence-facts span,
+.task-intelligence-facts strong {
+    display: block;
+}
+
+.task-intelligence-facts span,
+.task-control-list span:first-child {
+    color: var(--task-muted);
+    font-size: 8.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.task-intelligence-facts strong {
+    margin-top: 3px;
+    color: var(--task-ink);
+    font-size: 10.5px;
+    font-weight: 900;
+}
+
+.task-no-team {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--task-muted);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.task-team-list {
+    margin-top: 9px;
+    display: grid;
+    gap: 7px;
+}
+
+.task-team-list > div {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.task-team-list > div > span {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: #ffffff;
+    background: linear-gradient(145deg, var(--task-primary), #2563eb);
+    font-size: 8px;
+    font-weight: 900;
+}
+
+.task-team-list strong,
+.task-team-list small {
+    display: block;
+}
+
+.task-team-list strong {
+    color: var(--task-ink);
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.task-team-list small {
+    margin-top: 1px;
+    color: var(--task-muted);
+    font-size: 8.5px;
+}
+
+.task-team-list em {
+    color: var(--task-primary);
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 900;
+}
+
+.task-control-list {
+    margin-top: 7px;
+}
+
+.task-control-list > div {
+    min-height: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid #edf1f5;
+}
+
+.task-control-list > div:last-child {
+    border-bottom: 0;
+}
+
+.task-control-list strong {
+    color: var(--task-ink);
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.task-intelligence-primary.e-btn {
+    width: 100%;
+    margin-top: 12px;
+}
+
+.task-status-toast.e-toast-container {
+    z-index: 120000 !important;
+}
+
+    @@media (max-width: 1500px) {
+    .task-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .task-kpi-card {
+        min-height: 102px;
+    }
+}
+
+    @@media (max-width: 1180px) {
+    .task-command-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .task-command-actions {
+        width: 100%;
+    }
+
+    .task-search-shell {
+        flex: 1;
+        width: auto;
+    }
+
+    .task-command-controls {
+        grid-template-columns: 1fr;
+    }
+
+    .task-filter-strip,
+    .task-selection-command {
+        justify-content: flex-start;
+    }
+
+    .task-command-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .task-intelligence-panel {
+        max-height: none;
+    }
+}
+
+    @@media (max-width: 760px) {
+    .task-command-page {
+        padding: 10px;
+    }
+
+    .task-command-actions,
+    .task-filter-strip {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .task-command-filter.e-btn,
+    .task-command-refresh.e-btn,
+    .task-filter-field,
+    .task-filter-field.priority,
+    .task-parent-toggle.e-btn {
+        width: 100%;
+    }
+
+    .task-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+ 
+    .task-execution-kanban .e-kanban-table {
+        min-width: 960px;
+    }
+
+    .task-execution-kanban .e-kanban-content {
+        overflow-x: auto;
+    }
+}
+
+    @@media (max-width: 900px) {
+    .execution-journey {
+        grid-template-columns: 1fr;
+    }
+
+    .execution-journey-health {
+        padding: 14px 0 0;
+        border-top: 1px solid #ece9f5;
+        border-left: 0;
+    }
+}
+
+    @@media (max-width: 640px) {
+    .execution-journey {
+        margin-inline: 10px;
+        padding-inline: 10px;
+        overflow-x: auto;
+    }
+
+    .execution-journey-main {
+        min-width: 680px;
+    }
+}
+    @@media (min-width: 641px) {
+    .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+        padding-left: 16px !important;
+        padding-right: 4px !important;
+        padding-top: 11px;
+    }
+}
+
+    .content {
+        flex: 1;
+        overflow: auto !important;
+        padding: 0;
+        background: #f7f8fa;
+    }
+
+
+.task-intelligence-command-stack {
+    display: grid;
+    gap: 9px;
+}
+
+.task-intelligence-lifecycle.e-btn {
+    min-height: 42px;
+    width: 100%;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid var(--task-primary-border) !important;
+    border-radius: 11px !important;
+    color: var(--task-primary) !important;
+    background: var(--task-primary-softer) !important;
+    font-weight: 900 !important;
+}
+
+.task-intelligence-lifecycle.e-btn:hover:not(:disabled) {
+    background: var(--task-primary-soft) !important;
+}
+
+.task-status-chip.paused {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.task-status-chip.blocked {
+    color: #991b1b;
+    background: #fee2e2;
+}
+
+.task-status-chip.verifying {
+    color: #1e40af;
+    background: #dbeafe;
+}
+
+.task-status-chip.cancelled {
+    color: #475569;
+    background: #e2e8f0;
+}
+</style>

@@ -1,0 +1,513 @@
+﻿@using MudBlazor
+@using SmartHouse.Pages.Progresstracking.Milestones.Dtos
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using SmartHouse.Pages.Progresstracking.Milestones
+@* @using SmartHouse.Pages.Progresstracking.Milestones.Dtos.Workflow *@
+@inherits MilestoneApprovalBase
+
+<SfToast @ref="ToastRef"
+         CssClass="milestone-approval-toast"
+         Timeout="4500">
+    <ToastPosition X="Right" Y="Top"></ToastPosition>
+</SfToast>
+
+<SfDialog Width="min(1420px, 96vw)" @ref="ApprovalInboxDialog"
+          Height="91vh"
+          IsModal="true"
+          ShowCloseIcon="false"
+          CloseOnEscape="false"
+          AllowDragging="true"
+          CssClass="milestone-approval-inbox-dialog"
+          @bind-Visible="InternalVisible">
+    <DialogTemplates>
+        <Content>
+            <div class="approval-inbox-shell">
+
+                <section class="approval-inbox-hero">
+                    <div class="approval-inbox-title-area">
+                        <div class="approval-inbox-icon">
+                            <span class="e-icons e-check-box"></span>
+                        </div>
+
+                        <div class="approval-inbox-title-content">
+                            <div class="approval-inbox-eyebrow">Workflow Inbox</div>
+                            <h2>Milestone Approval Requests</h2>
+                            <p>
+                                Review and take action on milestone workflow requests including task links,
+                                task removals, completion requests, and reopen requests.
+                            </p>
+                        </div>
+                    </div>
+
+<div class="approval-inbox-hero-stats">
+    <div class="approval-hero-stat">
+        <span class="approval-hero-icon purple">
+            <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Small" />
+        </span>
+
+        <div>
+            <small>Pending</small>
+            <strong>@PendingCount</strong>
+        </div>
+    </div>
+
+    <div class="approval-hero-stat danger">
+        <span class="approval-hero-icon red">
+            <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" />
+        </span>
+
+        <div>
+            <small>Critical</small>
+            <strong>@CriticalCount</strong>
+        </div>
+    </div>
+
+    <div class="approval-hero-stat warning">
+        <span class="approval-hero-icon orange">
+            <MudIcon Icon="@Icons.Material.Filled.Today" Size="Size.Small" />
+        </span>
+
+        <div>
+            <small>Waiting Today</small>
+            <strong>@WaitingTodayCount</strong>
+        </div>
+    </div>
+
+    <div class="approval-hero-stat role">
+        <span class="approval-hero-icon purple">
+            <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Size="Size.Small" />
+        </span>
+
+        <div>
+            <small>Your Role</small>
+            <strong>@CurrentRoleText</strong>
+        </div>
+    </div>
+</div>
+
+                    <button type="button"
+                            class="approval-inbox-close"
+                            title="Close"
+                            @onclick="CloseAsync">
+                        <span class="e-icons e-close"></span>
+                    </button>
+                </section>
+
+<section class="approval-inbox-toolbar">
+    <div class="approval-tabs">
+        <button type="button"
+                class="@GetTabCss(ApprovalTabs.All)"
+                @onclick="@(() => SetTab(ApprovalTabs.All))">
+            All
+        </button>
+
+        <button type="button"
+                class="@GetTabCss(ApprovalTabs.Assigned)"
+                @onclick="@(() => SetTab(ApprovalTabs.Assigned))">
+            Assigned to me
+        </button>
+
+        <button type="button"
+                class="@GetTabCss(ApprovalTabs.HighPriority)"
+                @onclick="@(() => SetTab(ApprovalTabs.HighPriority))">
+            High priority
+            <span class="approval-priority-dot"></span>
+        </button>
+    </div>
+
+    <div class="approval-filters">
+        <div class="approval-search-box">
+            <span class="e-icons e-search"></span>
+            <SfTextBox Placeholder="Search requests..."
+                       CssClass="approval-search-input"
+                       @bind-Value="SearchText"
+                       Input="OnSearchChanged">
+            </SfTextBox>
+        </div>
+
+        <div class="approval-filter-field">
+            <label>Request Type</label>
+            <SfDropDownList TValue="string"
+                            TItem="ApprovalFilterOption"
+                            DataSource="@RequestTypeOptions"
+                            @bind-Value="RequestTypeFilter"
+                            CssClass="approval-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+
+        <div class="approval-filter-field">
+            <label>Project</label>
+            <SfDropDownList TValue="string"
+                            TItem="ApprovalFilterOption"
+                            DataSource="@ProjectOptions"
+                            @bind-Value="ProjectFilter"
+                            CssClass="approval-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+
+        <div class="approval-filter-field">
+            <label>Status</label>
+            <SfDropDownList TValue="string"
+                            TItem="ApprovalFilterOption"
+                            DataSource="@StatusOptions"
+                            @bind-Value="StatusFilter"
+                            CssClass="approval-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+
+        <div class="approval-filter-field approval-date-filter">
+            <label>Submitted Date</label>
+            <SfDatePicker TValue="DateTime?"
+                          @bind-Value="SubmittedDateFilter"
+                          Placeholder="Any time"
+                          Format="dd MMM yyyy"
+                          CssClass="approval-date-picker">
+            </SfDatePicker>
+        </div>
+
+        <SfButton CssClass="approval-refresh-btn"
+                  Disabled="@IsLoading"
+                  OnClick="RefreshAsync">
+            <span class="e-icons e-refresh"></span>
+            Refresh
+        </SfButton>
+    </div>
+</section>
+                <section class="approval-inbox-content">
+                    <div class="approval-grid-card">
+
+                        @if (IsLoading)
+                        {
+                            <div class="approval-empty-state premium">
+                                <span class="e-icons e-refresh approval-spin"></span>
+                                <strong>Loading approval requests...</strong>
+                                <p>Please wait while the workflow inbox is refreshed.</p>
+                            </div>
+                        }
+                        else if (!FilteredRequests.Any())
+                        {
+                            <div class="approval-empty-state premium">
+                                <span class="e-icons e-check"></span>
+                                <strong>No pending milestone approvals</strong>
+                                <p>You do not have milestone requests waiting for your approval role now.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="approval-grid-shell resource-themed-grid">
+                                <SfGrid DataSource="@FilteredRequests"
+                                        CssClass="milestone-approval-inbox-grid"
+                                        Height="100%"
+                                        AllowSorting="true"
+                                        AllowPaging="true"
+                                        AllowTextWrap="false"
+                                        GridLines="GridLine.Horizontal">
+                                <GridPageSettings PageSize="8"></GridPageSettings>
+
+                                <GridColumns>
+                                    <GridColumn HeaderText=""
+                                                Width="44"
+                                                TextAlign="TextAlign.Center">
+                                        <Template Context="rowContext">
+                                            @{
+                                                var item = (rowContext as MilestoneWorkflowRequestRow)!;
+                                            }
+
+                                            <button type="button"
+                                                    class="@GetRowSelectorCss(item)"
+                                                    title="Select request"
+                                                    @onclick="@(() => SelectRequest(item))">
+                                            </button>
+                                        </Template>
+                                    </GridColumn>
+
+                                    <GridColumn Field="@nameof(MilestoneWorkflowRequestRow.RequestNo)"
+                                                HeaderText="Request No"
+                                                Width="135">
+                                    </GridColumn>
+
+                                    <GridColumn HeaderText="Request Type"
+                                                Width="140">
+                                        <Template Context="rowContext">
+                                            @{
+                                                var item = (rowContext as MilestoneWorkflowRequestRow)!;
+                                            }
+
+                                            <span class="@GetRequestTypeBadgeCss(item.RequestType)">
+                                                @GetRequestTypeText(item.RequestType)
+                                            </span>
+                                        </Template>
+                                    </GridColumn>
+
+                                    <GridColumn HeaderText="Milestone"
+                                                Width="190">
+                                        <Template Context="rowContext">
+                                            @{
+                                                var item = (rowContext as MilestoneWorkflowRequestRow)!;
+                                            }
+
+                                            <div class="approval-milestone-cell">
+                                                <strong>@item.MilestoneCode</strong>
+                                                <small>@item.MilestoneName</small>
+                                            </div>
+                                        </Template>
+                                    </GridColumn>
+
+                                    <GridColumn HeaderText="Project"
+                                                Width="105">
+                                        <Template Context="rowContext">
+                                            @{
+                                                var item = (rowContext as MilestoneWorkflowRequestRow)!;
+                                            }
+
+                                            <div class="approval-project-cell">
+                                                <strong>@item.ProjectId</strong>
+                                                <small>Project</small>
+                                            </div>
+                                        </Template>
+                                    </GridColumn>
+
+                                    <GridColumn HeaderText="Requested By"
+                                                Width="145">
+                                        <Template Context="rowContext">
+                                            @{
+                                                var item = (rowContext as MilestoneWorkflowRequestRow)!;
+                                            }
+
+                                            <div class="approval-user-cell">
+                                                <strong>@item.PreparedBy</strong>
+                                                <small>Requester</small>
+                                            </div>
+                                        </Template>
+                                    </GridColumn>
+                                    <GridColumn HeaderText="Status"
+                                                Width="140">
+                                        <Template Context="rowContext">
+                                            @{
+                                                var item = (rowContext as MilestoneWorkflowRequestRow)!;
+                                            }
+
+                                            <span class="@GetStatusBadgeCss(item.Status)">
+                                                @GetStatusText(item.Status)
+                                            </span>
+                                        </Template>
+                                    </GridColumn>
+
+                                    <GridColumn HeaderText="Action"
+                                                Width="120"
+                                                TextAlign="TextAlign.Center">
+                                        <Template Context="rowContext">
+                                            @{
+                                                var item = (rowContext as MilestoneWorkflowRequestRow)!;
+                                            }
+
+                                            <button type="button"
+                                                    class="approval-grid-review-btn"
+                                                    @onclick="@(() => OpenReviewAsync(item))">
+                                                Review
+                                            </button>
+                                        </Template>
+                                    </GridColumn>
+                                </GridColumns>
+                            </SfGrid>
+                            </div>
+
+                        }
+                    </div>
+
+                    <aside class="approval-details-panel approval-reference-details-panel">
+                        @{
+                            var details = DetailsRequest;
+                        }
+
+                        @if (details is null)
+                        {
+                            <div class="approval-details-empty">
+                                <span class="e-icons e-info"></span>
+                                <strong>Select a request</strong>
+                                <p>Choose a workflow request from the list to preview its approval details.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="approval-details-top">
+                                <div>
+                                    <h3>Request Details</h3>
+                                    <div class="approval-detail-chip-row">
+                                        <span class="@GetRequestTypeBadgeCss(details.RequestType)">
+                                            @GetRequestTypeText(details.RequestType)
+                                        </span>
+
+                                        <span class="@GetStatusBadgeCss(details.Status)">
+                                            @GetStatusText(details.Status)
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <button type="button"
+                                        class="approval-pin-btn"
+                                        title="Pinned request">
+                                    <span class="e-icons e-pin"></span>
+                                </button>
+                            </div>
+
+                            <div class="approval-reference-detail-body">
+                                <div class="approval-reference-field">
+                                    <small>Milestone</small>
+                                    <strong>@details.MilestoneCode</strong>
+                                    <span>@details.MilestoneName</span>
+                                </div>
+
+                                <div class="approval-reference-field">
+                                    <small>Project</small>
+                                    <strong>@details.ProjectId</strong>
+                                </div>
+
+                                <div class="approval-reference-field">
+                                    <small>Requested By</small>
+                                    <div class="approval-requester-mini">
+                                        <span>@GetInitials(details.PreparedBy)</span>
+                                        <strong>@details.PreparedBy</strong>
+                                    </div>
+                                </div>
+
+                                <div class="approval-reference-field">
+                                    <small>Submitted</small>
+                                    <strong>@details.RequestDate.ToString("dd MMM yyyy HH:mm")</strong>
+                                </div>
+
+                                <div class="approval-reference-field">
+                                    <small>Total Linked Tasks</small>
+                                    <div class="approval-icon-value">
+                                        <span class="e-icons e-link"></span>
+                                        <strong>@GetTaskCount(details)</strong>
+                                    </div>
+                                </div>
+
+                                <div class="approval-reference-field">
+                                    <small>Requested Action</small>
+                                    <strong>@GetRequestedActionText(details.RequestType)</strong>
+                                </div>
+
+                              @*   <div class="approval-reference-field">
+                                    <small>Workflow Code</small>
+                                    <strong>@SafeText(details.WorkflowCode, "—")</strong>
+                                </div>
+
+                                <div class="approval-reference-field">
+                                    <small>Workflow Level / Role</small>
+                                    <strong>@SafeText(details.CurrentRoleCode, "—")</strong>
+                                </div> *@
+
+                                @if (!string.IsNullOrWhiteSpace(details.Remarks))
+                                {
+                                    <div class="approval-reference-field approval-reference-remarks">
+                                        <small>Requester Remarks</small>
+                                        <p>@details.Remarks</p>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="approval-readiness-summary-card">
+                                <div class="approval-readiness-title">
+                                    <strong>Readiness Summary</strong>
+                                </div>
+
+                                <div class="approval-readiness-summary-content">
+                                    <div class="approval-readiness-ring"
+                                         style="@GetReadinessRingStyle(details)">
+                                        <strong>@GetReadinessPercent(details)%</strong>
+                                        <span>Ready</span>
+                                    </div>
+
+                                    <div class="approval-readiness-list">
+                                        <div>
+                                            <span>Total Tasks</span>
+                                            <strong>@GetTaskCount(details)</strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Ready</span>
+                                            <strong class="success">@GetReadyTaskCount(details)</strong>
+                                        </div>
+
+                                        <div>
+                                            <span>In Progress</span>
+                                            <strong class="warning">@GetInProgressTaskCount(details)</strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Blocked</span>
+                                            <strong class="danger">@GetBlockedTaskCount(details)</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="button"
+                                    class="approval-panel-review-btn"
+                                    @onclick="@(() => OpenReviewAsync(details))">
+                                Open Review
+                            </button>
+                        }
+                    </aside>
+                </section>
+
+                <section class="approval-inbox-footer">
+                    <div>
+                        Showing @FilteredRequests.Count of @PendingCount requests
+                    </div>
+
+                    <button type="button"
+                            class="approval-full-workspace-btn"
+                            disabled="@(DetailsRequest is null)"
+                            @onclick="OpenSelectedReviewAsync">
+                        <span class="e-icons e-open-link"></span>
+                        Open full approval workspace
+                    </button>
+                </section>
+
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+<SfDialog Width="87vw" @ref="ApprovalReviewDialog"
+          Height="94vh"
+          IsModal="true"
+          ShowCloseIcon="true"
+          CloseOnEscape="false"
+          AllowDragging="true"
+          CssClass="milestone-approval-review-dialog"
+          @bind-Visible="ShowReviewDialog">
+    <DialogTemplates>
+        <Header>
+            <div class="approval-review-dialog-header">
+                <div>
+                    <small>Approval Review</small>
+                    <strong>@ActiveReviewRequestNo</strong>
+                </div>
+            </div>
+        </Header>
+
+        <Content>
+            @if (!string.IsNullOrWhiteSpace(ActiveReviewRequestNo))
+            {
+                <MilestoneApprovalReview RequestNo="@ActiveReviewRequestNo"
+                                         IsDialogMode="true"
+                                         OnCloseRequested="CloseReviewDialogAsync"
+                                         OnDecisionCompleted="HandleDecisionCompletedAsync" />
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+<MileastoneApprovalCss />

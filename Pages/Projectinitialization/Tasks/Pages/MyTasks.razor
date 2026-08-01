@@ -1,0 +1,2962 @@
+﻿@page "/my-tasks"
+
+@using MudBlazor
+@using SmartHouse.Pages.Projectinitialization.Tasks
+@using SmartHouse.Pages.Projectinitialization.Tasks.Interfaces
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using static SmartHouse.Pages.Projectinitialization.Tasks.Dtos.TaskBreakdownDtos
+
+@inject ITaskBreakdownService TaskBreakdownService
+
+<div class="mytasks-page">
+
+    <div class="visual-page-header">
+        <div class="visual-title-block">
+            <div class="visual-title-icon">
+                <MudIcon Icon="@Icons.Material.Filled.AssignmentTurnedIn" Size="Size.Medium" />
+            </div>
+
+            <div>
+                <h2>My Assigned Tasks</h2>
+                <p>View assigned work, track responsibility, and request controlled breakdowns.</p>
+            </div>
+        </div>
+
+        <div class="visual-header-actions">
+            <button type="button" class="visual-refresh-btn" @onclick="LoadAsync">
+                <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                Refresh
+            </button>
+
+            <button type="button" class="visual-icon-btn">
+                <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" />
+            </button>
+        </div>
+    </div>
+
+    <div class="visual-metrics-row mytasks-metrics">
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon purple">
+                <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Total Assigned</span>
+                <strong>@TotalTasks</strong>
+                <small>All tasks assigned to you</small>
+            </div>
+
+            <div class="metric-pattern metric-pattern-purple">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon orange">
+                <MudIcon Icon="@Icons.Material.Filled.Timeline" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>In Progress</span>
+                <strong>@InProgressTasks</strong>
+                <small>Active tasks in progress</small>
+            </div>
+
+            <div class="metric-pattern metric-pattern-orange">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon blue">
+                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Not Started</span>
+                <strong>@NotStartedTasks</strong>
+                <small>Waiting to be started</small>
+            </div>
+
+            <div class="metric-pattern metric-pattern-blue">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+
+        <div class="visual-metric-card">
+            <div class="visual-metric-icon green">
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Completed</span>
+                <strong>@CompletedTasks</strong>
+                <small>Completed tasks</small>
+            </div>
+
+            <div class="metric-pattern metric-pattern-green">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+
+        <div class="visual-metric-card progress-card">
+            <div class="visual-progress-ring">
+                <span>@AverageProgress%</span>
+            </div>
+
+            <div class="visual-metric-body">
+                <span>Average Progress</span>
+                <strong>@AverageProgress%</strong>
+                <small>Overall average progress</small>
+
+                <div class="mini-progress-bars">
+                    <i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="visual-filter-row">
+        <div class="visual-status-tabs">
+            @foreach (var tab in _taskStatusTabs)
+            {
+                <button type="button"
+                        class="@GetStatusTabCss(tab)"
+                        @onclick="@(() => SetStatusFilter(tab))">
+                    @DisplayStatusFilter(tab)
+
+                    @if (string.Equals(tab, "Overdue", StringComparison.OrdinalIgnoreCase) && OverdueTasks > 0)
+                    {
+                        <span class="tab-alert-badge">@OverdueTasks</span>
+                    }
+                </button>
+            }
+        </div>
+
+        <div class="visual-search-box">
+            <SfTextBox Value="@_searchText"
+                       @oninput="OnSearchInput"
+                       Placeholder="Search by task ID, name, parent, or keyword..."
+                       CssClass="visual-sync-input">
+            </SfTextBox>
+        </div>
+
+        <div class="visual-date-box">
+            <SfDateRangePicker TValue="DateTime?"
+                               StartDate="@_rangeStart"
+                               EndDate="@_rangeEnd"
+                               Format="dd/MM/yyyy"
+                               Placeholder="Select date range"
+                               Width="240px"
+                               CssClass="visual-sync-input visual-date-range-picker">
+                <DateRangePickerEvents TValue="DateTime?"
+                                       ValueChange="OnDateRangeChanged">
+                </DateRangePickerEvents>
+            </SfDateRangePicker>
+        </div>
+
+        <div class="visual-priority-box">
+            <SfDropDownList TValue="string"
+                            TItem="string"
+                            DataSource="@_priorityFilterOptions"
+                            Value="@_priorityFilter"
+                            Width="155px"
+                            PopupWidth="155px"
+                            PopupHeight="185px"
+                            Placeholder="All Priorities"
+                            CssClass="visual-sync-input visual-priority-ddl">
+                <DropDownListEvents TValue="string"
+                                    TItem="string"
+                                    ValueChange="OnPriorityFilterChanged">
+                </DropDownListEvents>
+            </SfDropDownList>
+        </div>
+
+        <button type="button" class="visual-apply-btn" @onclick="ApplyFilters">
+            <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" />
+            Apply Filters
+        </button>
+
+        <button type="button" class="visual-clear-link" @onclick="ClearFilters">
+            Clear
+        </button>
+    </div>
+
+    <div class="resource-themed-grid">
+        <div class="mytasks-grid-card">
+            <SfGrid TValue="MyAssignedTaskItem"
+                    DataSource="@_filteredTasks"
+                    AllowPaging="true"
+                    AllowSorting="true"
+                    Width="100%"
+                    Height="calc(100vh - 430px)">
+            <GridPageSettings PageSize="12"></GridPageSettings>
+
+            <GridColumns>
+                <GridColumn Field="@nameof(MyAssignedTaskItem.TaskId)" HeaderText="Task ID" Width="90" TextAlign="TextAlign.Center" />
+                <GridColumn Field="@nameof(MyAssignedTaskItem.TaskName)" HeaderText="Task Name" Width="220" />
+                <GridColumn Field="@nameof(MyAssignedTaskItem.ParentTaskName)" HeaderText="Parent" Width="180" />
+                <GridColumn Field="@nameof(MyAssignedTaskItem.BaselineStartDate)" HeaderText="Start" Width="120" Format="dd-MM-yyyy" TextAlign="TextAlign.Center" />
+                <GridColumn Field="@nameof(MyAssignedTaskItem.BaselineEndDate)" HeaderText="End" Width="120" Format="dd-MM-yyyy" TextAlign="TextAlign.Center" />
+                <GridColumn Field="@nameof(MyAssignedTaskItem.BaselineDuration)" HeaderText="Duration" Width="110" TextAlign="TextAlign.Center" />
+                <GridColumn Field="@nameof(MyAssignedTaskItem.Status)" HeaderText="Status" Width="130" TextAlign="TextAlign.Center">
+                    <Template>
+                        @{
+                            var row = context as MyAssignedTaskItem;
+                        }
+
+                        @if (row is not null)
+                        {
+                            <span class="@GetStatusClass(row.Status)">@row.Status</span>
+                        }
+                    </Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(MyAssignedTaskItem.Priority)" HeaderText="Priority" Width="110" TextAlign="TextAlign.Center" />
+                <GridColumn Field="@nameof(MyAssignedTaskItem.Progress)" HeaderText="Progress" Width="110" TextAlign="TextAlign.Center" />
+                <GridColumn HeaderText="Action" Width="160" TextAlign="TextAlign.Center">
+                    <Template>
+                        @{
+                            var row = context as MyAssignedTaskItem;
+                        }
+
+                        @if (row is not null)
+                        {
+                            <MudMenu Dense="true"
+                                     Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small"
+                                     AnchorOrigin="Origin.BottomCenter"
+                                     TransformOrigin="Origin.TopCenter">
+                                <MudMenuItem Icon="@Icons.Material.Filled.Visibility"
+                                             OnClick="@(() => OpenView(row))">
+                                    View
+                                </MudMenuItem>
+
+                                @if (row.CanBreakDown)
+                                {
+                                    <MudDivider />
+                                    <MudMenuItem Icon="@Icons.Material.Filled.AccountTree"
+                                                 OnClick="@(() => OpenBreakdownDialog(row))">
+                                        Break Down Task
+                                    </MudMenuItem>
+                                }
+                            </MudMenu>
+                        }
+                    </Template>
+                </GridColumn>
+            </GridColumns>
+        </SfGrid>
+    </div>
+    </div>
+</div>
+
+<SfDialog @bind-Visible="_showBreakdownDialog"
+          IsModal="true"
+          Width="1180px"
+          Height="88vh"
+          ShowCloseIcon="false"
+          CssClass="task-breakdown-dialog premium-breakdown-dialog"
+          AllowDragging="true">
+    @if (_selectedTask is not null)
+    {
+        <div class="premium-breakdown-shell">
+            <div class="premium-breakdown-header">
+                <div class="breakdown-title-wrap">
+                    <div class="breakdown-title-icon">
+                        <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Medium" />
+                    </div>
+
+                    <div>
+                        <h2>Break Down Task</h2>
+                        <p>Create a structured breakdown request for controlled approval before subtasks are created.</p>
+
+                        <div class="parent-task-mini-link">
+                            <MudIcon Icon="@Icons.Material.Filled.Article" Size="Size.Small" />
+                            <span>@_selectedTask.TaskName (@_selectedTask.TaskId)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="breakdown-close-btn" @onclick="CloseBreakdownDialog">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            <div class="premium-breakdown-body">
+                <div class="breakdown-left-column">
+                    <div class="parent-snapshot-card">
+                        <h4>Parent Task Snapshot</h4>
+
+                        <div class="snapshot-list">
+                            <div class="snapshot-item">
+                                <div class="snapshot-icon purple">
+                                    <MudIcon Icon="@Icons.Material.Filled.Work" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <span>Task</span>
+                                    <strong>@_selectedTask.TaskName</strong>
+                                </div>
+                            </div>
+
+                            <div class="snapshot-item">
+                                <div class="snapshot-icon blue">
+                                    <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <span>Project</span>
+                                    <strong>@_selectedTask.ProjectCode</strong>
+                                </div>
+                            </div>
+
+                            <div class="snapshot-item">
+                                <div class="snapshot-icon sky">
+                                    <MudIcon Icon="@Icons.Material.Filled.TrackChanges" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <span>Status</span>
+                                    <strong>
+                                        <span class="@GetStatusClass(_selectedTask.Status)">
+                                            @_selectedTask.Status
+                                        </span>
+                                    </strong>
+                                </div>
+                            </div>
+
+                            <div class="snapshot-item">
+                                <div class="snapshot-icon red">
+                                    <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <span>Priority</span>
+                                    <strong>
+                                        <span class="@GetPriorityClass(_selectedTask.Priority)">
+                                            @_selectedTask.Priority
+                                        </span>
+                                    </strong>
+                                </div>
+                            </div>
+
+                            <div class="snapshot-item">
+                                <div class="snapshot-icon purple">
+                                    <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <span>Planned Window</span>
+                                    <strong>@FormatDateRange(_selectedTask.BaselineStartDate, _selectedTask.BaselineEndDate)</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="request-narrative-card">
+                        <h4>
+                            <MudIcon Icon="@Icons.Material.Filled.ChatBubbleOutline" Size="Size.Small" />
+                            Request Narrative
+                        </h4>
+
+                        <label>Reason <span>*</span></label>
+                        <SfTextBox @bind-Value="_breakdownReason"
+                                   Multiline="true"
+                                   Placeholder="Explain why this task needs breakdown..."
+                                   CssClass="premium-textarea">
+                        </SfTextBox>
+                        <div class="char-count">@((_breakdownReason ?? string.Empty).Length) / 500</div>
+                        <label>Remarks</label>
+                        <SfTextBox @bind-Value="_breakdownRemarks"
+                                   Multiline="true"
+                                   Placeholder="Add any additional context or remarks..."
+                                   CssClass="premium-textarea">
+                        </SfTextBox>
+                        <div class="char-count">@((_breakdownRemarks ?? string.Empty).Length) / 500</div>
+                        <div class="workflow-note">
+                            <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                            <span>This request will go through workflow approval before any child tasks are created.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="breakdown-right-column">
+                    <div class="proposed-header-row">
+                        <div>
+                            <h4>Proposed Subtasks</h4>
+                            <p>Define and review the subtasks, effort, cost, and priority.</p>
+                        </div>
+
+                        <button type="button" class="premium-add-subtask-btn" @onclick="AddBreakdownLine">
+                            <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
+                            Add Subtask
+                        </button>
+                    </div>
+
+                    <div class="breakdown-kpi-row">
+                        <div class="breakdown-kpi-card">
+                            <div class="kpi-icon purple">
+                                <MudIcon Icon="@Icons.Material.Filled.Layers" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <strong>@BreakdownItemCount</strong>
+                                <span>Total subtasks</span>
+                            </div>
+                        </div>
+
+                        <div class="breakdown-kpi-card">
+                            <div class="kpi-icon green">
+                                <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <strong>@BreakdownValidationIssues</strong>
+                                <span>Validation issues</span>
+                            </div>
+                        </div>
+
+                        <div class="breakdown-kpi-card">
+                            <div class="kpi-icon orange">
+                                <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <strong>@FormatMoney(BreakdownTotalCost)</strong>
+                                <span>Est. total cost</span>
+                            </div>
+                        </div>
+
+                        <div class="breakdown-kpi-card">
+                            <div class="kpi-icon blue">
+                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <strong>@BreakdownTotalDurationText</strong>
+                                <span>Total duration</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="subtask-card-list">
+                        @for (var i = 0; i < _breakdownItems.Count; i++)
+                        {
+                            var item = _breakdownItems[i];
+                            var itemNumber = i + 1;
+
+                            <div class="subtask-editor-card" @key="item">
+                                <div class="subtask-timeline-badge">
+                                    @itemNumber.ToString("00")
+                                </div>
+
+                                <div class="subtask-card-inner">
+                                    <div class="subtask-card-header">
+                                        <div>
+                                            <h5>Subtask @itemNumber.ToString("00")</h5>
+                                            <span class="@GetItemStateClass(item)">
+                                                @GetItemStateText(item)
+                                            </span>
+                                        </div>
+
+                                        <div class="subtask-actions">
+                                            <button type="button"
+                                                    title="Duplicate subtask"
+                                                    class="subtask-icon-action"
+                                                    @onclick="@(() => DuplicateBreakdownLine(item))">
+                                                <MudIcon Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" />
+                                            </button>
+
+                                            <button type="button"
+                                                    title="Remove subtask"
+                                                    class="subtask-icon-action danger"
+                                                    disabled="@(_breakdownItems.Count <= 1)"
+                                                    @onclick="@(() => RemoveBreakdownLine(item))">
+                                                <MudIcon Icon="@Icons.Material.Filled.Delete" Size="Size.Small" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="subtask-form-grid">
+                                        <div class="subtask-field task-name-field">
+                                            <label>Task Name <span>*</span></label>
+                                            <SfTextBox @bind-Value="item.TaskName"
+                                                       Placeholder="Enter subtask name"
+                                                       CssClass="premium-input">
+                                            </SfTextBox>
+                                        </div>
+
+                                        <div class="subtask-field">
+                                            <label>Start Date <span>*</span></label>
+                                            <SfDatePicker TValue="DateTime ?"
+                                                          @bind-Value="item.BaselineStartDate"
+                                                          Format="dd-MM-yyyy"
+                                                          Placeholder="Start date"
+                                                          ZIndex="100000"
+                                                          CssClass="breakdown-date-picker">
+                                            </SfDatePicker>
+                                        </div>
+
+                                        <div class="subtask-field">
+                                            <label>End Date <span>*</span></label>
+                                            <SfDatePicker TValue="DateTime ?"
+                                                          @bind-Value="item.BaselineEndDate"
+                                                          Format="dd-MM-yyyy"
+                                                          Placeholder="End date"
+                                                          ZIndex="100000"
+                                                          CssClass="breakdown-date-picker">
+                                            </SfDatePicker>
+                                        </div>
+
+                                        <div class="subtask-field">
+                                            <label>Duration</label>
+                                            <div class="readonly-duration-box">
+                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                                                <span>@GetLineDurationText(item)</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="subtask-field">
+                                            <label>Cost <span>*</span></label>
+                                            <SfNumericTextBox TValue="decimal"
+                                                              Min="0"
+                                                              Format="C2"
+                                                              @bind-Value="item.BaselineCost"
+                                                              CssClass="premium-input">
+                                            </SfNumericTextBox>
+                                        </div>
+
+                                        <div class="subtask-field">
+                                            <label>Priority <span>*</span></label>
+                                            <SfDropDownList TValue="string"
+                                                            TItem="string"
+                                                            DataSource="@_priorities"
+                                                            @bind-Value="item.Priority"
+                                                            PopupHeight="180px"
+                                                            CssClass="premium-input">
+                                            </SfDropDownList>
+                                        </div>
+
+                                        <div class="subtask-field notes-field">
+                                            <label>Notes</label>
+                                            <SfTextBox @bind-Value="item.Notes"
+                                                       Placeholder="Add notes or deliverable details..."
+                                                       CssClass="premium-input">
+                                            </SfTextBox>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="breakdown-summary-strip">
+                        <div>
+                            <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" />
+                            <span>Projected breakdown span</span>
+                            <strong>@FormatDateRange(BreakdownStartDate, BreakdownEndDate)</strong>
+                            <small>@BreakdownTotalDurationText</small>
+                        </div>
+
+                        <div>
+                            <MudIcon Icon="@Icons.Material.Filled.Payments" Size="Size.Small" />
+                            <span>Total proposed cost</span>
+                            <strong>@FormatMoney(BreakdownTotalCost)</strong>
+                        </div>
+
+                        <div>
+                            <MudIcon Icon="@Icons.Material.Filled.FormatListBulleted" Size="Size.Small" />
+                            <span>Requested items</span>
+                            <strong>@BreakdownItemCount</strong>
+                            <small>Subtasks</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="premium-breakdown-footer">
+                <div class="footer-note">
+                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                    <span>Submission creates an approval request only. Subtasks will be created after approval.</span>
+                </div>
+
+                <div class="footer-actions">
+                    <button type="button" class="overview-secondary-btn" @onclick="CloseBreakdownDialog">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="overview-primary-btn"
+                            disabled="@_isBusy"
+                            @onclick="SubmitBreakdownAsync">
+                        <MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Small" />
+                        Submit Request
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</SfDialog>
+<SfDialog @bind-Visible="_showViewDialog"
+          IsModal="true"
+          Width="980px"
+          Height="78vh"
+          ShowCloseIcon="false"
+          CssClass="assigned-task-overview-dialog"
+          AllowDragging="true">
+    @if (_selectedTask is not null)
+    {
+        <div class="task-overview-shell">
+            <div class="task-overview-header">
+                <div class="overview-title-wrap">
+                    <div class="overview-title-icon">
+                        <MudIcon Icon="@Icons.Material.Filled.DashboardCustomize" Size="Size.Medium" />
+                    </div>
+
+                    <div>
+                        <h2>Assigned Task Overview</h2>
+                        <p>Task context, schedule, ownership, and performance snapshot.</p>
+                    </div>
+                </div>
+
+                <button type="button" class="overview-close-btn" @onclick="CloseViewDialog">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            <div class="task-overview-body">
+                <div class="overview-left-panel">
+                    <h4>Task Summary</h4>
+
+                    <div class="overview-summary-list">
+                        <div class="overview-summary-item">
+                            <div class="summary-mini-icon purple">
+                                <MudIcon Icon="@Icons.Material.Filled.Article" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Task Name</span>
+                                <strong>@_selectedTask.TaskName</strong>
+                            </div>
+                        </div>
+
+                        <div class="overview-summary-item">
+                            <div class="summary-mini-icon violet">
+                                <MudIcon Icon="@Icons.Material.Filled.Tag" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Task ID</span>
+                                <strong>@_selectedTask.TaskId</strong>
+                            </div>
+                        </div>
+
+                        <div class="overview-summary-item">
+                            <div class="summary-mini-icon blue">
+                                <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Project</span>
+                                <strong>Project @_selectedTask.ProjectCode</strong>
+                            </div>
+                        </div>
+
+                        <div class="overview-summary-item">
+                            <div class="summary-mini-icon sky">
+                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Status</span>
+                                <strong>
+                                    <span class="@GetStatusClass(_selectedTask.Status)">
+                                        @_selectedTask.Status
+                                    </span>
+                                </strong>
+                            </div>
+                        </div>
+
+                        <div class="overview-summary-item">
+                            <div class="summary-mini-icon red">
+                                <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Priority</span>
+                                <strong>
+                                    <span class="@GetPriorityClass(_selectedTask.Priority)">
+                                        @_selectedTask.Priority
+                                    </span>
+                                </strong>
+                            </div>
+                        </div>
+
+                        <div class="overview-summary-item">
+                            <div class="summary-mini-icon purple">
+                                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Assigned To</span>
+                                <strong>@DisplayText(_selectedTask.ResourceName)</strong>
+                                <small>Assigned resource</small>
+                            </div>
+                        </div>
+
+                        <div class="overview-summary-item">
+                            <div class="summary-mini-icon violet">
+                                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Parent Task</span>
+                                <strong>@DisplayText(_selectedTask.ParentTaskName)</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overview-right-panel">
+                    <h4>Schedule & Performance</h4>
+
+                    <div class="overview-performance-grid">
+                        <div class="performance-card progress-card-large">
+                            <div class="performance-icon purple">
+                                <MudIcon Icon="@Icons.Material.Filled.StackedBarChart" Size="Size.Small" />
+                            </div>
+
+                            <div>
+                                <span>Progress</span>
+                                <strong>@FormatPercent(_selectedTask.Progress)</strong>
+
+                                <div class="overview-progress-track">
+                                    <div class="overview-progress-fill"
+                                         style="width:@ClampPercent(_selectedTask.Progress)%">
+                                    </div>
+                                </div>
+
+                                <small>@_selectedTask.AssignedUnits unit(s) assigned</small>
+                            </div>
+                        </div>
+
+                        <div class="performance-card">
+                            <div class="performance-icon green">
+                                <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Start Date</span>
+                                <strong>@FormatDate(_selectedTask.BaselineStartDate)</strong>
+                                <small>Planned start</small>
+                            </div>
+                        </div>
+
+                        <div class="performance-card">
+                            <div class="performance-icon orange">
+                                <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>End Date</span>
+                                <strong>@FormatDate(_selectedTask.BaselineEndDate)</strong>
+                                <small>Planned finish</small>
+                            </div>
+                        </div>
+
+                        <div class="performance-card">
+                            <div class="performance-icon blue">
+                                <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Duration</span>
+                                <strong>@FormatDuration(_selectedTask.BaselineDuration)</strong>
+                                <small>Planned duration</small>
+                            </div>
+                        </div>
+
+                        <div class="performance-card">
+                            <div class="performance-icon purple">
+                                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Workload</span>
+                                <strong>@_selectedTask.AssignedUnits Unit(s)</strong>
+                                <small>Planned effort</small>
+                            </div>
+                        </div>
+
+                        <div class="performance-card">
+                            <div class="performance-icon amber">
+                                <MudIcon Icon="@Icons.Material.Filled.HourglassBottom" Size="Size.Small" />
+                            </div>
+                            <div>
+                                <span>Time Remaining</span>
+                                <strong>@GetRemainingDaysText(_selectedTask)</strong>
+                                <small>Based on planned end</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="task-description-panel">
+                        <h4>Task Description</h4>
+                        <p>
+                            This task is assigned to you under the active project. You can review the schedule,
+                            status, priority, workload, and request a controlled breakdown when the task needs
+                            smaller child tasks.
+                        </p>
+                    </div>
+
+                    <div class="overview-key-details">
+                        <h4>Key Details</h4>
+
+                        <div class="key-detail-row">
+                            <div>
+                                <MudIcon Icon="@Icons.Material.Filled.DateRange" Size="Size.Small" />
+                                <span>Task Window</span>
+                                <strong>@FormatDateRange(_selectedTask.BaselineStartDate, _selectedTask.BaselineEndDate)</strong>
+                            </div>
+
+                            <div>
+                                <MudIcon Icon="@Icons.Material.Filled.AttachMoney" Size="Size.Small" />
+                                <span>Baseline Cost</span>
+                                <strong>@FormatMoney(_selectedTask.BaselineCost)</strong>
+                            </div>
+
+                            <div>
+                                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                                <span>Can Breakdown</span>
+                                <strong>@(_selectedTask.CanBreakDown ? "Yes" : "No")</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="task-overview-footer">
+                <div class="overview-info-note">
+                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                    <div>
+                        <strong>Need to break this task into smaller parts?</strong>
+                        <span>You can request a controlled breakdown for this task.</span>
+                    </div>
+                </div>
+
+                <div class="overview-footer-actions">
+                    <button type="button" class="overview-secondary-btn" @onclick="CloseViewDialog">
+                        <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                        Close
+                    </button>
+
+                    @if (_selectedTask.CanBreakDown)
+                    {
+                        <button type="button" class="overview-primary-btn" @onclick="RequestBreakdownFromView">
+                            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                            Request Breakdown
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</SfDialog>
+<SfToast @ref="_toast" Timeout="4000" ShowCloseButton="true">
+    <ToastPosition X="Right" Y="Top"></ToastPosition>
+</SfToast>
+
+
+
+<style>
+    .mytasks-page {
+        padding: 14px; 
+        background: #f8fafc;
+        min-height: calc(100vh - 80px);
+    }
+
+    .mytasks-hero,
+    .mytasks-grid-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+    }
+
+    .mytasks-hero {
+        padding: 16px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+    }
+
+    .hero-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .hero-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 14px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .hero-icon.small {
+        width: 44px;
+        height: 44px;
+    }
+
+    .mytasks-hero h2,
+    .breakdown-hero h2 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .mytasks-hero p,
+    .breakdown-hero p {
+        margin: 3px 0 0;
+        font-size: 12px;
+        font-weight: 700;
+        color: #667085;
+    }
+
+    .refresh-btn,
+    .primary-btn,
+    .add-line-btn {
+        border: 0;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        border-radius: 9px;
+        height: 36px;
+        padding: 0 16px;
+        font-weight: 900;
+        cursor: pointer;
+    }
+
+    .secondary-btn {
+        border: 1px solid #d0d5dd;
+        background: #ffffff;
+        color: #344054;
+        border-radius: 9px;
+        height: 36px;
+        padding: 0 16px;
+        font-weight: 900;
+        cursor: pointer;
+    }
+
+    .remove-line-btn {
+        border: 0;
+        background: #fee2e2;
+        color: #b91c1c;
+        border-radius: 7px;
+        height: 26px;
+        padding: 0 10px;
+        font-size: 11px;
+        font-weight: 900;
+    }
+
+    .mytasks-grid-card {
+        padding: 10px;
+    }
+
+    .status-chip {
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        border-radius: 999px;
+        padding: 0 10px;
+        font-size: 11px;
+        font-weight: 900;
+        background: #f2f4f7;
+        color: #344054;
+    }
+
+    .status-chip.completed {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .status-chip.progress {
+        background: #fff7ed;
+        color: #ea580c;
+    }
+
+    .status-chip.notstarted {
+        background: #eef2ff;
+        color: #4f46e5;
+    }
+
+    .task-breakdown-dialog.e-dialog {
+        border-radius: 16px !important;
+        overflow: hidden !important;
+    }
+
+    .task-breakdown-dialog .e-dlg-content {
+        padding: 0 !important;
+    }
+
+    .breakdown-shell {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: #ffffff;
+    }
+
+    .breakdown-hero {
+        height: 76px;
+        padding: 0 22px;
+        border-bottom: 1px solid #e5e7eb;
+        background: linear-gradient(135deg, #ffffff 0%, #f3e8ff 100%);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .close-btn {
+        border: 0;
+        background: transparent;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .breakdown-content {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        gap: 12px;
+        padding: 14px;
+        background: #f8fafc;
+        overflow: hidden;
+    }
+
+    .breakdown-side,
+    .breakdown-main {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 14px;
+        min-height: 0;
+    }
+
+    .breakdown-side h4,
+    .section-title-row h4 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .section-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 12px;
+    }
+
+    .section-title-row p {
+        margin: 3px 0 0;
+        color: #667085;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .info-box {
+        border: 1px solid #eef2f7;
+        border-radius: 10px;
+        padding: 10px;
+        margin-top: 8px;
+        background: #fbfcff;
+    }
+
+    .info-box span,
+    .field-label {
+        display: block;
+        font-size: 10px;
+        font-weight: 900;
+        color: #667085;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        margin-bottom: 4px;
+    }
+
+    .info-box strong {
+        font-size: 13px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .field-label {
+        margin-top: 12px;
+    }
+
+    .breakdown-footer {
+        height: 56px;
+        border-top: 1px solid #e5e7eb;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 800;
+        color: #475467;
+    }
+
+    .view-task-card {
+        padding: 16px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        text-align: left !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 700 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-gridpager {
+        border-top: 1px solid #e5e7eb !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-pager {
+        padding: 0 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+
+    .premium-task-header {
+        background: linear-gradient(135deg, #ffffff 0%, #f3e8ff 100%);
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        padding: 16px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+    }
+
+        .premium-task-header.approval-mode {
+            background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+        }
+
+    .premium-header-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .premium-header-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 12px 26px rgba(124, 58, 237, 0.25);
+    }
+
+    .premium-task-header h2 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .premium-task-header p {
+        margin: 3px 0 0;
+        font-size: 12px;
+        font-weight: 700;
+        color: #667085;
+    }
+
+    .premium-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .premium-refresh-btn {
+        height: 36px;
+        min-width: 110px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 16px;
+    }
+
+    .task-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .task-summary-card {
+        min-height: 86px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+        padding: 14px;
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        gap: 12px;
+        align-items: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .task-summary-card::after {
+            content: "";
+            position: absolute;
+            right: -32px;
+            top: -32px;
+            width: 100px;
+            height: 100px;
+            border-radius: 999px;
+            opacity: 0.16;
+        }
+
+        .task-summary-card.purple::after {
+            background: #7c3aed;
+        }
+
+        .task-summary-card.orange::after {
+            background: #f97316;
+        }
+
+        .task-summary-card.blue::after {
+            background: #0ea5e9;
+        }
+
+        .task-summary-card.green::after {
+            background: #16a34a;
+        }
+
+        .task-summary-card.red::after {
+            background: #dc2626;
+        }
+
+    .summary-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .task-summary-card.purple .summary-icon {
+        background: #f3e8ff;
+        color: #7c3aed;
+    }
+
+    .task-summary-card.orange .summary-icon {
+        background: #fff7ed;
+        color: #f97316;
+    }
+
+    .task-summary-card.blue .summary-icon {
+        background: #e0f2fe;
+        color: #0ea5e9;
+    }
+
+    .task-summary-card.green .summary-icon {
+        background: #dcfce7;
+        color: #16a34a;
+    }
+
+    .task-summary-card.red .summary-icon {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .task-summary-card span {
+        display: block;
+        font-size: 10px;
+        font-weight: 900;
+        color: #667085;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .task-summary-card strong {
+        display: block;
+        margin-top: 3px;
+        font-size: 20px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .task-summary-card small {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #667085;
+    }
+
+    .premium-filter-panel {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        padding: 14px;
+        margin-bottom: 12px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
+    }
+
+    .filter-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 12px;
+    }
+
+        .filter-title-row h4 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+        .filter-title-row p {
+            margin: 3px 0 0;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #667085;
+        }
+
+    .premium-filter-grid {
+        display: grid;
+        grid-template-columns: 210px 250px minmax(280px, 1fr) 150px;
+        gap: 12px;
+        align-items: end;
+    }
+
+    .filter-field label {
+        display: block;
+        font-size: 10.5px;
+        font-weight: 900;
+        color: #344054;
+        margin-bottom: 5px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .filter-control,
+    .filter-control.e-control,
+    .filter-control .e-control,
+    .filter-control.e-input-group {
+        width: 100% !important;
+    }
+
+    .apply-filter-btn,
+    .clear-filter-btn {
+        height: 34px;
+        border: 0;
+        border-radius: 9px;
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+    }
+
+    .apply-filter-btn {
+        width: 100%;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+    }
+
+    .clear-filter-btn {
+        min-width: 78px;
+        background: #f2f4f7;
+        color: #344054;
+    }
+
+        .clear-filter-btn:hover {
+            background: #e5e7eb;
+        }
+
+    .apply-filter-btn:hover,
+    .premium-refresh-btn:hover {
+        filter: brightness(0.96);
+    }
+
+    .resource-themed-grid {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        padding: 10px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
+    }
+
+    @@media (max-width: 1100px) {
+        .task-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .premium-filter-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .filter-action-field {
+            grid-column: span 2;
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 0.5rem !important;
+            padding-right: 0.2rem !important;
+        }
+    }
+    /* =========================================================
+       VISUAL TASK OPERATIONS UI - SCREENSHOT STYLE
+       ========================================================= */
+
+    .visual-page-header {
+        min-height: 74px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.045);
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .visual-page-header.approval-header {
+            background: linear-gradient(135deg, #ffffff 0%, #fff7ed 100%);
+        }
+
+    .visual-title-block {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .visual-title-icon {
+        width: 48px;
+        height: 48px;
+        min-width: 48px;
+        border-radius: 13px;
+        background: linear-gradient(135deg, var(--sh-table-bg-color, #7c3aed), #4f46e5);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 12px 26px rgba(124, 58, 237, 0.24);
+    }
+
+        .visual-title-icon.approval {
+            background: linear-gradient(135deg, #7c3aed, #4c1d95);
+        }
+
+    .visual-kicker {
+        font-size: 10px;
+        font-weight: 950;
+        color: var(--sh-table-bg-color, #7c3aed);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-bottom: 2px;
+    }
+
+    .visual-title-block h2 {
+        margin: 0;
+        color: #0f172a;
+        font-size: 21px;
+        line-height: 1.05;
+        font-weight: 950;
+    }
+
+    .visual-title-block p {
+        margin: 5px 0 0;
+        color: #475569;
+        font-size: 12px;
+        line-height: 1.25;
+        font-weight: 750;
+    }
+
+    .visual-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .visual-refresh-btn {
+        height: 36px;
+        min-width: 104px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        padding: 0 15px;
+        font-size: 12px;
+        font-weight: 950;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        box-shadow: 0 12px 24px rgba(124, 58, 237, 0.22);
+    }
+
+    .visual-icon-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        border: 1px solid #ddd6fe;
+        background: #ffffff;
+        color: #4c1d95;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pending-pill {
+        height: 30px;
+        border-radius: 999px;
+        border: 1px solid #fed7aa;
+        background: #fff7ed;
+        color: #ea580c;
+        padding: 0 12px;
+        font-size: 11px;
+        font-weight: 950;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .visual-metrics-row {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .visual-metric-card {
+        min-height: 96px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.045);
+        padding: 15px;
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        align-items: center;
+        gap: 13px;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .visual-metric-card::after {
+            content: "";
+            position: absolute;
+            right: -35px;
+            top: -38px;
+            width: 112px;
+            height: 112px;
+            border-radius: 999px;
+            opacity: 0.16;
+            background: #7c3aed;
+        }
+
+        .visual-metric-card.attention {
+            border-color: #fed7aa;
+        }
+
+            .visual-metric-card.attention::after {
+                background: #ef4444;
+            }
+
+    .visual-metric-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1;
+    }
+
+        .visual-metric-icon.purple {
+            background: #f3e8ff;
+            color: #7c3aed;
+        }
+
+        .visual-metric-icon.orange {
+            background: #fff7ed;
+            color: #f97316;
+        }
+
+        .visual-metric-icon.blue {
+            background: #e0f2fe;
+            color: #0284c7;
+        }
+
+        .visual-metric-icon.green {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+
+        .visual-metric-icon.red,
+        .visual-metric-icon.red-soft {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+    .visual-metric-body {
+        min-width: 0;
+        z-index: 1;
+    }
+
+        .visual-metric-body span {
+            display: block;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 950;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+        }
+
+        .visual-metric-body strong {
+            display: block;
+            margin-top: 4px;
+            color: #0f172a;
+            font-size: 22px;
+            line-height: 1;
+            font-weight: 950;
+        }
+
+        .visual-metric-body small {
+            display: block;
+            margin-top: 6px;
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+    .progress-card {
+        grid-template-columns: 62px minmax(0, 1fr);
+    }
+
+    .visual-progress-ring {
+        width: 58px;
+        height: 58px;
+        border-radius: 999px;
+        background: radial-gradient(circle at center, #ffffff 55%, transparent 57%), conic-gradient(var(--sh-table-bg-color, #7c3aed) 0deg, var(--sh-table-bg-color, #7c3aed) 220deg, #ede9fe 221deg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 950;
+        z-index: 1;
+    }
+
+    .mini-progress-bars {
+        display: flex;
+        gap: 7px;
+        align-items: end;
+        margin-top: 9px;
+        height: 22px;
+    }
+
+        .mini-progress-bars i {
+            width: 4px;
+            border-radius: 999px;
+            background: var(--sh-table-bg-color, #7c3aed);
+            opacity: 0.75;
+        }
+
+            .mini-progress-bars i:nth-child(1) {
+                height: 9px;
+            }
+
+            .mini-progress-bars i:nth-child(2) {
+                height: 15px;
+                opacity: .45;
+            }
+
+            .mini-progress-bars i:nth-child(3) {
+                height: 20px;
+            }
+
+            .mini-progress-bars i:nth-child(4) {
+                height: 11px;
+                opacity: .55;
+            }
+
+            .mini-progress-bars i:nth-child(5) {
+                height: 17px;
+                opacity: .65;
+            }
+
+            .mini-progress-bars i:nth-child(6) {
+                height: 13px;
+            }
+
+    .visual-filter-row {
+        min-height: 54px;
+        border-radius: 14px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.035);
+        padding: 10px;
+        margin-bottom: 12px;
+        display: grid;
+        grid-template-columns: auto minmax(260px, 1fr) 240px 155px 126px 60px;
+        gap: 10px;
+        align-items: center;
+        overflow: visible;
+    }
+
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: auto minmax(260px, 1fr) 240px 160px 160px 126px 60px;
+        }
+
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: auto minmax(260px, 1fr) 240px 160px 160px 126px 60px;
+        }
+
+    .visual-status-tabs {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border-radius: 11px;
+        background: #f8fafc;
+        padding: 4px;
+    }
+
+    .visual-status-tab {
+        height: 30px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: #334155;
+        padding: 0 13px;
+        font-size: 11px;
+        font-weight: 950;
+        cursor: pointer;
+        position: relative;
+        white-space: nowrap;
+    }
+
+        .visual-status-tab.active {
+            background: var(--sh-table-bg-color, #7c3aed);
+            color: var(--sh-fore-color, #ffffff);
+            box-shadow: 0 8px 18px rgba(124, 58, 237, 0.20);
+        }
+
+    .tab-alert-badge {
+        margin-left: 6px;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .visual-sync-input,
+    .visual-sync-input.e-control,
+    .visual-sync-input .e-control,
+    .visual-sync-input.e-input-group,
+    .visual-sync-input.e-control-wrapper {
+        width: 100% !important;
+    }
+
+    .visual-filter-row .e-input-group,
+    .visual-filter-row .e-control-wrapper {
+        min-height: 34px !important;
+        height: 34px !important;
+        border-radius: 9px !important;
+    }
+
+    .visual-apply-btn {
+        height: 34px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        padding: 0 13px;
+        font-size: 12px;
+        font-weight: 950;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        white-space: nowrap;
+    }
+
+    .visual-clear-link {
+        height: 34px;
+        border: 0;
+        background: transparent;
+        color: var(--sh-table-bg-color, #7c3aed);
+        font-size: 12px;
+        font-weight: 950;
+        cursor: pointer;
+    }
+
+    .visual-refresh-btn:hover,
+    .visual-apply-btn:hover {
+        filter: brightness(0.96);
+    }
+
+    .visual-icon-btn:hover,
+    .visual-clear-link:hover {
+        background: #f8fafc;
+    }
+
+    /* Keep the grid like the screenshot */
+    .resource-themed-grid {
+        border-radius: 16px !important;
+        background: #ffffff !important;
+        border: 1px solid #e5e7eb !important;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.035) !important;
+        padding: 10px !important;
+    }
+
+        .resource-themed-grid .e-grid {
+            border-radius: 12px !important;
+            overflow: hidden !important;
+        }
+
+            .resource-themed-grid .e-grid .e-headercell {
+                height: 32px !important;
+                background: var(--sh-table-bg-color, #7c3aed) !important;
+                color: var(--sh-fore-color, #ffffff) !important;
+                font-size: 12px !important;
+                font-weight: 900 !important;
+                padding: 4px 8px !important;
+            }
+
+            .resource-themed-grid .e-grid .e-headercelldiv {
+                color: var(--sh-fore-color, #ffffff) !important;
+                font-weight: 900 !important;
+            }
+
+            .resource-themed-grid .e-grid .e-rowcell,
+            .resource-themed-grid .e-grid .e-emptyrow {
+                height: 32px !important;
+                min-height: 32px !important;
+                padding: 4px 8px !important;
+                font-size: 12px !important;
+            }
+    /* =========================================================
+       SYNCFUSION FILTER POPUP WIDTH FIX
+       Prevent dropdown/calendar popups from stretching
+       ========================================================= */
+
+    .visual-date-box {
+        width: 240px !important;
+        min-width: 240px !important;
+        max-width: 240px !important;
+    }
+
+    .visual-priority-box {
+        width: 155px !important;
+        min-width: 155px !important;
+        max-width: 155px !important;
+    }
+
+    .visual-requester-box,
+    .visual-workflow-box {
+        width: 160px !important;
+        min-width: 160px !important;
+        max-width: 160px !important;
+    }
+
+    .visual-sync-input,
+    .visual-sync-input.e-control,
+    .visual-sync-input .e-control,
+    .visual-sync-input.e-input-group,
+    .visual-sync-input.e-control-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .visual-priority-ddl,
+    .visual-priority-ddl.e-control,
+    .visual-priority-ddl.e-input-group,
+    .visual-priority-ddl.e-control-wrapper {
+        width: 155px !important;
+        max-width: 155px !important;
+    }
+
+    .visual-requester-ddl,
+    .visual-workflow-ddl,
+    .visual-requester-ddl.e-control,
+    .visual-workflow-ddl.e-control,
+    .visual-requester-ddl.e-input-group,
+    .visual-workflow-ddl.e-input-group,
+    .visual-requester-ddl.e-control-wrapper,
+    .visual-workflow-ddl.e-control-wrapper {
+        width: 160px !important;
+        max-width: 160px !important;
+    }
+
+    .visual-date-range-picker,
+    .visual-date-range-picker.e-control,
+    .visual-date-range-picker.e-input-group,
+    .visual-date-range-picker.e-control-wrapper {
+        width: 240px !important;
+        max-width: 240px !important;
+    }
+
+    .e-dropdownbase.e-popup.visual-priority-ddl,
+    .e-dropdownbase.e-popup.visual-requester-ddl,
+    .e-dropdownbase.e-popup.visual-workflow-ddl {
+        width: auto !important;
+        min-width: unset !important;
+        max-width: unset !important;
+    }
+
+    .e-popup.e-ddl.e-lib.e-control.e-popup-open {
+        max-width: 260px !important;
+    }
+
+    .e-dropdownbase.e-popup {
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.18) !important;
+        border-radius: 10px !important;
+        overflow: hidden !important;
+    }
+
+        .e-dropdownbase.e-popup .e-list-item {
+            min-height: 34px !important;
+            line-height: 34px !important;
+            font-size: 12px !important;
+        }
+
+    /* Date range popup: keep it compact like your Tasks page */
+    .e-daterangepicker.e-popup,
+    .e-date-range-wrapper.e-popup {
+        width: 500px !important;
+        max-width: 500px !important;
+        min-width: 500px !important;
+        border-radius: 10px !important;
+        overflow: hidden !important;
+        box-shadow: 0 22px 55px rgba(15, 23, 42, 0.22) !important;
+    }
+
+        .e-daterangepicker.e-popup .e-calendar,
+        .e-date-range-wrapper.e-popup .e-calendar {
+            width: 245px !important;
+            max-width: 245px !important;
+        }
+
+        .e-daterangepicker.e-popup .e-footer,
+        .e-date-range-wrapper.e-popup .e-footer {
+            padding: 10px !important;
+        }
+    /* =========================================================
+       PREMIUM ASSIGNED TASK OVERVIEW DIALOG
+       ========================================================= */
+
+    .assigned-task-overview-dialog.e-dialog,
+    .premium-breakdown-dialog.e-dialog {
+        border-radius: 20px !important;
+        overflow: hidden !important;
+        box-shadow: 0 30px 90px rgba(15, 23, 42, 0.35) !important;
+        border: 1px solid rgba(226, 232, 240, 0.95) !important;
+    }
+
+    .assigned-task-overview-dialog .e-dlg-content,
+    .premium-breakdown-dialog .e-dlg-content {
+        padding: 0 !important;
+        background: #ffffff !important;
+    }
+
+    .task-overview-shell,
+    .premium-breakdown-shell {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: #ffffff;
+    }
+
+    .task-overview-header,
+    .premium-breakdown-header {
+        height: 86px;
+        flex: 0 0 86px;
+        padding: 0 26px;
+        border-bottom: 1px solid #e5e7eb;
+        background: radial-gradient(circle at top left, rgba(124, 58, 237, 0.09), transparent 34%), #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 5px;
+    }
+
+    .overview-title-wrap,
+    .breakdown-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .overview-title-icon,
+    .breakdown-title-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, var(--sh-table-bg-color, #7c3aed), #4f46e5);
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 16px 34px rgba(124, 58, 237, 0.28);
+    }
+
+    .task-overview-header h2,
+    .premium-breakdown-header h2 {
+        margin: 0;
+        color: #0f172a;
+        font-size: 24px;
+        font-weight: 950;
+        line-height: 1.1;
+    }
+
+    .task-overview-header p,
+    .premium-breakdown-header p {
+        margin: 5px 0 0;
+        color: #64748b;
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+    .overview-close-btn,
+    .breakdown-close-btn {
+        width: 38px;
+        height: 38px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: #334155;
+        cursor: pointer;
+    }
+
+        .overview-close-btn:hover,
+        .breakdown-close-btn:hover {
+            background: #f1f5f9;
+        }
+
+    /* Overview body */
+
+    .task-overview-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        gap: 18px;
+        padding: 22px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    .overview-left-panel,
+    .overview-right-panel,
+    .parent-snapshot-card,
+    .request-narrative-card,
+    .breakdown-right-column {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 18px;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.04);
+    }
+
+    .overview-left-panel {
+        padding: 16px;
+        overflow: hidden;
+    }
+
+    .overview-right-panel {
+        padding: 20px;
+        overflow-y: auto;
+    }
+
+        .overview-left-panel h4,
+        .overview-right-panel h4,
+        .parent-snapshot-card h4,
+        .request-narrative-card h4,
+        .proposed-header-row h4 {
+            margin: 0 0 14px;
+            color: #5b21b6;
+            font-size: 16px;
+            font-weight: 950;
+        }
+
+    .overview-summary-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .overview-summary-item {
+        min-height: 70px;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        background: #ffffff;
+        padding: 11px;
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+    }
+
+    .summary-mini-icon,
+    .performance-icon,
+    .snapshot-icon,
+    .kpi-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .purple {
+        background: #f3e8ff;
+        color: #7c3aed;
+    }
+
+    .violet {
+        background: #ede9fe;
+        color: #6d28d9;
+    }
+
+    .blue {
+        background: #dbeafe;
+        color: #2563eb;
+    }
+
+    .sky {
+        background: #e0f2fe;
+        color: #0284c7;
+    }
+
+    .green {
+        background: #dcfce7;
+        color: #16a34a;
+    }
+
+    .orange {
+        background: #ffedd5;
+        color: #f97316;
+    }
+
+    .amber {
+        background: #fef3c7;
+        color: #d97706;
+    }
+
+    .red {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .overview-summary-item span,
+    .performance-card span,
+    .breakdown-kpi-card span,
+    .snapshot-item span,
+    .breakdown-summary-strip span {
+        display: block;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 950;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+    }
+
+    .overview-summary-item strong,
+    .performance-card strong,
+    .breakdown-kpi-card strong,
+    .snapshot-item strong,
+    .breakdown-summary-strip strong {
+        display: block;
+        margin-top: 4px;
+        color: #0f172a;
+        font-size: 14px;
+        font-weight: 950;
+    }
+
+    .overview-summary-item small,
+    .performance-card small,
+    .breakdown-summary-strip small {
+        display: block;
+        margin-top: 2px;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 750;
+    }
+
+    .overview-performance-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .performance-card {
+        min-height: 128px;
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        background: #ffffff;
+        padding: 16px;
+        display: flex;
+        gap: 12px;
+    }
+
+    .progress-card-large {
+        grid-row: span 1;
+    }
+
+    .overview-progress-track {
+        height: 9px;
+        margin: 14px 0 9px;
+        border-radius: 999px;
+        background: #e5e7eb;
+        overflow: hidden;
+    }
+
+    .overview-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #7c3aed, #4f46e5);
+    }
+
+    .task-description-panel {
+        margin-top: 18px;
+        padding-top: 18px;
+        border-top: 1px solid #e5e7eb;
+    }
+
+        .task-description-panel p {
+            margin: 0;
+            padding: 16px;
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
+            border-radius: 14px;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 650;
+            line-height: 1.6;
+        }
+
+    .overview-key-details {
+        margin-top: 18px;
+        padding-top: 18px;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    .key-detail-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+        .key-detail-row div {
+            min-height: 70px;
+            border-right: 1px solid #e5e7eb;
+            padding-right: 12px;
+        }
+
+            .key-detail-row div:last-child {
+                border-right: 0;
+            }
+
+        .key-detail-row svg {
+            color: #7c3aed;
+        }
+
+        .key-detail-row span {
+            display: block;
+            margin-top: 5px;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 950;
+        }
+
+        .key-detail-row strong {
+            display: block;
+            margin-top: 5px;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 900;
+        }
+
+    .task-overview-footer {
+        height: 92px;
+        flex: 0 0 92px;
+        padding: 16px 22px;
+        border-top: 1px solid #e5e7eb;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 18px;
+    }
+
+    .overview-info-note {
+        min-height: 56px;
+        border-radius: 14px;
+        background: #f5f3ff;
+        color: #6d28d9;
+        padding: 12px 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+        .overview-info-note strong,
+        .overview-info-note span {
+            display: block;
+            font-size: 12px;
+            font-weight: 850;
+        }
+
+        .overview-info-note span {
+            margin-top: 3px;
+            color: #64748b;
+        }
+
+    .overview-footer-actions,
+    .footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .overview-secondary-btn,
+    .overview-primary-btn {
+        height: 44px;
+        min-width: 134px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 950;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .overview-secondary-btn {
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #334155;
+    }
+
+    .overview-primary-btn {
+        border: 0;
+        background: linear-gradient(135deg, var(--sh-table-bg-color, #7c3aed), #4f46e5);
+        color: var(--sh-fore-color, #ffffff);
+        box-shadow: 0 14px 28px rgba(124, 58, 237, 0.25);
+    }
+
+    /* Breakdown premium body */
+
+    .parent-task-mini-link {
+        margin-top: 7px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #7c3aed;
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .premium-breakdown-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 330px minmax(0, 1fr);
+        gap: 18px;
+        padding: 16px 20px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    .breakdown-left-column {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        overflow: hidden;
+    }
+
+    .parent-snapshot-card,
+    .request-narrative-card {
+        padding: 16px;
+    }
+
+    .parent-snapshot-card {
+        flex: 0 0 auto;
+    }
+
+    .request-narrative-card {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .snapshot-list {
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        overflow: hidden;
+    }
+
+    .snapshot-item {
+        min-height: 62px;
+        padding: 10px;
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 12px;
+        align-items: center;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+        .snapshot-item:last-child {
+            border-bottom: 0;
+        }
+
+    .request-narrative-card h4 {
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .request-narrative-card label,
+    .subtask-field label {
+        display: block;
+        margin: 10px 0 6px;
+        color: #475569;
+        font-size: 10.5px;
+        font-weight: 950;
+    }
+
+        .request-narrative-card label span,
+        .subtask-field label span {
+            color: #ef4444;
+        }
+
+    .premium-textarea textarea {
+        min-height: 78px !important;
+        resize: none !important;
+        border-radius: 11px !important;
+        font-size: 12.5px !important;
+    }
+
+    .char-count {
+        margin-top: 4px;
+        text-align: right;
+        font-size: 10px;
+        font-weight: 850;
+        color: #94a3b8;
+    }
+
+    .workflow-note {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: 13px;
+        background: #f5f3ff;
+        color: #6d28d9;
+        display: flex;
+        gap: 9px;
+        align-items: flex-start;
+        font-size: 12px;
+        font-weight: 850;
+        line-height: 1.4;
+    }
+
+    .breakdown-right-column {
+        padding: 18px;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .proposed-header-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 14px;
+    }
+
+        .proposed-header-row h4 {
+            margin-bottom: 3px;
+            color: #0f172a;
+        }
+
+        .proposed-header-row p {
+            margin: 0;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 750;
+        }
+
+    .premium-add-subtask-btn {
+        height: 42px;
+        border: 0;
+        border-radius: 11px;
+        background: linear-gradient(135deg, var(--sh-table-bg-color, #7c3aed), #4f46e5);
+        color: var(--sh-fore-color, #ffffff);
+        padding: 0 16px;
+        font-size: 13px;
+        font-weight: 950;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .breakdown-kpi-row {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .breakdown-kpi-card {
+        min-height: 76px;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        background: #ffffff;
+        padding: 12px;
+        display: grid;
+        grid-template-columns: 40px 1fr;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .subtask-card-list {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding-left: 36px;
+    }
+
+        .subtask-card-list::before {
+            content: "";
+            position: absolute;
+            left: 17px;
+            top: 20px;
+            bottom: 20px;
+            width: 1px;
+            background: #ddd6fe;
+        }
+
+    .subtask-editor-card {
+        position: relative;
+    }
+
+    .subtask-timeline-badge {
+        position: absolute;
+        left: -36px;
+        top: 18px;
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        background: #ede9fe;
+        color: #6d28d9;
+        border: 1px solid #ddd6fe;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 950;
+        z-index: 2;
+    }
+
+    .subtask-card-inner {
+        border: 1px solid #ddd6fe;
+        border-radius: 16px;
+        background: #ffffff;
+        overflow: hidden;
+        box-shadow: 0 12px 26px rgba(124, 58, 237, 0.06);
+    }
+
+    .subtask-card-header {
+        min-height: 60px;
+        padding: 0 16px;
+        border-bottom: 1px solid #e5e7eb;
+        background: linear-gradient(135deg, #ffffff 0%, #faf5ff 100%);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .subtask-card-header h5 {
+            display: inline-block;
+            margin: 0 8px 0 0;
+            color: #0f172a;
+            font-size: 15px;
+            font-weight: 950;
+        }
+
+    .subtask-state-chip {
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        border-radius: 999px;
+        padding: 0 10px;
+        font-size: 11px;
+        font-weight: 950;
+    }
+
+        .subtask-state-chip.valid {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .subtask-state-chip.draft {
+            background: #ede9fe;
+            color: #6d28d9;
+        }
+
+    .subtask-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .subtask-icon-action {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        cursor: pointer;
+    }
+
+        .subtask-icon-action.danger {
+            color: #dc2626;
+        }
+
+        .subtask-icon-action:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+    .subtask-form-grid {
+        padding: 16px;
+        display: grid;
+        grid-template-columns: 1.4fr 1fr 1fr 0.85fr;
+        gap: 14px;
+        align-items: end;
+    }
+
+    .task-name-field {
+        grid-column: span 1;
+    }
+
+    .notes-field {
+        grid-column: span 2;
+    }
+
+    .premium-input,
+    .premium-input.e-control,
+    .premium-input .e-control,
+    .premium-input.e-input-group,
+    .premium-input.e-control-wrapper {
+        width: 100% !important;
+    }
+
+    .subtask-form-grid .e-input-group,
+    .subtask-form-grid .e-control-wrapper {
+        min-height: 40px !important;
+        border-radius: 11px !important;
+    }
+
+    .readonly-duration-box {
+        min-height: 40px;
+        border-radius: 11px;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #475569;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 850;
+        font-size: 12px;
+    }
+
+    .breakdown-summary-strip {
+        margin-top: 14px;
+        min-height: 86px;
+        border: 1px solid #ddd6fe;
+        border-radius: 16px;
+        background: #ffffff;
+        display: grid;
+        grid-template-columns: 1.4fr 1fr 1fr;
+        overflow: hidden;
+    }
+
+        .breakdown-summary-strip div {
+            padding: 14px 18px;
+            display: grid;
+            grid-template-columns: 38px 1fr;
+            column-gap: 10px;
+            align-items: center;
+            border-right: 1px solid #e5e7eb;
+        }
+
+            .breakdown-summary-strip div:last-child {
+                border-right: 0;
+            }
+
+        .breakdown-summary-strip svg {
+            color: #7c3aed;
+        }
+
+        .breakdown-summary-strip span,
+        .breakdown-summary-strip strong,
+        .breakdown-summary-strip small {
+            grid-column: 2;
+        }
+
+    .premium-breakdown-footer {
+        height: 72px;
+        flex: 0 0 72px;
+        border-top: 1px solid #e5e7eb;
+        padding: 0 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #ffffff;
+    }
+
+    .footer-note {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 750;
+    }
+
+        .footer-note svg {
+            color: #7c3aed;
+        }
+
+    .priority-chip,
+    .status-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 22px;
+        border-radius: 999px;
+        padding: 0 10px;
+        font-size: 11px;
+        font-weight: 950;
+    }
+
+        .priority-chip.critical {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .priority-chip.high {
+            background: #ffedd5;
+            color: #ea580c;
+        }
+
+        .priority-chip.medium {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .priority-chip.low {
+            background: #dbeafe;
+            color: #2563eb;
+        }
+    /* =========================================================
+       MY TASKS KPI CARD BOTTOM PATTERNS
+       ========================================================= */
+
+    .visual-metric-card {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .metric-pattern {
+        position: absolute;
+        right: 20px;
+        bottom: 16px;
+        width: 86px;
+        height: 34px;
+        opacity: 0.95;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+        .metric-pattern span {
+            position: absolute;
+            display: block;
+            border-radius: 999px;
+        }
+
+            .metric-pattern span:nth-child(1) {
+                width: 58px;
+                height: 4px;
+                right: 0;
+                bottom: 6px;
+                transform: rotate(-18deg);
+            }
+
+            .metric-pattern span:nth-child(2) {
+                width: 40px;
+                height: 4px;
+                right: 22px;
+                bottom: 17px;
+                transform: rotate(-18deg);
+                opacity: 0.72;
+            }
+
+            .metric-pattern span:nth-child(3) {
+                width: 24px;
+                height: 4px;
+                right: 50px;
+                bottom: 27px;
+                transform: rotate(-18deg);
+                opacity: 0.46;
+            }
+
+    .metric-pattern-purple span {
+        background: linear-gradient(90deg, rgba(124, 58, 237, 0.05), rgba(124, 58, 237, 0.95));
+    }
+
+    .metric-pattern-orange span {
+        background: linear-gradient(90deg, rgba(249, 115, 22, 0.05), rgba(249, 115, 22, 0.95));
+    }
+
+    .metric-pattern-blue span {
+        background: linear-gradient(90deg, rgba(14, 165, 233, 0.05), rgba(14, 165, 233, 0.95));
+    }
+
+    .metric-pattern-green span {
+        background: linear-gradient(90deg, rgba(22, 163, 74, 0.05), rgba(22, 163, 74, 0.95));
+    }
+
+    .visual-metric-body,
+    .visual-metric-icon,
+    .visual-progress-ring {
+        position: relative;
+        z-index: 2;
+    }
+
+    .progress-card .metric-pattern {
+        right: 22px;
+        bottom: 12px;
+    }
+
+    .content {
+        flex: 1;
+        overflow: auto;
+        padding: 0;
+        background: #f7f8fa;
+    }
+
+    @@media (max-width: 1150px) {
+        .task-overview-body,
+        .premium-breakdown-body {
+            grid-template-columns: 1fr;
+            overflow-y: auto;
+        }
+
+        .overview-performance-grid,
+        .breakdown-kpi-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .subtask-form-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .notes-field {
+            grid-column: span 2;
+        }
+    }
+
+    @@media (max-width: 1350px) {
+        .visual-metrics-row {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .visual-filter-row,
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .visual-status-tabs {
+            overflow-x: auto;
+        }
+    }
+
+    @@media (max-width: 850px) {
+        .visual-page-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .visual-header-actions {
+            width: 100%;
+            justify-content: space-between;
+        }
+
+        .visual-metrics-row {
+            grid-template-columns: 1fr;
+        }
+
+        .visual-filter-row,
+        .visual-filter-row.approval-filter-row {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>

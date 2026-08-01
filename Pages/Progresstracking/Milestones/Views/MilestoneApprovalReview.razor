@@ -1,0 +1,2350 @@
+﻿@page "/milestone-approval-review/{RequestNo}"
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@* @using SmartHouse.Pages.Progresstracking.Milestones.Dtos.Workflow *@
+@inherits MilestoneApprovalReviewBase
+
+@* <div class="ms-approval-page"> *@
+<div class="@ApprovalPageCss">
+
+    <SfToast @ref="ToastRef"
+             CssClass="ms-approval-toast"
+             Timeout="4500">
+        <ToastPosition X="Right" Y="Top"></ToastPosition>
+    </SfToast>
+
+    @if (IsLoading)
+    {
+        <div class="ms-approval-loading">
+            <div class="ms-loading-card">
+                <span class="e-icons e-refresh ms-spin"></span>
+                <h3>Loading approval review</h3>
+                <p>Please wait while the milestone approval workspace is prepared.</p>
+            </div>
+        </div>
+    }
+    else if (Review is null)
+    {
+        <div class="ms-approval-empty">
+            <div class="ms-empty-card">
+                <span class="e-icons e-warning ms-empty-icon"></span>
+                <h3>Approval request not found</h3>
+                <p>The selected milestone approval request could not be loaded.</p>
+                <SfButton CssClass="e-outline ms-btn"
+                          OnClick="GoBackAsync">
+                    Back
+                </SfButton>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="ms-approval-shell">
+
+            <div class="ms-approval-main">
+
+                <section class="ms-approval-hero">
+                    <div class="ms-hero-left">
+                        <div class="ms-hero-icon">
+                            <span class="e-icons e-check"></span>
+                        </div>
+
+                        <div>
+                            <div class="ms-eyebrow">Approval Workspace</div>
+                            <h1>Milestone Approval Review</h1>
+                            <p>
+                                Review milestone readiness, linked task completion, impact analysis,
+                                workflow trail, and provide your approval decision.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="ms-hero-meta">
+                        <div class="ms-hero-meta-item">
+                            <span>Request No.</span>
+                            <strong>@Header.RequestNo</strong>
+                        </div>
+
+                        <div class="ms-hero-meta-item">
+                            <span>Request Type</span>
+                            <strong>@RequestTypeText</strong>
+                        </div>
+
+                        <div class="ms-hero-meta-item">
+                            <span>Workflow Level</span>
+                            <strong>@CurrentWorkflowLevelText</strong>
+                        </div>
+
+                        <div class="ms-hero-meta-item">
+                            <span>Submitted Date</span>
+                            <strong>@Header.RequestDate.ToString("dd MMM yyyy")</strong>
+                        </div>
+
+                        <div class="ms-hero-meta-item">
+                            <span>Status</span>
+                            <strong class="@StatusChipClass">@StatusText</strong>
+                        </div>
+
+                        <div class="ms-hero-meta-item">
+                            <span>Prepared By</span>
+                            <strong>@Header.PreparedBy</strong>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="ms-summary-strip">
+                    <div class="ms-summary-card">
+                        <span class="ms-summary-icon purple e-icons e-flag"></span>
+                        <div>
+                            <span>Target Milestone</span>
+                            <strong>@Header.MilestoneCode @Header.MilestoneName</strong>
+                        </div>
+                    </div>
+
+                    <div class="ms-summary-card">
+                        <span class="ms-summary-icon green e-icons e-chart"></span>
+                        <div>
+                            <span>Project</span>
+                            <strong>@Header.ProjectId</strong>
+                        </div>
+                    </div>
+
+                    <div class="ms-summary-card">
+                        <span class="ms-summary-icon purple e-icons e-user"></span>
+                        <div>
+                            <span>Requester</span>
+                            <strong>@Header.PreparedBy</strong>
+                        </div>
+                    </div>
+
+                    <div class="ms-summary-card">
+                        <span class="ms-summary-icon orange e-icons e-warning"></span>
+                        <div>
+                            <span>Impact Level</span>
+                            <strong>@ImpactLevelText</strong>
+                        </div>
+                    </div>
+
+                    <div class="ms-summary-card">
+                        <span class="ms-summary-icon purple e-icons e-check"></span>
+                        <div>
+                            <span>Requested Action</span>
+                            <strong>@RequestedActionText</strong>
+                        </div>
+                    </div>
+
+                    <div class="ms-summary-card">
+                        <span class="ms-summary-icon blue e-icons e-link"></span>
+                        <div>
+                            <span>Workflow Code</span>
+                            <strong>@Header.WorkflowCode</strong>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="ms-entity-grid">
+
+                    <article class="ms-card ms-milestone-entity">
+                        <div class="ms-section-label">
+                            <span>A</span>
+                            Milestone Entity
+                        </div>
+
+                        <div class="ms-milestone-body">
+                            <div class="ms-milestone-info">
+                                <div class="ms-entity-title-row">
+                                    <div class="ms-entity-icon purple">
+                                        <span class="e-icons e-flag"></span>
+                                    </div>
+
+                                    <div>
+                                        <h2>@Header.MilestoneCode @Header.MilestoneName</h2>
+                                        <span class="@MilestoneStatusChipClass">@MilestoneStatusText</span>
+                                    </div>
+                                </div>
+
+                                <p class="ms-description">
+                                    @MilestoneDescription
+                                </p>
+
+                                <div class="ms-mini-meta-grid">
+                                    <div>
+                                        <span>Owner</span>
+                                        <strong>@MilestoneOwnerText</strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Priority</span>
+                                        <strong class="danger">@MilestonePriorityText</strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Planned Finish</span>
+                                        <strong>@PlannedFinishText</strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Baseline Finish</span>
+                                        <strong>@BaselineFinishText</strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Forecast Finish</span>
+                                        <strong>@ForecastFinishText</strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Completion Policy</span>
+                                        <strong>@CompletionPolicyText</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ms-milestone-score">
+                                <div class="ms-ring" style="@ProgressRingStyle">
+                                    <div>
+                                        <strong>@MilestoneProgressText</strong>
+                                        <span>Completion</span>
+                                    </div>
+                                </div>
+
+                                <div class="ms-score-chips">
+                                    <div>
+                                        <span class="e-icons e-heart"></span>
+                                        <small>Health</small>
+                                        <strong>@HealthScoreText</strong>
+                                    </div>
+
+                                    <div>
+                                        <span class="e-icons e-shield"></span>
+                                        <small>Risk</small>
+                                        <strong>@RiskScoreText</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ms-schedule-strip">
+                            <div class="ms-schedule-legend">
+                                <span><i class="planned"></i> Planned</span>
+                                <span><i class="baseline"></i> Baseline</span>
+                                <span><i class="forecast"></i> Forecast</span>
+                                <span><i class="actual"></i> Actual</span>
+                            </div>
+
+                            <div class="ms-schedule-line">
+                                @foreach (var point in SchedulePoints)
+                                {
+                                    <div class="ms-schedule-point">
+                                        <span class="@point.CssClass"></span>
+                                        <strong>@point.Label</strong>
+                                        <small>@point.DateText</small>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="ms-card ms-task-entity">
+                        <div class="ms-section-label">
+                            <span>B</span>
+                            Task Entity / Linked Task Scope
+                        </div>
+
+                        <p class="ms-section-subtitle">
+                            These tasks are the work packages contributing to the milestone approval decision.
+                        </p>
+
+                        <div class="ms-task-stat-grid">
+                            <div class="ms-task-stat">
+                                <span class="ms-stat-icon purple e-icons e-link"></span>
+                                <small>Total Linked Tasks</small>
+                                <strong>@TaskRows.Count</strong>
+                            </div>
+
+                            <div class="ms-task-stat">
+                                <span class="ms-stat-icon green e-icons e-check"></span>
+                                <small>Required Tasks</small>
+                                <strong>@RequiredTaskCount</strong>
+                            </div>
+
+                            <div class="ms-task-stat">
+                                <span class="ms-stat-icon blue e-icons e-share"></span>
+                                <small>Supporting Tasks</small>
+                                <strong>@SupportingTaskCount</strong>
+                            </div>
+
+                            <div class="ms-task-stat">
+                                <span class="ms-stat-icon green e-icons e-chart"></span>
+                                <small>Weighted Progress</small>
+                                <strong>@WeightedProgressText</strong>
+                            </div>
+                        </div>
+                        <div class="resource-themed-grid">
+                        <SfGrid DataSource="@TaskRows"
+                                CssClass="ms-approval-grid ms-task-grid"
+                                AllowSorting="true"
+                                    AllowTextWrap="true" GridLines="GridLine.Horizontal">
+                            <GridColumns>
+                                <GridColumn Field="@nameof(MilestoneApprovalTaskRow.TaskId)"
+                                            HeaderText="Task ID"
+                                            Width="90">
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalTaskRow.TaskName)"
+                                            HeaderText="Task Name"
+                                            Width="170">
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalTaskRow.ParentTaskName)"
+                                            HeaderText="Parent Task"
+                                            Width="150">
+                                </GridColumn>
+
+                                <GridColumn HeaderText="Link Type"
+                                            Width="110">
+                                    <Template>
+                                        @{
+                                            var item = (context as MilestoneApprovalTaskRow)!;
+                                        }
+                                        <span class="@item.LinkTypeCss">@item.LinkType</span>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalTaskRow.WeightText)"
+                                            HeaderText="Weight"
+                                            Width="100">
+                                </GridColumn>
+
+                                <GridColumn HeaderText="Progress"
+                                            Width="130">
+                                    <Template>
+                                        @{
+                                            var item = (context as MilestoneApprovalTaskRow)!;
+                                        }
+                                        <div class="ms-grid-progress">
+                                            <span style="width:@item.ProgressText"></span>
+                                        </div>
+                                        <strong class="ms-grid-progress-text">@item.ProgressText</strong>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn HeaderText="Status"
+                                            Width="105">
+                                    <Template>
+                                        @{
+                                            var item = (context as MilestoneApprovalTaskRow)!;
+                                        }
+                                        <span class="@item.StatusCss">@item.Status</span>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalTaskRow.ResourceName)"
+                                            HeaderText="Resource"
+                                            Width="135">
+                                </GridColumn>
+                            </GridColumns>
+                        </SfGrid>
+                        </div>
+
+                    </article>
+
+                </section>
+
+                <section class="ms-lower-grid">
+
+                    <article class="ms-card">
+                        <div class="ms-section-label">
+                            <span>C</span>
+                            Approval Basis
+                        </div>
+
+                        <div class="ms-checklist-grid">
+                            @foreach (var item in ApprovalBasisItems)
+                            {
+                                <div class="ms-check-item @item.CssClass">
+                                    <span class="@item.IconCss"></span>
+                                    <div>
+                                        <strong>@item.Title</strong>
+                                        <small>@item.Description</small>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </article>
+
+                    <article class="ms-card">
+                        <div class="ms-section-label">
+                            <span>D</span>
+                            Impact Analysis
+                        </div>
+
+                        <div class="ms-impact-grid">
+                            @foreach (var impact in ImpactItems)
+                            {
+                                <div class="ms-impact-card">
+                                    <span class="@impact.IconCss"></span>
+                                    <strong>@impact.Title</strong>
+                                    <small>@impact.Description</small>
+                                    <em class="@impact.SeverityCss">@impact.Severity</em>
+                                </div>
+                            }
+                        </div>
+                    </article>
+
+                    <article class="ms-card">
+                        <div class="ms-section-label">
+                            <span>E</span>
+                            Workflow Trail
+                        </div>
+
+                        <div class="ms-workflow-timeline">
+                            @foreach (var step in WorkflowSteps)
+                            {
+                                <div class="@step.RowCss">
+                                    <span class="@step.NodeCss"></span>
+                                    <div>
+                                        <strong>@step.Title</strong>
+                                        <small>@step.RoleName</small>
+                                    </div>
+                                    <div>
+                                        <span>@step.ActorName</span>
+                                        <small>@step.DateText</small>
+                                    </div>
+                                    <em>@step.Remarks</em>
+                                </div>
+                            }
+                        </div>
+                    </article>
+
+                    <article class="ms-card ms-audit-card">
+                        <div class="ms-section-label">
+                            <span>F</span>
+                            Audit Snapshot
+                        </div>
+                <div class="resource-themed-grid">
+
+                        <SfGrid DataSource="@AuditRows"
+                                CssClass="ms-approval-grid ms-audit-grid"
+                                AllowSorting="true"
+                                    AllowTextWrap="true" GridLines="GridLine.Horizontal">
+                            <GridColumns>
+                                <GridColumn Field="@nameof(MilestoneApprovalAuditRow.DateText)"
+                                            HeaderText="Date / Time"
+                                            Width="145">
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalAuditRow.Actor)"
+                                            HeaderText="Actor"
+                                            Width="130">
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalAuditRow.Action)"
+                                            HeaderText="Action"
+                                            Width="130">
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalAuditRow.Entity)"
+                                            HeaderText="Entity"
+                                            Width="110">
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(MilestoneApprovalAuditRow.Summary)"
+                                            HeaderText="Summary"
+                                            Width="260">
+                                </GridColumn>
+                            </GridColumns>
+                        </SfGrid>
+                        </div>
+
+                    </article>
+
+                    <article class="ms-card ms-justification-card">
+                        <div class="ms-section-label">
+                            <span>G</span>
+                            Requester Justification
+                        </div>
+
+                        <div class="ms-quote-box">
+                            <span class="e-icons e-comment-show"></span>
+                            <p>@RequesterJustificationText</p>
+                            <footer>
+                                <strong>@Header.PreparedBy</strong>
+                                <small>@Header.RequestDate.ToString("dd MMM yyyy HH:mm")</small>
+                            </footer>
+                        </div>
+                    </article>
+
+                    <article class="ms-card ms-notes-card">
+                        <div class="ms-section-label">
+                            <span>H</span>
+                            Approval Notes & Decision
+                        </div>
+
+                        <div class="ms-notes-toolbar">
+                            <SfDropDownList TValue="string"
+                                            TItem="DecisionOption"
+                                            DataSource="@DecisionOptions"
+                                            Placeholder="Select Decision"
+                                            @bind-Value="SelectedDecision"
+                                            CssClass="ms-decision-dropdown">
+                                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+                            </SfDropDownList>
+                        </div>
+
+                        <SfTextBox Multiline="true"
+                                   Placeholder="Enter your review notes, comments, conditions, or rejection reason..."
+                                   CssClass="ms-remarks-box"
+                                   @bind-Value="ApprovalRemarks">
+                        </SfTextBox>
+
+                        <div class="ms-char-count">
+                            @ApprovalRemarksLength / 2000
+                        </div>
+                    </article>
+
+                </section>
+            </div>
+
+            <aside class="ms-decision-sidebar">
+
+                <article class="ms-side-card">
+                    <h3>
+                        <span class="e-icons e-info"></span>
+                        Decision Summary
+                    </h3>
+
+                    <dl>
+                        <div>
+                            <dt>Request No.</dt>
+                            <dd>@Header.RequestNo</dd>
+                        </div>
+
+                        <div>
+                            <dt>Your Role</dt>
+                            <dd>@CurrentRoleText</dd>
+                        </div>
+
+                        <div>
+                            <dt>Submitted On</dt>
+                            <dd>@Header.RequestDate.ToString("dd MMM yyyy HH:mm")</dd>
+                        </div>
+
+                        <div>
+                            <dt>Target Milestone</dt>
+                            <dd>@Header.MilestoneCode</dd>
+                        </div>
+
+                        <div>
+                            <dt>Total Linked Tasks</dt>
+                            <dd>@TaskRows.Count</dd>
+                        </div>
+
+                        <div>
+                            <dt>Approval Scope</dt>
+                            <dd>@RequestTypeText</dd>
+                        </div>
+                    </dl>
+                </article>
+
+                <article class="ms-side-card">
+                    <h3>
+                        <span class="e-icons e-chart"></span>
+                        Readiness Score
+                    </h3>
+
+                    <div class="ms-readiness-layout">
+                        <div class="ms-readiness-ring" style="@ReadinessRingStyle">
+                            <div>
+                                <strong>@ReadinessPercent%</strong>
+                                <span>Overall Readiness</span>
+                            </div>
+                        </div>
+
+                        <div class="ms-readiness-bars">
+                            @foreach (var score in ReadinessScores)
+                            {
+                                <div>
+                                    <label>
+                                        <span>@score.Label</span>
+                                        <strong>@score.ValueText</strong>
+                                    </label>
+                                    <div class="ms-score-bar">
+                                        <span class="@score.CssClass" style="width:@score.Width"></span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </article>
+
+                <article class="ms-side-card ms-action-card">
+                    <h3>
+                        <span class="e-icons e-user"></span>
+                        Approval Action
+                    </h3>
+
+                    <SfButton CssClass="e-success ms-action-primary"
+                              Disabled="@IsDecisionProcessing"
+                              OnClick="ApproveRequestAsync">
+                        <span class="e-icons e-check"></span>
+                        Approve Request
+                    </SfButton>
+
+                    <SfButton CssClass="e-danger e-outline ms-action-danger"
+                              Disabled="@IsDecisionProcessing"
+                              OnClick="RejectRequestAsync">
+                        <span class="e-icons e-close"></span>
+                        Reject Request
+                    </SfButton>
+
+                    <SfButton CssClass="e-outline ms-action-secondary"
+                              Disabled="@IsDecisionProcessing"
+                              OnClick="ReturnForClarificationAsync">
+                        <span class="e-icons e-help"></span>
+                        Return for Clarification
+                    </SfButton>
+
+                    <SfButton CssClass="e-outline ms-action-secondary"
+                              Disabled="@IsDecisionProcessing"
+                              OnClick="ExportPdfAsync">
+                        <span class="e-icons e-download"></span>
+                        Export PDF
+                    </SfButton>
+
+                    <SfButton CssClass="e-outline ms-action-secondary"
+                              Disabled="@IsDecisionProcessing"
+                              OnClick="ViewFullAuditAsync">
+                        <span class="e-icons e-eye"></span>
+                        View Full Audit Trail
+                    </SfButton>
+                </article>
+
+                <article class="ms-side-card ms-important-card">
+                    <h3>
+                        <span class="e-icons e-shield"></span>
+                        Important
+                    </h3>
+
+                    <p>
+                        Your decision will be recorded in the audit trail and notifications
+                        will be sent to all stakeholders. Please ensure the review is correct
+                        before taking action.
+                    </p>
+                </article>
+
+            </aside>
+        </div>
+    }
+</div>
+
+<style>
+    .ms-approval-page {
+        --ms-accent: var(--sh-table-bg-color, #7c3aed);
+        --ms-accent-soft: color-mix(in srgb, var(--ms-accent) 10%, #ffffff);
+        --ms-accent-mid: color-mix(in srgb, var(--ms-accent) 18%, #ffffff);
+        --ms-success: #059669;
+        --ms-success-soft: #dcfce7;
+        --ms-warning: #f97316;
+        --ms-warning-soft: #ffedd5;
+        --ms-danger: #ef4444;
+        --ms-danger-soft: #fee2e2;
+        --ms-blue: #2563eb;
+        --ms-blue-soft: #dbeafe;
+        --ms-border: #e2e8f0;
+        --ms-muted: #64748b;
+        --ms-title: #020617;
+        --ms-surface: #ffffff;
+        --ms-page: #f8fafc;
+        min-height: 100vh;
+        background: radial-gradient(circle at top left, color-mix(in srgb, var(--ms-accent) 10%, transparent), transparent 32%), linear-gradient(180deg, #ffffff 0%, var(--ms-page) 100%);
+        padding: 18px;
+        color: var(--ms-title);
+    }
+
+    .ms-approval-shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 330px;
+        gap: 18px;
+        max-width: 1760px;
+        margin: 0 auto;
+    }
+
+    .ms-approval-main {
+        min-width: 0;
+    }
+
+    .ms-approval-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 520px;
+        gap: 22px;
+        padding: 24px 28px;
+        border: 1px solid var(--ms-border);
+        border-radius: 22px;
+        background: radial-gradient(circle at 4% 35%, var(--ms-accent-mid), transparent 28%), linear-gradient(135deg, color-mix(in srgb, var(--ms-accent) 9%, #ffffff), #ffffff 72%);
+        box-shadow: 0 18px 50px rgba(15, 23, 42, 0.06);
+    }
+
+    .ms-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+    }
+
+    .ms-hero-icon {
+        width: 78px;
+        height: 78px;
+        border-radius: 24px;
+        display: grid;
+        place-items: center;
+        background: var(--ms-accent-soft);
+        color: var(--ms-accent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ms-accent) 18%, transparent);
+    }
+
+        .ms-hero-icon .e-icons {
+            font-size: 34px;
+        }
+
+    .ms-eyebrow {
+        color: var(--ms-accent);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-weight: 900;
+        margin-bottom: 6px;
+    }
+
+    .ms-approval-hero h1 {
+        margin: 0;
+        font-size: 32px;
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+        font-weight: 950;
+    }
+
+    .ms-approval-hero p {
+        margin: 10px 0 0;
+        color: #475569;
+        max-width: 620px;
+        line-height: 1.45;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .ms-hero-meta {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-left: 1px solid var(--ms-border);
+        padding-left: 22px;
+        gap: 14px 18px;
+    }
+
+    .ms-hero-meta-item span,
+    .ms-summary-card span,
+    .ms-mini-meta-grid span,
+    .ms-task-stat small,
+    .ms-side-card dt {
+        display: block;
+        color: var(--ms-muted);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        font-weight: 850;
+    }
+
+    .ms-hero-meta-item strong {
+        margin-top: 5px;
+        display: inline-flex;
+        font-size: 13px;
+        font-weight: 900;
+    }
+
+    .ms-summary-strip {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 12px;
+        margin: 14px 0;
+    }
+
+    .ms-summary-card,
+    .ms-card,
+    .ms-side-card {
+        border: 1px solid var(--ms-border);
+        border-radius: 18px;
+        background: var(--ms-surface);
+        box-shadow: 0 12px 32px rgba(15, 23, 42, .045);
+    }
+
+    .ms-summary-card {
+        padding: 15px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+        .ms-summary-card strong {
+            display: block;
+            margin-top: 5px;
+            font-size: 13px;
+            font-weight: 950;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+    .ms-summary-icon,
+    .ms-stat-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+    }
+
+    .purple {
+        color: var(--ms-accent);
+        background: var(--ms-accent-soft);
+    }
+
+    .green {
+        color: var(--ms-success);
+        background: var(--ms-success-soft);
+    }
+
+    .orange {
+        color: var(--ms-warning);
+        background: var(--ms-warning-soft);
+    }
+
+    .blue {
+        color: var(--ms-blue);
+        background: var(--ms-blue-soft);
+    }
+
+    .ms-entity-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(480px, .95fr);
+        gap: 14px;
+    }
+
+    .ms-card {
+        padding: 16px;
+        min-width: 0;
+    }
+
+    .ms-section-label {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 14px;
+        font-weight: 950;
+        margin-bottom: 12px;
+    }
+
+        .ms-section-label span {
+            width: 24px;
+            height: 24px;
+            border-radius: 7px;
+            display: grid;
+            place-items: center;
+            background: var(--ms-accent);
+            color: white;
+            font-size: 12px;
+            font-weight: 950;
+        }
+
+    .ms-section-subtitle {
+        margin: -6px 0 14px 33px;
+        color: var(--ms-muted);
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    .ms-milestone-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 190px;
+        gap: 18px;
+    }
+
+    .ms-entity-title-row {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+    }
+
+    .ms-entity-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 17px;
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+    }
+
+    .ms-entity-title-row h2 {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 950;
+        letter-spacing: -.03em;
+    }
+
+    .ms-description {
+        color: #475569;
+        font-size: 12.5px;
+        font-weight: 600;
+        margin: 12px 0 15px;
+        line-height: 1.45;
+    }
+
+    .ms-mini-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid var(--ms-border);
+        padding-top: 14px;
+        gap: 16px;
+    }
+
+        .ms-mini-meta-grid strong {
+            display: block;
+            margin-top: 5px;
+            font-size: 12.5px;
+            font-weight: 950;
+        }
+
+    .danger {
+        color: var(--ms-danger);
+    }
+
+    .ms-milestone-score {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .ms-ring,
+    .ms-readiness-ring {
+        --ring-value: 0%;
+        width: 132px;
+        height: 132px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(circle, white 58%, transparent 60%), conic-gradient(var(--ms-success) var(--ring-value), #e5e7eb 0);
+        box-shadow: inset 0 0 0 1px #e5e7eb;
+    }
+
+        .ms-ring div,
+        .ms-readiness-ring div {
+            text-align: center;
+        }
+
+        .ms-ring strong,
+        .ms-readiness-ring strong {
+            display: block;
+            font-size: 24px;
+            font-weight: 950;
+        }
+
+        .ms-ring span,
+        .ms-readiness-ring span {
+            color: var(--ms-muted);
+            font-size: 10px;
+            font-weight: 850;
+        }
+
+    .ms-score-chips {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+        .ms-score-chips div {
+            border: 1px solid var(--ms-border);
+            border-radius: 14px;
+            padding: 9px;
+        }
+
+        .ms-score-chips small {
+            display: block;
+            color: var(--ms-muted);
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .ms-score-chips strong {
+            font-size: 12px;
+            font-weight: 950;
+        }
+
+    .ms-schedule-strip {
+        margin-top: 15px;
+        border: 1px solid var(--ms-border);
+        border-radius: 15px;
+        padding: 13px;
+        background: #fbfdff;
+    }
+
+    .ms-schedule-legend {
+        display: flex;
+        gap: 18px;
+        font-size: 11px;
+        font-weight: 850;
+        color: #475569;
+        margin-bottom: 18px;
+    }
+
+        .ms-schedule-legend i {
+            display: inline-block;
+            width: 22px;
+            height: 2px;
+            margin-right: 5px;
+            vertical-align: middle;
+            background: var(--ms-blue);
+        }
+
+        .ms-schedule-legend .baseline {
+            background: repeating-linear-gradient(90deg, #94a3b8 0 5px, transparent 5px 9px);
+        }
+
+        .ms-schedule-legend .forecast {
+            background: repeating-linear-gradient(90deg, var(--ms-warning) 0 5px, transparent 5px 9px);
+        }
+
+        .ms-schedule-legend .actual {
+            background: var(--ms-success);
+        }
+
+    .ms-schedule-line {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        position: relative;
+        gap: 4px;
+    }
+
+        .ms-schedule-line::before {
+            content: "";
+            position: absolute;
+            top: 11px;
+            left: 6%;
+            right: 6%;
+            height: 2px;
+            background: #cbd5e1;
+        }
+
+    .ms-schedule-point {
+        position: relative;
+        text-align: center;
+        z-index: 1;
+    }
+
+        .ms-schedule-point > span {
+            width: 20px;
+            height: 20px;
+            margin: 0 auto 7px;
+            display: block;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid #94a3b8;
+        }
+
+            .ms-schedule-point > span.complete {
+                background: var(--ms-success);
+                border-color: var(--ms-success);
+            }
+
+            .ms-schedule-point > span.current {
+                border-color: var(--ms-success);
+                box-shadow: 0 0 0 5px var(--ms-success-soft);
+            }
+
+        .ms-schedule-point strong {
+            display: block;
+            font-size: 10px;
+            font-weight: 950;
+        }
+
+        .ms-schedule-point small {
+            display: block;
+            color: var(--ms-muted);
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+    .ms-task-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .ms-task-stat {
+        border: 1px solid var(--ms-border);
+        border-radius: 15px;
+        padding: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+        .ms-task-stat strong {
+            display: block;
+            font-size: 19px;
+            font-weight: 950;
+        }
+
+    .ms-approval-grid {
+        border-radius: 14px;
+        overflow: hidden;
+    }
+
+        .ms-approval-grid .e-gridheader {
+            background: color-mix(in srgb, var(--ms-accent) 92%, #ffffff) !important;
+        }
+
+        .ms-approval-grid .e-headercell {
+            background: color-mix(in srgb, var(--ms-accent) 92%, #ffffff) !important;
+            color: white !important;
+            font-weight: 900 !important;
+            font-size: 11px !important;
+        }
+
+        .ms-approval-grid .e-rowcell {
+            font-size: 11.5px !important;
+            font-weight: 650;
+        }
+
+    .ms-grid-progress {
+        width: 76px;
+        height: 6px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        display: inline-flex;
+        margin-right: 7px;
+        vertical-align: middle;
+        overflow: hidden;
+    }
+
+        .ms-grid-progress span {
+            display: block;
+            height: 100%;
+            background: var(--ms-success);
+            border-radius: inherit;
+        }
+
+    .ms-grid-progress-text {
+        font-size: 11px;
+    }
+
+    .ms-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 22px;
+        padding: 3px 9px;
+        border-radius: 8px;
+        font-size: 10.5px;
+        font-weight: 900;
+        line-height: 1;
+    }
+
+        .ms-chip.success {
+            color: var(--ms-success);
+            background: var(--ms-success-soft);
+        }
+
+        .ms-chip.warning {
+            color: var(--ms-warning);
+            background: var(--ms-warning-soft);
+        }
+
+        .ms-chip.danger {
+            color: var(--ms-danger);
+            background: var(--ms-danger-soft);
+        }
+
+        .ms-chip.purple {
+            color: var(--ms-accent);
+            background: var(--ms-accent-soft);
+        }
+
+        .ms-chip.blue {
+            color: var(--ms-blue);
+            background: var(--ms-blue-soft);
+        }
+
+        .ms-chip.muted {
+            color: #64748b;
+            background: #f1f5f9;
+        }
+
+    .ms-lower-grid {
+        display: grid;
+        grid-template-columns: .9fr 1fr 1.15fr;
+        gap: 14px;
+        margin-top: 14px;
+    }
+
+    .ms-audit-card {
+        grid-column: span 2;
+    }
+
+    .ms-checklist-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+    }
+
+    .ms-check-item {
+        display: flex;
+        gap: 9px;
+        align-items: flex-start;
+        border: 1px solid var(--ms-border);
+        border-radius: 13px;
+        padding: 10px;
+    }
+
+        .ms-check-item .e-icons {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-size: 11px;
+            flex: 0 0 auto;
+        }
+
+        .ms-check-item.success .e-icons {
+            color: var(--ms-success);
+            background: var(--ms-success-soft);
+        }
+
+        .ms-check-item.warning .e-icons {
+            color: var(--ms-warning);
+            background: var(--ms-warning-soft);
+        }
+
+        .ms-check-item strong {
+            display: block;
+            font-size: 11.5px;
+            font-weight: 950;
+        }
+
+        .ms-check-item small {
+            color: var(--ms-muted);
+            font-size: 10.5px;
+            font-weight: 650;
+        }
+
+    .ms-impact-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+    }
+
+    .ms-impact-card {
+        min-height: 126px;
+        border: 1px solid var(--ms-border);
+        border-radius: 15px;
+        padding: 12px;
+        text-align: center;
+        background: #fff;
+    }
+
+        .ms-impact-card > .e-icons {
+            width: 38px;
+            height: 38px;
+            margin: 0 auto 9px;
+            border-radius: 13px;
+            display: grid;
+            place-items: center;
+            color: var(--ms-accent);
+            background: var(--ms-accent-soft);
+        }
+
+        .ms-impact-card strong {
+            display: block;
+            font-size: 12px;
+            font-weight: 950;
+        }
+
+        .ms-impact-card small {
+            display: block;
+            color: var(--ms-muted);
+            font-size: 10.5px;
+            line-height: 1.35;
+            margin: 6px 0 9px;
+        }
+
+    .ms-impact-severity {
+        display: inline-flex;
+        padding: 4px 9px;
+        border-radius: 8px;
+        font-size: 10px;
+        font-weight: 950;
+        font-style: normal;
+    }
+
+        .ms-impact-severity.low {
+            color: var(--ms-success);
+            background: var(--ms-success-soft);
+        }
+
+        .ms-impact-severity.stable {
+            color: var(--ms-blue);
+            background: var(--ms-blue-soft);
+        }
+
+        .ms-impact-severity.moderate {
+            color: var(--ms-warning);
+            background: var(--ms-warning-soft);
+        }
+
+    .ms-workflow-timeline {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        position: relative;
+    }
+
+    .ms-workflow-step {
+        display: grid;
+        grid-template-columns: 24px 1.05fr .95fr 1fr;
+        gap: 9px;
+        align-items: center;
+        border-radius: 12px;
+        padding: 9px;
+    }
+
+        .ms-workflow-step.current {
+            background: var(--ms-accent-soft);
+            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ms-accent) 36%, transparent);
+        }
+
+    .ms-workflow-node {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #cbd5e1;
+    }
+
+        .ms-workflow-node.complete {
+            background: var(--ms-success);
+        }
+
+        .ms-workflow-node.current {
+            background: white;
+            border: 4px solid var(--ms-accent);
+        }
+
+    .ms-workflow-step strong,
+    .ms-workflow-step span {
+        font-size: 11.5px;
+        font-weight: 950;
+    }
+
+    .ms-workflow-step small,
+    .ms-workflow-step em {
+        display: block;
+        color: var(--ms-muted);
+        font-size: 10.5px;
+        font-style: normal;
+        font-weight: 650;
+    }
+
+    .ms-quote-box {
+        border: 1px solid color-mix(in srgb, var(--ms-accent) 22%, #e2e8f0);
+        background: var(--ms-accent-soft);
+        border-radius: 16px;
+        padding: 16px;
+    }
+
+        .ms-quote-box > .e-icons {
+            color: var(--ms-accent);
+            font-size: 24px;
+        }
+
+        .ms-quote-box p {
+            margin: 10px 0 14px;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 650;
+            line-height: 1.55;
+        }
+
+        .ms-quote-box footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+        }
+
+    .ms-notes-card .e-input-group,
+    .ms-notes-card .e-control-wrapper {
+        border-radius: 12px !important;
+    }
+
+    .ms-notes-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 10px;
+    }
+
+    .ms-decision-dropdown {
+        width: 190px !important;
+    }
+
+    .ms-remarks-box textarea {
+        min-height: 120px !important;
+    }
+
+    .ms-char-count {
+        text-align: right;
+        color: var(--ms-muted);
+        font-size: 11px;
+        font-weight: 700;
+        margin-top: 6px;
+    }
+
+    .ms-decision-sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        position: sticky;
+        top: 18px;
+        align-self: start;
+    }
+
+    .ms-side-card {
+        padding: 16px;
+    }
+
+        .ms-side-card h3 {
+            margin: 0 0 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 16px;
+            font-weight: 950;
+        }
+
+            .ms-side-card h3 .e-icons {
+                color: var(--ms-accent);
+            }
+
+        .ms-side-card dl {
+            margin: 0;
+        }
+
+            .ms-side-card dl div {
+                display: flex;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 10px 0;
+                border-bottom: 1px solid #f1f5f9;
+            }
+
+                .ms-side-card dl div:last-child {
+                    border-bottom: none;
+                }
+
+        .ms-side-card dd {
+            margin: 0;
+            font-size: 12px;
+            font-weight: 950;
+            text-align: right;
+        }
+
+    .ms-readiness-layout {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        gap: 14px;
+        align-items: center;
+    }
+
+    .ms-readiness-ring {
+        width: 112px;
+        height: 112px;
+    }
+
+        .ms-readiness-ring strong {
+            font-size: 23px;
+        }
+
+    .ms-readiness-bars {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+    }
+
+        .ms-readiness-bars label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10.5px;
+            font-weight: 850;
+            color: #475569;
+        }
+
+    .ms-score-bar {
+        height: 6px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+        margin-top: 5px;
+    }
+
+        .ms-score-bar span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+        }
+
+        .ms-score-bar .success {
+            background: var(--ms-success);
+        }
+
+        .ms-score-bar .warning {
+            background: var(--ms-warning);
+        }
+
+    .ms-action-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+        .ms-action-card h3 {
+            margin-bottom: 4px;
+        }
+
+        .ms-action-card .e-btn {
+            width: 100%;
+            height: 42px;
+            border-radius: 12px !important;
+            font-weight: 950 !important;
+        }
+
+    .ms-action-primary {
+        background: var(--ms-success) !important;
+        border-color: var(--ms-success) !important;
+        color: white !important;
+        box-shadow: 0 16px 28px rgba(5, 150, 105, .18);
+    }
+
+    .ms-action-danger {
+        color: var(--ms-danger) !important;
+        border-color: color-mix(in srgb, var(--ms-danger) 55%, #ffffff) !important;
+        background: var(--ms-danger-soft) !important;
+    }
+
+    .ms-action-secondary {
+        background: white !important;
+        color: #334155 !important;
+        border-color: var(--ms-border) !important;
+    }
+
+    .ms-important-card {
+        background: linear-gradient(135deg, var(--ms-accent-soft), #ffffff);
+        border-color: color-mix(in srgb, var(--ms-accent) 35%, #ffffff);
+    }
+
+        .ms-important-card p {
+            margin: 0;
+            color: #475569;
+            font-size: 12px;
+            font-weight: 650;
+            line-height: 1.55;
+        }
+
+    .ms-approval-loading,
+    .ms-approval-empty {
+        min-height: 62vh;
+        display: grid;
+        place-items: center;
+    }
+
+    .ms-loading-card,
+    .ms-empty-card {
+        width: min(420px, 100%);
+        border: 1px solid var(--ms-border);
+        border-radius: 22px;
+        background: white;
+        padding: 34px;
+        text-align: center;
+        box-shadow: 0 18px 50px rgba(15, 23, 42, .08);
+    }
+
+        .ms-loading-card h3,
+        .ms-empty-card h3 {
+            margin: 16px 0 8px;
+            font-size: 22px;
+            font-weight: 950;
+        }
+
+        .ms-loading-card p,
+        .ms-empty-card p {
+            color: var(--ms-muted);
+            font-weight: 650;
+        }
+
+    .ms-spin {
+        display: inline-block;
+        color: var(--ms-accent);
+        font-size: 36px;
+        animation: ms-spin 1s linear infinite;
+    }
+
+    @@keyframes ms-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @@media (max-width: 1450px) {
+        .ms-approval-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .ms-decision-sidebar {
+            position: static;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+
+    @@media (max-width: 1100px) {
+        .ms-approval-hero,
+        .ms-entity-grid,
+        .ms-lower-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .ms-summary-strip {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .ms-hero-meta {
+            border-left: none;
+            padding-left: 0;
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .ms-decision-sidebar {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .ms-approval-dialog-mode {
+        min-height: auto !important;
+        padding: 10px !important;
+        background: #f8fafc !important;
+    }
+
+        .ms-approval-dialog-mode .ms-approval-shell {
+            max-width: none !important;
+        }
+
+    .milestone-approval-command-btn {
+        min-height: 42px !important;
+        border-radius: 12px !important;
+        padding: 0 18px !important;
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        border-color: var(--sh-table-bg-color, #7c3aed) !important;
+        color: #ffffff !important;
+        font-weight: 900 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        box-shadow: 0 16px 30px color-mix(in srgb, var(--sh-table-bg-color, #7c3aed) 22%, transparent);
+    }
+
+    .milestone-approval-count {
+        min-width: 22px;
+        height: 22px;
+        padding: 0 7px;
+        border-radius: 999px;
+        background: #ffffff;
+        color: var(--sh-table-bg-color, #7c3aed);
+        font-size: 11px;
+        font-weight: 950;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .approval-dialog-header,
+    .review-dialog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+    }
+
+        .approval-dialog-header small,
+        .review-dialog-header small {
+            display: block;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+        }
+
+        .approval-dialog-header strong,
+        .review-dialog-header strong {
+            display: block;
+            color: #020617;
+            font-size: 17px;
+            font-weight: 950;
+        }
+
+    .approval-dialog-count {
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--sh-table-bg-color, #7c3aed) 12%, #ffffff);
+        color: var(--sh-table-bg-color, #7c3aed);
+        font-size: 11px;
+        font-weight: 950;
+    }
+
+    .approval-dialog-body {
+        padding: 16px;
+        background: #f8fafc;
+        min-height: 100%;
+    }
+
+    .approval-dialog-toolbar {
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        align-items: flex-start;
+        margin-bottom: 16px;
+    }
+
+        .approval-dialog-toolbar h3 {
+            margin: 0;
+            color: #020617;
+            font-size: 21px;
+            font-weight: 950;
+            letter-spacing: -.03em;
+        }
+
+        .approval-dialog-toolbar p {
+            margin: 6px 0 0;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 650;
+            max-width: 620px;
+        }
+
+    .approval-dialog-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .approval-search-box {
+        width: 280px !important;
+    }
+
+    .milestone-approval-list-grid {
+        border-radius: 16px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+        .milestone-approval-list-grid .e-gridheader,
+        .milestone-approval-list-grid .e-headercell {
+            background: color-mix(in srgb, var(--sh-table-bg-color, #7c3aed) 92%, #ffffff) !important;
+            color: #ffffff !important;
+            font-weight: 900 !important;
+        }
+
+        .milestone-approval-list-grid .e-rowcell {
+            font-size: 12px !important;
+            font-weight: 650;
+        }
+
+    .approval-review-btn {
+        height: 30px !important;
+        min-width: 76px !important;
+        border-radius: 9px !important;
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        border-color: var(--sh-table-bg-color, #7c3aed) !important;
+        color: #ffffff !important;
+        font-size: 11px !important;
+        font-weight: 900 !important;
+    }
+
+    .approval-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 22px;
+        padding: 4px 9px;
+        border-radius: 8px;
+        font-size: 10.5px;
+        font-weight: 900;
+    }
+
+        .approval-chip.success {
+            color: #059669;
+            background: #dcfce7;
+        }
+
+        .approval-chip.warning {
+            color: #f97316;
+            background: #ffedd5;
+        }
+
+        .approval-chip.danger {
+            color: #ef4444;
+            background: #fee2e2;
+        }
+
+        .approval-chip.purple {
+            color: var(--sh-table-bg-color, #7c3aed);
+            background: color-mix(in srgb, var(--sh-table-bg-color, #7c3aed) 12%, #ffffff);
+        }
+
+        .approval-chip.muted {
+            color: #64748b;
+            background: #f1f5f9;
+        }
+
+    .approval-empty-state {
+        min-height: 360px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        border: 1px dashed #cbd5e1;
+        border-radius: 18px;
+        background: #ffffff;
+        color: #64748b;
+    }
+
+        .approval-empty-state .e-icons {
+            font-size: 30px;
+            color: var(--sh-table-bg-color, #7c3aed);
+            margin-bottom: 10px;
+        }
+
+        .approval-empty-state strong {
+            display: block;
+            color: #020617;
+            font-size: 18px;
+            font-weight: 950;
+        }
+
+        .approval-empty-state p {
+            margin: 6px 0 0;
+            font-size: 12px;
+            font-weight: 650;
+        }
+
+    .approval-spin {
+        animation: approval-spin 1s linear infinite;
+    }
+
+    @@keyframes approval-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .milestone-review-full-dialog .e-dlg-content {
+        padding: 0 !important;
+        background: #f8fafc !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 800 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+    /* =========================================================
+       FINAL REVIEW DIALOG POLISH - 85VW FIT / NO CARD CLIPPING
+       ========================================================= */
+
+    .milestone-approval-review-dialog.e-dialog {
+        width: 85vw !important;
+        height: 90vh !important;
+        max-width: 1480px !important;
+        max-height: 90vh !important;
+        border-radius: 18px !important;
+        overflow: hidden !important;
+    }
+
+    .milestone-approval-review-dialog .e-dlg-header-content {
+        min-height: 58px !important;
+        padding: 12px 18px !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+    }
+
+    .milestone-approval-review-dialog .e-dlg-content {
+        height: calc(90vh - 58px) !important;
+        max-height: calc(90vh - 58px) !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: #f8fafc !important;
+    }
+
+    /* Dialog page must respect dialog height */
+    .ms-approval-dialog-mode {
+        height: 100% !important;
+        min-height: 0 !important;
+        padding: 12px !important;
+        overflow: hidden !important;
+        background: #f8fafc !important;
+    }
+
+        .ms-approval-dialog-mode .ms-approval-shell {
+            height: 100% !important;
+            max-width: none !important;
+            margin: 0 !important;
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) 300px !important;
+            gap: 12px !important;
+            overflow: hidden !important;
+        }
+
+        .ms-approval-dialog-mode .ms-approval-main {
+            min-width: 0 !important;
+            height: 100% !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            padding-right: 4px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-decision-sidebar {
+            min-width: 0 !important;
+            height: 100% !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            position: sticky !important;
+            top: 0 !important;
+            align-self: start !important;
+            gap: 12px !important;
+            padding-right: 2px !important;
+        }
+
+        /* Hero must shrink cleanly */
+        .ms-approval-dialog-mode .ms-approval-hero {
+            grid-template-columns: minmax(0, 1fr) minmax(330px, 430px) !important;
+            gap: 16px !important;
+            padding: 18px 20px !important;
+            border-radius: 18px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-hero-left {
+            min-width: 0 !important;
+            gap: 14px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-hero-icon {
+            width: 62px !important;
+            height: 62px !important;
+            border-radius: 18px !important;
+            flex: 0 0 auto !important;
+        }
+
+            .ms-approval-dialog-mode .ms-hero-icon .e-icons {
+                font-size: 28px !important;
+            }
+
+        .ms-approval-dialog-mode .ms-approval-hero h1 {
+            font-size: clamp(23px, 1.8vw, 30px) !important;
+            line-height: 1.08 !important;
+            max-width: 100% !important;
+            overflow-wrap: anywhere !important;
+        }
+
+        .ms-approval-dialog-mode .ms-approval-hero p {
+            max-width: 100% !important;
+            font-size: 12.5px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-hero-meta {
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 12px 14px !important;
+            padding-left: 16px !important;
+            min-width: 0 !important;
+        }
+
+        .ms-approval-dialog-mode .ms-hero-meta-item {
+            min-width: 0 !important;
+        }
+
+            .ms-approval-dialog-mode .ms-hero-meta-item strong {
+                max-width: 100% !important;
+                overflow-wrap: anywhere !important;
+            }
+
+        /* Summary cards: keep 6 cards, but allow text to wrap instead of cutting */
+        .ms-approval-dialog-mode .ms-summary-strip {
+            grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+            margin: 12px 0 !important;
+        }
+
+        .ms-approval-dialog-mode .ms-summary-card {
+            min-width: 0 !important;
+            padding: 12px !important;
+            gap: 9px !important;
+            border-radius: 15px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-summary-icon {
+            width: 36px !important;
+            height: 36px !important;
+            min-width: 36px !important;
+            border-radius: 12px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-summary-card div {
+            min-width: 0 !important;
+        }
+
+        .ms-approval-dialog-mode .ms-summary-card strong {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
+            display: -webkit-box !important;
+            -webkit-line-clamp: 2 !important;
+            -webkit-box-orient: vertical !important;
+            line-height: 1.25 !important;
+            font-size: 12px !important;
+        }
+
+        /* Main A/B cards: remove rigid 480px pressure */
+        .ms-approval-dialog-mode .ms-entity-grid {
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr) !important;
+            gap: 12px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-card {
+            min-width: 0 !important;
+            padding: 14px !important;
+            border-radius: 16px !important;
+            overflow: hidden !important;
+        }
+
+        .ms-approval-dialog-mode .ms-milestone-body {
+            grid-template-columns: minmax(0, 1fr) 150px !important;
+            gap: 14px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-milestone-info {
+            min-width: 0 !important;
+        }
+
+        .ms-approval-dialog-mode .ms-entity-title-row {
+            align-items: flex-start !important;
+            min-width: 0 !important;
+        }
+
+            .ms-approval-dialog-mode .ms-entity-title-row > div:last-child {
+                min-width: 0 !important;
+            }
+
+            .ms-approval-dialog-mode .ms-entity-title-row h2 {
+                font-size: clamp(18px, 1.25vw, 22px) !important;
+                line-height: 1.12 !important;
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
+            }
+
+        .ms-approval-dialog-mode .ms-description {
+            font-size: 12px !important;
+            line-height: 1.42 !important;
+        }
+
+        .ms-approval-dialog-mode .ms-mini-meta-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 12px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-mini-meta-grid div {
+                min-width: 0 !important;
+            }
+
+            .ms-approval-dialog-mode .ms-mini-meta-grid strong {
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
+            }
+
+        .ms-approval-dialog-mode .ms-ring {
+            width: 112px !important;
+            height: 112px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-ring strong {
+                font-size: 21px !important;
+            }
+
+        .ms-approval-dialog-mode .ms-score-chips {
+            grid-template-columns: 1fr !important;
+        }
+
+        /* Schedule must not push card width */
+        .ms-approval-dialog-mode .ms-schedule-strip {
+            overflow-x: auto !important;
+        }
+
+        .ms-approval-dialog-mode .ms-schedule-line {
+            min-width: 560px !important;
+        }
+
+        /* Task stats: 4 columns were squeezing. Use 2x2 in dialog mode */
+        .ms-approval-dialog-mode .ms-task-stat-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 9px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-task-stat {
+            min-width: 0 !important;
+            padding: 10px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-task-stat small {
+                line-height: 1.15 !important;
+            }
+
+            .ms-approval-dialog-mode .ms-task-stat strong {
+                font-size: 17px !important;
+            }
+
+        /* Keep task grid inside the card */
+        .ms-approval-dialog-mode .ms-task-entity .resource-themed-grid {
+            max-width: 100% !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            border-radius: 14px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-task-grid {
+            min-width: 780px !important;
+        }
+
+        /* Lower grid: 3 columns caused Impact Analysis clipping. Use 2 clean columns */
+        .ms-approval-dialog-mode .ms-lower-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 12px !important;
+            margin-top: 12px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-lower-grid > .ms-card {
+                min-width: 0 !important;
+            }
+
+        .ms-approval-dialog-mode .ms-audit-card {
+            grid-column: 1 / -1 !important;
+        }
+
+        .ms-approval-dialog-mode .ms-impact-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-impact-card {
+            min-height: 118px !important;
+            padding: 11px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-impact-card strong {
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
+            }
+
+            .ms-approval-dialog-mode .ms-impact-card small {
+                overflow-wrap: anywhere !important;
+            }
+
+        /* Workflow trail should not overflow */
+        .ms-approval-dialog-mode .ms-workflow-step {
+            grid-template-columns: 20px minmax(0, .95fr) minmax(0, .8fr) minmax(0, 1fr) !important;
+            gap: 8px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-workflow-step > div,
+            .ms-approval-dialog-mode .ms-workflow-step em {
+                min-width: 0 !important;
+                overflow-wrap: anywhere !important;
+            }
+
+        /* Audit grid must scroll inside its own card only */
+        .ms-approval-dialog-mode .ms-audit-card .resource-themed-grid {
+            max-width: 100% !important;
+            overflow-x: auto !important;
+            border-radius: 14px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-audit-grid {
+            min-width: 760px !important;
+        }
+
+        /* Notes card should fit without awkward clipping */
+        .ms-approval-dialog-mode .ms-notes-toolbar {
+            justify-content: flex-start !important;
+        }
+
+        .ms-approval-dialog-mode .ms-decision-dropdown {
+            width: 100% !important;
+            max-width: 220px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-remarks-box textarea {
+            min-height: 105px !important;
+        }
+
+        /* Right sidebar compact polish */
+        .ms-approval-dialog-mode .ms-side-card {
+            padding: 14px !important;
+            border-radius: 16px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-side-card h3 {
+                font-size: 15px !important;
+                margin-bottom: 12px !important;
+            }
+
+            .ms-approval-dialog-mode .ms-side-card dl div {
+                gap: 10px !important;
+                padding: 9px 0 !important;
+            }
+
+            .ms-approval-dialog-mode .ms-side-card dd {
+                max-width: 150px !important;
+                overflow-wrap: anywhere !important;
+            }
+
+        .ms-approval-dialog-mode .ms-readiness-layout {
+            grid-template-columns: 98px minmax(0, 1fr) !important;
+            gap: 12px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-readiness-ring {
+            width: 94px !important;
+            height: 94px !important;
+        }
+
+            .ms-approval-dialog-mode .ms-readiness-ring strong {
+                font-size: 20px !important;
+            }
+
+        .ms-approval-dialog-mode .ms-readiness-bars {
+            gap: 9px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-action-card .e-btn {
+            height: 39px !important;
+            border-radius: 11px !important;
+        }
+
+        /* Scrollbar polish */
+        .ms-approval-dialog-mode .ms-approval-main::-webkit-scrollbar,
+        .ms-approval-dialog-mode .ms-decision-sidebar::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .ms-approval-dialog-mode .ms-approval-main::-webkit-scrollbar-thumb,
+        .ms-approval-dialog-mode .ms-decision-sidebar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+
+        .ms-approval-dialog-mode .ms-approval-main::-webkit-scrollbar-track,
+        .ms-approval-dialog-mode .ms-decision-sidebar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+    /* Safety for smaller laptop widths */
+    @@media (max-width: 1350px) {
+        .milestone-approval-review-dialog.e-dialog {
+            width: 88vw !important;
+        }
+
+        .ms-approval-dialog-mode .ms-approval-shell {
+            grid-template-columns: minmax(0, 1fr) 285px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-approval-hero {
+            grid-template-columns: 1fr !important;
+        }
+
+        .ms-approval-dialog-mode .ms-hero-meta {
+            border-left: none !important;
+            padding-left: 0 !important;
+            border-top: 1px solid var(--ms-border) !important;
+            padding-top: 14px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-summary-strip {
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        }
+
+        .ms-approval-dialog-mode .ms-entity-grid {
+            grid-template-columns: 1fr !important;
+        }
+    }
+    /* =========================================================
+       FIX READINESS RING TEXT OVERFLOW
+       ========================================================= */
+
+    .ms-approval-dialog-mode .ms-readiness-ring {
+        overflow: hidden !important;
+    }
+
+        .ms-approval-dialog-mode .ms-readiness-ring div {
+            width: 72% !important;
+            max-width: 72% !important;
+            text-align: center !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+        }
+
+        .ms-approval-dialog-mode .ms-readiness-ring strong {
+            font-size: 20px !important;
+            line-height: 1 !important;
+            margin-bottom: 3px !important;
+        }
+
+        .ms-approval-dialog-mode .ms-readiness-ring span {
+            max-width: 58px !important;
+            white-space: normal !important;
+            overflow-wrap: break-word !important;
+            word-break: normal !important;
+            text-align: center !important;
+            font-size: 8.5px !important;
+            line-height: 1.05 !important;
+            font-weight: 900 !important;
+        }
+</style>

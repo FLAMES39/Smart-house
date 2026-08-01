@@ -1,0 +1,111 @@
+﻿@using MudBlazor
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+
+<MudDialog Class="resource-rejection-dialog">
+    <DialogContent>
+        <SfToast @ref="_toast" Timeout="3500" ShowCloseButton="true">
+            <ToastPosition X="Right" Y="Top"></ToastPosition>
+        </SfToast>
+
+        <div class="resource-rejection-content">
+            <MudText Typo="Typo.h6" Class="resource-rejection-title">
+                Rejection Reason
+            </MudText>
+
+            <label class="resource-rejection-label">Comment</label>
+
+            <SfTextArea CssClass="e-outline resource-rejection-textarea"
+                        @bind-Value="_comment"
+                        RowCount="5"
+                        FloatLabelType="FloatLabelType.Never"
+                        Placeholder="Enter the reason for rejection..." />
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <div class="resource-rejection-actions">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Dark"
+                       OnClick="Cancel">
+                Cancel
+            </MudButton>
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Error"
+                       OnClick="SubmitAsync">
+                Submit
+            </MudButton>
+        </div>
+    </DialogActions>
+</MudDialog>
+
+<style>
+    .resource-rejection-dialog {
+        border-radius: 10px;
+    }
+
+    .resource-rejection-content {
+        min-width: 520px;
+        padding-top: 6px;
+    }
+
+    .resource-rejection-title {
+        font-weight: 800 !important;
+        color: #111827;
+        margin-bottom: 14px;
+    }
+
+    .resource-rejection-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 800;
+        color: #374151;
+        margin-bottom: 6px;
+    }
+
+    .resource-rejection-textarea textarea {
+        min-height: 120px !important;
+        font-weight: 600;
+    }
+
+    .resource-rejection-actions {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 8px 16px 16px;
+    }
+</style>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private SfToast? _toast;
+    private string _comment = string.Empty;
+
+    private async Task SubmitAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_comment))
+        {
+            if (_toast is not null)
+            {
+                await _toast.ShowAsync(new ToastModel
+                {
+                    Title = "Validation",
+                    Content = "Please enter a rejection reason.",
+                    CssClass = "e-toast-warning"
+                });
+            }
+
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(_comment.Trim()));
+    }
+
+    private void Cancel()
+    {
+        MudDialog.Cancel();
+    }
+}

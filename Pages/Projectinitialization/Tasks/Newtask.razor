@@ -94,7 +94,8 @@
         </SfDropDownList>
     </Template>
  </FormItem>
-                    <FormItem Field="@nameof(nwtaskmodel.predecessor)" ColumnSpan="2">
+                 
+ <FormItem Field="@nameof(nwtaskmodel.predecessor)" ColumnSpan="2">
     <Template>
         <label class="bold-label">Predecessor</label>
         <SfDropDownList TValue="string" 
@@ -229,13 +230,13 @@ protected override async Task OnInitializedAsync()
 }
 
     private async Task HandleValidSubmit()
-{
-    await nwtaskrepository.SaveTaskAsync(nwtaskmodel); 
-    await this.ToastObj.ShowAsync(Toast[1]);
-    StateHasChanged(); // Ensure UI is updated before navigation
-    await Task.Delay(800); // Wait for the toast to display
-    NavigationManager.NavigateTo("/Tasks");
-}
+    {
+        await nwtaskrepository.SaveTaskAsync(nwtaskmodel); 
+        await this.ToastObj.ShowAsync(Toast[1]);
+        StateHasChanged(); // Ensure UI is updated before navigation
+        await Task.Delay(800); // Wait for the toast to display
+        NavigationManager.NavigateTo("/Tasks");
+    }
 }
 
 <style>

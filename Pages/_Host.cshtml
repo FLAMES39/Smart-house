@@ -5,8 +5,8 @@
     Layout = "_Layout";
 }
 
-<component type="typeof(App)" render-mode="ServerPrerendered"/>
-
+@* <component type="typeof(App)" render-mode="ServerPrerendered"/> *@
+<component type="typeof(App)" render-mode="Server" />
 <script>
     window.getViewportHeight = () => {
         return window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight;

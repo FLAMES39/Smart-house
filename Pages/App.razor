@@ -1,13 +1,42 @@
-﻿@using SmartHouse.Pages.MainLayoutShared
-<Router AppAssembly="@typeof(App).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
-        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-    </Found>
-    <NotFound>
-        <PageTitle>Not found</PageTitle>
-        <LayoutView Layout="@typeof(MainLayout)">
-            <p role="alert">Sorry, there's nothing at this address.</p>
-        </LayoutView>
-    </NotFound>
-</Router>
+﻿@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using SmartHouse.Pages.MainLayoutShared
+
+<CascadingAuthenticationState>
+    <Router AppAssembly="@typeof(App).Assembly">
+        <Found Context="routeData">
+            @if (IsAnonymousPage(routeData.PageType))
+            {
+                <RouteView RouteData="@routeData" />
+            }
+            else
+            {
+                <AuthorizeRouteView RouteData="@routeData"
+                                    DefaultLayout="@typeof(MainLayout)">
+                    <NotAuthorized>
+                        <Index />
+                    </NotAuthorized>
+
+                    <Authorizing>
+                    </Authorizing>
+                </AuthorizeRouteView>
+            }
+
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+
+        <NotFound>
+            <Index />
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>
+
+@code {
+    private static bool IsAnonymousPage(Type pageType)
+    {
+        return Attribute.IsDefined(
+            pageType,
+            typeof(AllowAnonymousAttribute),
+            inherit: true);
+    }
+}

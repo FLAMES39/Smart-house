@@ -1,0 +1,20 @@
+@using SmartHouse.Modules.Execution.Models
+
+@if (Issues.Count > 0)
+{
+    <div class="stage12-validation" role="alert">
+        <h4>Command validation</h4>
+        @foreach (var issue in Issues)
+        {
+            <div class="stage12-validation-item @(issue.IsBlocking ? "blocking" : "warning")">
+                <strong>@issue.Dimension</strong>
+                <span>@issue.Message</span>
+                <small>@issue.Code</small>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<ExecutionValidationIssue> Issues { get; set; } = Array.Empty<ExecutionValidationIssue>();
+}

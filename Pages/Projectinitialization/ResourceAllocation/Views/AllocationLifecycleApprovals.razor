@@ -1,0 +1,4821 @@
+﻿@page "/resource/allocation-lifecycle-requests"
+@namespace SmartHouse.Pages.Projectinitialization.ResourceAllocation.Views
+
+@using Microsoft.AspNetCore.Components.Web
+@using MudBlazor
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.ProgressBar
+@using static SmartHouse.Pages.Projectinitialization.Resources.Dtos.ResourceAllocationLifecycleDtos
+
+<PageTitle>Allocation Lifecycle Approvals</PageTitle>
+
+<HeadContent>
+    <link href="css/allocation-lifecycle-approvals.css" rel="stylesheet" />
+</HeadContent>
+
+<SfToast @ref="_toast"
+         Timeout="4500"
+         ShowCloseButton="true"
+         NewestOnTop="true"
+         CssClass="alc-toast">
+    <ToastPosition X="Right" Y="Top"></ToastPosition>
+</SfToast>
+
+<div class="alc-page">
+
+    <section class="alc-command-header">
+        <div class="alc-title-cluster">
+            <div class="alc-title-icon">
+                <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Size="Size.Large" />
+            </div>
+
+            <div class="alc-title-copy">
+                <span class="alc-eyebrow">RESOURCE ALLOCATION • APPROVAL COMMAND</span>
+                <h1>Allocation Lifecycle Approvals</h1>
+                <p>
+                    Review, analyse and decide resource reassignment, deactivation,
+                    handover and continuity requests before assignment records are changed.
+                </p>
+            </div>
+        </div>
+
+        <div class="alc-header-controls">
+            <div class="alc-global-search">
+                <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
+
+                <SfTextBox Value="@_searchText"
+                           Placeholder="Search by request no., task, resource or requester..."
+                           Input="OnSearchInput"
+                           CssClass="alc-search-input">
+                </SfTextBox>
+            </div>
+
+            <SfButton CssClass="alc-header-button alc-filter-button"
+                      OnClick="OpenFilterDialog">
+                <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" />
+                Filters
+
+                @if (ActiveAdvancedFilterCount > 0)
+                {
+                    <span class="alc-filter-count">@ActiveAdvancedFilterCount</span>
+                }
+            </SfButton>
+
+            <SfButton CssClass="alc-header-button alc-refresh-button"
+                      Disabled="@_isLoading"
+                      OnClick="RefreshAsync">
+                <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                Refresh
+            </SfButton>
+        </div>
+    </section>
+
+    <section class="alc-kpi-grid">
+
+        <SfButton CssClass="@GetKpiCardCss(TabPending)"
+                  OnClick="@(() => ChangeTab(TabPending))">
+            <div class="alc-kpi-content">
+                <div class="alc-kpi-icon pending">
+                    <MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Medium" />
+                </div>
+
+                <div class="alc-kpi-copy">
+                    <span>Pending My Approval</span>
+                    <strong>@PendingCount</strong>
+                    <small>@GetPendingTrendText()</small>
+                </div>
+
+                <div class="alc-kpi-progress pending">
+                    <span style="@GetKpiProgressStyle(PendingCount)"></span>
+                </div>
+            </div>
+        </SfButton>
+
+        <SfButton CssClass="@GetKpiCardCss(TabReassign)"
+                  OnClick="@(() => ChangeTab(TabReassign))">
+            <div class="alc-kpi-content">
+                <div class="alc-kpi-icon reassign">
+                    <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Size="Size.Medium" />
+                </div>
+
+                <div class="alc-kpi-copy">
+                    <span>Reassignments</span>
+                    <strong>@ReassignmentCount</strong>
+                    <small>@GetPercentageText(ReassignmentCount)</small>
+                </div>
+
+                <div class="alc-kpi-progress reassign">
+                    <span style="@GetKpiProgressStyle(ReassignmentCount)"></span>
+                </div>
+            </div>
+        </SfButton>
+
+        <SfButton CssClass="@GetKpiCardCss(TabDeactivate)"
+                  OnClick="@(() => ChangeTab(TabDeactivate))">
+            <div class="alc-kpi-content">
+                <div class="alc-kpi-icon deactivate">
+                    <MudIcon Icon="@Icons.Material.Filled.PersonRemove" Size="Size.Medium" />
+                </div>
+
+                <div class="alc-kpi-copy">
+                    <span>Deactivations</span>
+                    <strong>@DeactivationCount</strong>
+                    <small>@GetPercentageText(DeactivationCount)</small>
+                </div>
+
+                <div class="alc-kpi-progress deactivate">
+                    <span style="@GetKpiProgressStyle(DeactivationCount)"></span>
+                </div>
+            </div>
+        </SfButton>
+
+        <SfButton CssClass="@GetKpiCardCss(TabHandover)"
+                  OnClick="@(() => ChangeTab(TabHandover))">
+            <div class="alc-kpi-content">
+                <div class="alc-kpi-icon handover">
+                    <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Medium" />
+                </div>
+
+                <div class="alc-kpi-copy">
+                    <span>Handover / Continuity</span>
+                    <strong>@HandoverCount</strong>
+                    <small>@GetPercentageText(HandoverCount)</small>
+                </div>
+
+                <div class="alc-kpi-progress handover">
+                    <span style="@GetKpiProgressStyle(HandoverCount)"></span>
+                </div>
+            </div>
+        </SfButton>
+
+        <SfButton CssClass="@GetKpiCardCss(TabClosed)"
+                  OnClick="@(() => ChangeTab(TabClosed))">
+            <div class="alc-kpi-content">
+                <div class="alc-kpi-icon closed">
+                    <MudIcon Icon="@Icons.Material.Filled.Verified" Size="Size.Medium" />
+                </div>
+
+                <div class="alc-kpi-copy">
+                    <span>Closed Requests</span>
+                    <strong>@ClosedCount</strong>
+                    <small>@ApprovedCount approved • @RejectedCount rejected</small>
+                </div>
+
+                <div class="alc-kpi-progress closed">
+                    <span style="@GetKpiProgressStyle(ClosedCount)"></span>
+                </div>
+            </div>
+        </SfButton>
+    </section>
+
+    <section class="alc-tab-command-bar">
+        <div class="alc-tab-strip">
+            <SfButton CssClass="@GetTabButtonCss(TabAll)"
+                      OnClick="@(() => ChangeTab(TabAll))">
+                All Requests <span>@AllCount</span>
+            </SfButton>
+
+            <SfButton CssClass="@GetTabButtonCss(TabPending)"
+                      OnClick="@(() => ChangeTab(TabPending))">
+                Pending My Approval <span>@PendingCount</span>
+            </SfButton>
+
+            <SfButton CssClass="@GetTabButtonCss(TabReassign)"
+                      OnClick="@(() => ChangeTab(TabReassign))">
+                Reassignments <span>@ReassignmentCount</span>
+            </SfButton>
+
+            <SfButton CssClass="@GetTabButtonCss(TabDeactivate)"
+                      OnClick="@(() => ChangeTab(TabDeactivate))">
+                Deactivations <span>@DeactivationCount</span>
+            </SfButton>
+
+            <SfButton CssClass="@GetTabButtonCss(TabHandover)"
+                      OnClick="@(() => ChangeTab(TabHandover))">
+                Handover / Continuity <span>@HandoverCount</span>
+            </SfButton>
+
+            <SfButton CssClass="@GetTabButtonCss(TabClosed)"
+                      OnClick="@(() => ChangeTab(TabClosed))">
+                Closed <span>@ClosedCount</span>
+            </SfButton>
+        </div>
+    </section>
+
+    <section class="alc-workspace">
+
+        <aside class="alc-queue-panel">
+            <div class="alc-panel-heading">
+                <div>
+                    <small>APPROVAL QUEUE</small>
+                    <strong>@CurrentTabTitle (@VisibleRequests.Count)</strong>
+                </div>
+
+                <div class="alc-queue-sort">
+                    <span>Sort by</span>
+
+                    <SfDropDownList TValue="string"
+                                    TItem="FilterOption"
+                                    DataSource="@SortOptions"
+                                    @bind-Value="_sortOption"
+                                    CssClass="alc-sort-dropdown">
+                        <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+                    </SfDropDownList>
+                </div>
+            </div>
+
+            @if (_isLoading && !_hasLoaded)
+            {
+                <div class="alc-loading-state compact">
+                    <div class="alc-loading-orbit"><span></span></div>
+                    <strong>Loading approval queue</strong>
+                    <p>Preparing requests and permissions.</p>
+                </div>
+            }
+            else if (VisibleRequests.Count == 0)
+            {
+                <div class="alc-empty-state compact">
+                    <div class="alc-empty-icon">
+                        <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Large" />
+                    </div>
+
+                    <strong>No requests found</strong>
+                    <p>No records match the active tab and filters.</p>
+
+                    <SfButton CssClass="alc-empty-reset-button"
+                              OnClick="ClearAllFilters">
+                        Reset Filters
+                    </SfButton>
+                </div>
+            }
+            else
+            {
+                <div class="alc-queue-grid-host">
+                        <SfGrid @ref="_requestGrid"
+                                TValue="AllocationRequestRow"
+                                DataSource="@VisibleRequests"
+                                AllowPaging="true"
+                                AllowSelection="true"
+                                EnableHover="true"
+                                GridLines="GridLine.None"
+                                Height="100%"
+                                CssClass="alc-queue-grid">
+
+                        <GridPageSettings PageSize="6"
+                                          PageSizes="@(new string[] { "6", "10", "15" })">
+                        </GridPageSettings>
+
+                        <GridSelectionSettings Type="Syncfusion.Blazor.Grids.SelectionType.Single"
+                                               Mode="Syncfusion.Blazor.Grids.SelectionMode.Row">
+                        </GridSelectionSettings>
+
+                        <GridEvents TValue="AllocationRequestRow"
+                                    RowSelected="OnRequestRowSelected">
+                        </GridEvents>
+
+                        <GridColumns>
+                            <GridColumn HeaderText="" Width="100%" AllowSorting="false">
+                                <Template>
+                                    @{
+                                        var row = context as AllocationRequestRow;
+                                    }
+
+                                    @if (row is not null)
+                                    {
+                                        <div class="@GetQueueCardCss(row)">
+                                            <span class="@GetRequestIconCss(row)">
+                                                <MudIcon Icon="@GetRequestIcon(row)" Size="Size.Small" />
+                                            </span>
+
+                                            <div class="alc-queue-card-main">
+                                                <div class="alc-queue-request-line">
+                                                    <strong>@row.RequestNo</strong>
+                                                    <span class="@GetStatusCss(row.Status)">
+                                                        @DisplayText(row.Status)
+                                                    </span>
+                                                </div>
+
+                                                <small>@GetRequestTypeLabel(row)</small>
+
+                                                <div class="alc-queue-card-tags">
+                                                    <span>Project @DisplayText(row.ProjectCode)</span>
+                                                    <span>Task @DisplayText(row.TaskId)</span>
+                                                </div>
+                                            </div>
+
+                                            <div class="alc-queue-card-meta">
+                                                <strong>@GetRelativeDate(row.RequestedAtUtc)</strong>
+                                                <span class="@GetRiskBadgeCss(row)">
+                                                    <i></i>
+                                                    @GetRiskLevel(row)
+                                                </span>
+                                            </div>
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn>
+                        </GridColumns>
+                    </SfGrid>
+                </div>
+            }
+        </aside>
+
+        <main class="alc-detail-workspace">
+            @if (_selectedRequest is null)
+            {
+                <div class="alc-details-empty">
+                    <div class="alc-details-empty-icon">
+                        <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Large" />
+                    </div>
+
+                    <strong>Request Workspace</strong>
+                    <p>Select an allocation lifecycle request to inspect its task, allocation change and workflow position.</p>
+                </div>
+            }
+            else
+            {
+                <header class="alc-selected-header">
+                    <div>
+                        <div class="alc-selected-request-number">
+                            <span class="@GetStatusCss(_selectedRequest.Status)">
+                                @DisplayText(_selectedRequest.Status)
+                            </span>
+                            <h2>@_selectedRequest.RequestNo</h2>
+                        </div>
+
+                        <p>@GetRequestTypeLabel(_selectedRequest)</p>
+                    </div>
+
+                    <div class="alc-selected-header-actions">
+                        <SfButton CssClass="alc-secondary-action"
+                                  OnClick="@(() => OpenReviewAsync(_selectedRequest!, false))">
+                            <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />
+                            Full Review
+                        </SfButton>
+
+                        <SfButton CssClass="alc-secondary-action"
+                                  OnClick="@(() => OpenReviewAsync(_selectedRequest!, CanActOn(_selectedRequest)))">
+                            <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
+                            History
+                        </SfButton>
+
+                        <SfButton CssClass="alc-primary-review-action"
+                                  Disabled="@(!CanActOn(_selectedRequest) || _isBusy)"
+                                  OnClick="@(() => OpenReviewAsync(_selectedRequest!, true))">
+                            <MudIcon Icon="@Icons.Material.Filled.RateReview" Size="Size.Small" />
+                            Review
+                        </SfButton>
+                    </div>
+                </header>
+
+                <section class="alc-allocation-summary">
+                    <div class="alc-summary-resource current">
+                        <small>Current Resource</small>
+
+                        <div>
+                            <span>
+                                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" />
+                            </span>
+
+                            <div>
+                                <strong>@DisplayText(_selectedRequest.ResourceName)</strong>
+                                <em>ID: @_selectedRequest.ResourceId</em>
+                                <em>Unit: @FormatUnit(_selectedRequest.CurrentUnit)</em>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="@GetDetailsArrowCss(_selectedRequest)">
+                        <MudIcon Icon="@GetMovementIcon(_selectedRequest)" Size="Size.Medium" />
+                    </div>
+
+                    <div class="@GetSummaryTargetCss(_selectedRequest)">
+                        <small>@GetTargetResourceCaption(_selectedRequest)</small>
+
+                        <div>
+                            <span>
+                                <MudIcon Icon="@GetTargetResourceIcon(_selectedRequest)" Size="Size.Small" />
+                            </span>
+
+                            <div>
+                                <strong>@GetTargetResourceName(_selectedRequest)</strong>
+                                <em>@GetTargetResourceMeta(_selectedRequest)</em>
+                                <em>@GetContinuityLabel(_selectedRequest)</em>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alc-summary-workflow">
+                        <small>Workflow Step</small>
+
+                        <div>
+                            <span>2</span>
+
+                            <div>
+                                <em>Current Approval</em>
+                                <strong>@DisplayText(_selectedRequest.CurrentRoleCode)</strong>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <nav class="alc-detail-tabs">
+                    <SfButton CssClass="@GetDetailTabCss(DetailOverview)"
+                              OnClick="@(() => SetDetailTab(DetailOverview))">
+                                    <MudIcon Icon="@Icons.Material.Filled.Speaker" Size="Size.Small" />
+                        Overview
+                    </SfButton>
+
+                    <SfButton CssClass="@GetDetailTabCss(DetailTask)"
+                              OnClick="@(() => SetDetailTab(DetailTask))">
+                                    <MudIcon Icon="@Icons.Material.Filled.Task" Size="Size.Small" />
+                        Task Snapshot
+                    </SfButton>
+
+                    <SfButton CssClass="@GetDetailTabCss(DetailAllocation)"
+                              OnClick="@(() => SetDetailTab(DetailAllocation))">
+                                    <MudIcon Icon="@Icons.Material.Filled.SupervisorAccount" Size="Size.Small" />
+                        Allocation Change
+                    </SfButton>
+
+                    <SfButton CssClass="@GetDetailTabCss(DetailWorkflow)"
+                              OnClick="@(() => SetDetailTab(DetailWorkflow))">
+                                    <MudIcon Icon="@Icons.Material.Filled.Workspaces" Size="Size.Small" />
+                        Workflow
+                    </SfButton>
+
+                    <SfButton CssClass="@GetDetailTabCss(DetailComments)"
+                              OnClick="@(() => SetDetailTab(DetailComments))">
+                                    <MudIcon Icon="@Icons.Material.Filled.Comment" Size="Size.Small" />
+                        Comments
+                    </SfButton>
+                </nav>
+
+                <div class="alc-detail-tab-content">
+                    @if (_detailTab == DetailOverview)
+                    {
+                        <div class="alc-overview-grid">
+                            <section class="alc-detail-card">
+                                <div class="alc-detail-card-title">
+                                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                                    <strong>Request Information</strong>
+                                </div>
+
+                                <div class="alc-request-information">
+                                    <div>
+                                        <small>Requested By</small>
+                                        <strong>@DisplayText(_selectedRequest.RequestedByName)</strong>
+                                    </div>
+
+                                    <div>
+                                        <small>Requested At</small>
+                                        <strong>@FormatDate(_selectedRequest.RequestedAtUtc)</strong>
+                                    </div>
+
+                                    <div>
+                                        <small>Workflow Code</small>
+                                        <strong>@DisplayText(_selectedRequest.WorkflowCode)</strong>
+                                    </div>
+
+                                    <div>
+                                        <small>Current Role</small>
+                                        <strong>@DisplayText(_selectedRequest.CurrentRoleCode)</strong>
+                                    </div>
+
+                                    <div class="wide">
+                                        <small>Reason</small>
+                                        <p>@DisplayText(_selectedRequest.Reason)</p>
+                                    </div>
+
+                                    <div class="wide">
+                                        <small>Remarks</small>
+                                        <p>@DisplayText(_selectedRequest.Remarks)</p>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="alc-detail-card">
+                                <div class="alc-detail-card-title">
+                                    <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                                    <strong>Workflow Progress</strong>
+                                </div>
+
+                                <div class="@GetWorkflowTimelineCss(_selectedRequest)">
+                                    <div class="completed">
+                                        <span>
+                                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                                        </span>
+                                        <strong>Submitted</strong>
+                                        <small>@FormatDate(_selectedRequest.RequestedAtUtc)</small>
+                                    </div>
+
+                                    <i></i>
+
+                                    <div class="@GetCurrentApprovalStepCss(_selectedRequest)">
+                                        <span>2</span>
+                                        <strong>Current Approval</strong>
+                                        <small>@DisplayText(_selectedRequest.CurrentRoleCode)</small>
+                                    </div>
+
+                                    <i></i>
+
+                                    <div class="@GetCompletionStepCss(_selectedRequest)">
+                                        <span>
+                                            @if (IsClosed(_selectedRequest))
+                                            {
+                                                <MudIcon Icon="@GetClosedStatusIcon(_selectedRequest)" Size="Size.Small" />
+                                            }
+                                            else
+                                            {
+                                                <text>3</text>
+                                            }
+                                        </span>
+                                        <strong>@GetCompletionLabel(_selectedRequest)</strong>
+                                        <small>@GetCompletionCaption(_selectedRequest)</small>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <section class="alc-detail-card alc-intelligence-card">
+                            <div class="alc-detail-card-title">
+                                <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="Size.Small" />
+                                <strong>Request Intelligence</strong>
+                            </div>
+
+                            <div class="alc-intelligence-grid">
+                                <div>
+                                    <small>Impact</small>
+                                    <strong class="@GetRiskTextCss(_selectedRequest)">
+                                        <i></i>
+                                        @GetRiskLevel(_selectedRequest)
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <small>Risk Score</small>
+                                    <strong>@GetRiskScore(_selectedRequest) / 100</strong>
+                                </div>
+
+                                <div>
+                                    <small>Continuity Mode</small>
+                                    <strong>@DisplayText(_selectedRequest.ContinuityMode)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Assignment Outcome</small>
+                                    <strong>@GetAssignmentOutcome(_selectedRequest)</strong>
+                                </div>
+                            </div>
+                        </section>
+                    }
+                    else if (_detailTab == DetailTask)
+                    {
+                        <section class="alc-detail-card">
+                            <div class="alc-detail-card-title">
+                                <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" />
+                                <strong>Task Snapshot</strong>
+                            </div>
+
+                            <div class="alc-task-detail-grid">
+                                <div>
+                                    <small>Project</small>
+                                    <strong>@DisplayText(_selectedRequest.ProjectCode)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Task ID</small>
+                                    <strong>@DisplayText(_selectedRequest.TaskId)</strong>
+                                </div>
+
+                                <div class="wide">
+                                    <small>Task Name</small>
+                                    <strong>@DisplayText(_selectedRequest.TaskName)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Status</small>
+                                    <strong>@DisplayText(_selectedRequest.TaskStatusAtRequest)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Progress</small>
+                                    <strong>@FormatPercent(_selectedRequest.TaskProgressAtRequest)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Work</small>
+                                    <strong>@FormatDecimal(_selectedRequest.TaskWorkAtRequest)</strong>
+                                </div>
+                            </div>
+
+                            <div class="alc-progress-block">
+                                <div>
+                                    <span>Captured Task Progress</span>
+                                    <strong>@FormatPercent(_selectedRequest.TaskProgressAtRequest)</strong>
+                                </div>
+
+                                <div class="alc-progress-wrapper">
+                                    <SfProgressBar Type="ProgressType.Linear"
+                                                   Value="@ToDouble(_selectedRequest.TaskProgressAtRequest)"
+                                                   Minimum="0"
+                                                   Maximum="100"
+                                                   Height="8"
+                                                   TrackThickness="8"
+                                                   ProgressThickness="8"
+                                                   ProgressColor="@PrimaryColor"
+                                                   TrackColor="#e9edf5"
+                                                   ShowProgressValue="false">
+                                    </SfProgressBar>
+                                </div>
+                            </div>
+                        </section>
+                    }
+                    else if (_detailTab == DetailAllocation)
+                    {
+                        <section class="alc-detail-card">
+                            <div class="alc-detail-card-title">
+                                <MudIcon Icon="@Icons.Material.Filled.CompareArrows" Size="Size.Small" />
+                                <strong>Allocation Change</strong>
+                            </div>
+
+                            <div class="alc-large-allocation-map">
+                                <div class="alc-large-resource-card current">
+                                    <small>Current Allocation</small>
+
+                                    <span>
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Medium" />
+                                    </span>
+
+                                    <strong>@DisplayText(_selectedRequest.ResourceName)</strong>
+                                    <em>Resource ID @_selectedRequest.ResourceId</em>
+                                    <b>@FormatUnit(_selectedRequest.CurrentUnit)</b>
+                                    <p>@DisplayText(_selectedRequest.OldAllocationStatus)</p>
+                                </div>
+
+                                <div class="@GetLargeAllocationArrowCss(_selectedRequest)">
+                                    <MudIcon Icon="@GetMovementIcon(_selectedRequest)" Size="Size.Large" />
+                                    <small>@GetImpactConnectorText(_selectedRequest)</small>
+                                </div>
+
+                                <div class="@GetLargeTargetCardCss(_selectedRequest)">
+                                    <small>@GetTargetResourceCaption(_selectedRequest)</small>
+
+                                    <span>
+                                        <MudIcon Icon="@GetTargetResourceIcon(_selectedRequest)" Size="Size.Medium" />
+                                    </span>
+
+                                    <strong>@GetTargetResourceName(_selectedRequest)</strong>
+                                    <em>@GetTargetResourceIdentity(_selectedRequest)</em>
+                                    <b>@GetTargetUnitText(_selectedRequest)</b>
+                                    <p>@GetTargetAllocationStatus(_selectedRequest)</p>
+                                </div>
+                            </div>
+                        </section>
+                    }
+                    else if (_detailTab == DetailWorkflow)
+                    {
+                        <section class="alc-detail-card">
+                            <div class="alc-detail-card-title">
+                                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                                <strong>Workflow Position</strong>
+                            </div>
+
+                            <div class="alc-workflow-facts">
+                                <div>
+                                    <small>Workflow Code</small>
+                                    <strong>@DisplayText(_selectedRequest.WorkflowCode)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Current Role</small>
+                                    <strong>@DisplayText(_selectedRequest.CurrentRoleCode)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Requested By</small>
+                                    <strong>@DisplayText(_selectedRequest.RequestedByName)</strong>
+                                </div>
+
+                                <div>
+                                    <small>Submitted</small>
+                                    <strong>@FormatDate(_selectedRequest.RequestedAtUtc)</strong>
+                                </div>
+                            </div>
+
+                            <div class="@GetWorkflowTimelineCss(_selectedRequest)">
+                                <div class="completed">
+                                    <span>
+                                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                                    </span>
+                                    <strong>Submitted</strong>
+                                    <small>@FormatDate(_selectedRequest.RequestedAtUtc)</small>
+                                </div>
+
+                                <i></i>
+
+                                <div class="@GetCurrentApprovalStepCss(_selectedRequest)">
+                                    <span>2</span>
+                                    <strong>Current Approval</strong>
+                                    <small>@DisplayText(_selectedRequest.CurrentRoleCode)</small>
+                                </div>
+
+                                <i></i>
+
+                                <div class="@GetCompletionStepCss(_selectedRequest)">
+                                    <span>3</span>
+                                    <strong>@GetCompletionLabel(_selectedRequest)</strong>
+                                    <small>@GetCompletionCaption(_selectedRequest)</small>
+                                </div>
+                            </div>
+                        </section>
+                    }
+                    else
+                    {
+                        <section class="alc-detail-card">
+                            <div class="alc-detail-card-title">
+                                <MudIcon Icon="@Icons.Material.Filled.Comment" Size="Size.Small" />
+                                <strong>Request Comments</strong>
+                            </div>
+
+                            <div class="alc-comments-panel">
+                                <div>
+                                    <small>Reason</small>
+                                    <p>@DisplayText(_selectedRequest.Reason)</p>
+                                </div>
+
+                                <div>
+                                    <small>Remarks</small>
+                                    <p>@DisplayText(_selectedRequest.Remarks)</p>
+                                </div>
+                            </div>
+                        </section>
+                    }
+                </div>
+            }
+        </main>
+
+        <aside class="alc-action-sidebar">
+            @if (_selectedRequest is null)
+            {
+                <div class="alc-sidebar-empty">
+                    <MudIcon Icon="@Icons.Material.Filled.TouchApp" Size="Size.Large" />
+                    <strong>Select a request</strong>
+                    <p>Quick actions and task information will appear here.</p>
+                </div>
+            }
+            else
+            {
+                <section class="alc-side-card">
+                    <div class="alc-side-card-title">
+                        <strong>Quick Actions</strong>
+                    </div>
+
+                    <div class="alc-quick-actions">
+                        <SfButton CssClass="alc-action-button approve"
+                                  Disabled="@(!CanActOn(_selectedRequest) || _isBusy)"
+                                  OnClick="@(() => QuickApproveAsync(_selectedRequest!))">
+                            <span>
+                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                            </span>
+
+                            <div>
+                                <strong>Approve Request</strong>
+                                <small>Approve and move to the next step</small>
+                            </div>
+
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                        </SfButton>
+
+                        <SfButton CssClass="alc-action-button reject"
+                                  Disabled="@(!CanActOn(_selectedRequest) || _isBusy)"
+                                  OnClick="@(() => QuickRejectAsync(_selectedRequest!))">
+                            <span>
+                                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                            </span>
+
+                            <div>
+                                <strong>Reject Request</strong>
+                                <small>Reject and close this request</small>
+                            </div>
+
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                        </SfButton>
+
+                        <SfButton CssClass="alc-action-button review"
+                                  OnClick="@(() => OpenReviewAsync(_selectedRequest!, CanActOn(_selectedRequest)))">
+                            <span>
+                                <MudIcon Icon="@Icons.Material.Filled.RateReview" Size="Size.Small" />
+                            </span>
+
+                            <div>
+                                <strong>Open Full Review</strong>
+                                <small>Inspect history and enter decision notes</small>
+                            </div>
+
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                        </SfButton>
+
+                        <SfButton CssClass="alc-action-button history"
+                                  OnClick="@(() => OpenReviewAsync(_selectedRequest!, false))">
+                            <span>
+                                <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
+                            </span>
+
+                            <div>
+                                <strong>View History</strong>
+                                <small>See previous lifecycle actions</small>
+                            </div>
+
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                        </SfButton>
+                    </div>
+                </section>
+
+                <section class="alc-side-card">
+                    <div class="alc-side-card-title">
+                        <strong>Approval Comment</strong>
+                    </div>
+
+                    <SfTextBox @bind-Value="_quickDecisionComment"
+                               Multiline="true"
+                               Placeholder="Add approval or rejection comment..."
+                               CssClass="alc-quick-comment">
+                    </SfTextBox>
+                </section>
+
+                <section class="alc-side-card">
+                    <div class="alc-side-card-title">
+                        <strong>Task Summary</strong>
+                    </div>
+
+                    <div class="alc-task-summary">
+                        <div>
+                            <small>Project</small>
+                            <strong>@DisplayText(_selectedRequest.ProjectCode)</strong>
+                        </div>
+
+                        <div>
+                            <small>Task ID</small>
+                            <strong>@DisplayText(_selectedRequest.TaskId)</strong>
+                        </div>
+
+                        <div class="wide">
+                            <small>Task Name</small>
+                            <strong>@DisplayText(_selectedRequest.TaskName)</strong>
+                        </div>
+
+                        <div>
+                            <small>Status</small>
+                            <strong>@DisplayText(_selectedRequest.TaskStatusAtRequest)</strong>
+                        </div>
+
+                        <div>
+                            <small>Progress</small>
+                            <strong>@FormatPercent(_selectedRequest.TaskProgressAtRequest)</strong>
+                        </div>
+
+                        <div class="wide">
+                            <div class="alc-progress-wrapper">
+                                <SfProgressBar Type="ProgressType.Linear"
+                                               Value="@ToDouble(_selectedRequest.TaskProgressAtRequest)"
+                                               Minimum="0"
+                                               Maximum="100"
+                                               Height="7"
+                                               TrackThickness="7"
+                                               ProgressThickness="7"
+                                               ProgressColor="@PrimaryColor"
+                                               TrackColor="#e9edf5"
+                                               ShowProgressValue="false">
+                                </SfProgressBar>
+                            </div>
+                        </div>
+
+                        <div>
+                            <small>Work</small>
+                            <strong>@FormatDecimal(_selectedRequest.TaskWorkAtRequest)</strong>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="alc-side-card">
+                    <div class="alc-side-card-title">
+                        <strong>Related Information</strong>
+                    </div>
+
+                    <div class="alc-related-links">
+                        <button type="button"
+                                @onclick="@(() => SetDetailTab(DetailTask))">
+                            <MudIcon Icon="@Icons.Material.Filled.Assignment" Size="Size.Small" />
+                            View Task Snapshot
+                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+                        </button>
+
+                        <button type="button"
+                                @onclick="@(() => SetDetailTab(DetailAllocation))">
+                            <MudIcon Icon="@Icons.Material.Filled.CompareArrows" Size="Size.Small" />
+                            View Allocation Change
+                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+                        </button>
+                    </div>
+                </section>
+            }
+        </aside>
+    </section>
+</div>
+
+<SfDialog @bind-Visible="_showFilterDialog"
+          IsModal="true"
+          Width="460px"
+          ShowCloseIcon="true"
+          CloseOnEscape="true"
+          CssClass="alc-filter-dialog">
+
+    <div class="alc-dialog-header-block">
+        <span>
+            <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Medium" />
+        </span>
+
+        <div>
+            <small>QUEUE CONTROL</small>
+            <strong>Advanced Request Filters</strong>
+            <p>Focus the approval queue on the exact records you need.</p>
+        </div>
+    </div>
+
+    <div class="alc-filter-form">
+        <div class="alc-filter-field">
+            <label>Request Type</label>
+
+            <SfDropDownList TValue="string"
+                            TItem="FilterOption"
+                            DataSource="@RequestTypeOptions"
+                            @bind-Value="_filterRequestType"
+                            CssClass="alc-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+
+        <div class="alc-filter-field">
+            <label>Status</label>
+
+            <SfDropDownList TValue="string"
+                            TItem="FilterOption"
+                            DataSource="@StatusOptions"
+                            @bind-Value="_filterStatus"
+                            CssClass="alc-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+
+        <div class="alc-filter-field">
+            <label>Project</label>
+
+            <SfDropDownList TValue="string"
+                            TItem="FilterOption"
+                            DataSource="@ProjectOptions"
+                            @bind-Value="_filterProject"
+                            CssClass="alc-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+
+        <div class="alc-filter-field">
+            <label>Workflow</label>
+
+            <SfDropDownList TValue="string"
+                            TItem="FilterOption"
+                            DataSource="@WorkflowOptions"
+                            @bind-Value="_filterWorkflow"
+                            CssClass="alc-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+
+        <div class="alc-filter-field wide">
+            <label>Requested Period</label>
+
+            <SfDropDownList TValue="string"
+                            TItem="FilterOption"
+                            DataSource="@PeriodOptions"
+                            @bind-Value="_filterPeriod"
+                            CssClass="alc-filter-dropdown">
+                <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+            </SfDropDownList>
+        </div>
+    </div>
+
+    <div class="alc-filter-dialog-footer">
+        <SfButton CssClass="alc-filter-clear-button"
+                  OnClick="ClearAdvancedFilters">
+            Clear Filters
+        </SfButton>
+
+        <SfButton CssClass="alc-filter-apply-button"
+                  OnClick="ApplyAdvancedFilters">
+            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+            Apply Filters
+        </SfButton>
+    </div>
+</SfDialog>
+
+<SfDialog @bind-Visible="_showReviewDialog"
+          IsModal="true"
+          Width="66vw"
+          Height="90vh"
+          ShowCloseIcon="false"
+          CloseOnEscape="false"
+          AllowDragging="true"
+          CssClass="alc-review-dialog">
+
+    @if (_reviewRequest is not null)
+    {
+        <div class="alc-review-shell">
+
+            <header class="alc-review-header">
+                <div class="alc-review-title">
+                    <span class="@GetRequestIconCss(_reviewRequest)">
+                        <MudIcon Icon="@GetRequestIcon(_reviewRequest)" Size="Size.Medium" />
+                    </span>
+
+                    <div>
+                        <small>@(_decisionMode ? "ALLOCATION APPROVAL REVIEW" : "ALLOCATION REQUEST DETAILS")</small>
+                        <h2>@_reviewRequest.RequestNo</h2>
+                        <p>@GetRequestTypeLabel(_reviewRequest) • @DisplayText(_reviewRequest.TaskName)</p>
+                    </div>
+                </div>
+
+                <div class="alc-review-header-actions">
+                    <span class="@GetStatusCss(_reviewRequest.Status)">
+                        @DisplayText(_reviewRequest.Status)
+                    </span>
+
+                    <SfButton CssClass="alc-review-close-button"
+                              Disabled="@_isBusy"
+                              OnClick="CloseReviewDialog">
+                        <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                    </SfButton>
+                </div>
+            </header>
+
+            <div class="alc-review-body">
+
+                <main class="alc-review-main">
+
+                    <section class="alc-review-hero">
+                        <div>
+                            <span>Task Allocation Decision</span>
+                            <h3>@DisplayText(_reviewRequest.TaskName)</h3>
+                            <p>
+                                Review the captured task state, resource movement and request justification
+                                before making a workflow decision.
+                            </p>
+                        </div>
+
+                        <div class="alc-review-hero-facts">
+                            <div>
+                                <small>Project</small>
+                                <strong>@DisplayText(_reviewRequest.ProjectCode)</strong>
+                            </div>
+
+                            <div>
+                                <small>Task</small>
+                                <strong>@DisplayText(_reviewRequest.TaskId)</strong>
+                            </div>
+
+                            <div>
+                                <small>Workflow</small>
+                                <strong>@DisplayText(_reviewRequest.WorkflowCode)</strong>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="alc-review-card">
+                        <div class="alc-review-card-title">
+                            <span>A</span>
+
+                            <div>
+                                <strong>Allocation Impact</strong>
+                                <small>Current assignment compared with the requested outcome</small>
+                            </div>
+                        </div>
+
+                        <div class="alc-review-allocation-map">
+                            <div class="alc-review-resource-node current">
+                                <small>Current Allocation</small>
+
+                                <div class="alc-review-resource-avatar">
+                                    <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Medium" />
+                                </div>
+
+                                <strong>@DisplayText(_reviewRequest.ResourceName)</strong>
+                                <span>Resource ID @_reviewRequest.ResourceId</span>
+                                <em>@FormatUnit(_reviewRequest.CurrentUnit)</em>
+                                <b>@DisplayText(_reviewRequest.OldAllocationStatus)</b>
+                            </div>
+
+                            <div class="@GetReviewConnectorCss(_reviewRequest)">
+                                <MudIcon Icon="@GetMovementIcon(_reviewRequest)" Size="Size.Medium" />
+                                <span>@GetImpactConnectorText(_reviewRequest)</span>
+                            </div>
+
+                            <div class="@GetReviewTargetNodeCss(_reviewRequest)">
+                                <small>@GetTargetResourceCaption(_reviewRequest)</small>
+
+                                <div class="alc-review-resource-avatar">
+                                    <MudIcon Icon="@GetTargetResourceIcon(_reviewRequest)" Size="Size.Medium" />
+                                </div>
+
+                                <strong>@GetTargetResourceName(_reviewRequest)</strong>
+                                <span>@GetTargetResourceIdentity(_reviewRequest)</span>
+                                <em>@GetTargetUnitText(_reviewRequest)</em>
+                                <b>@GetTargetAllocationStatus(_reviewRequest)</b>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="alc-review-card">
+                        <div class="alc-review-card-title">
+                            <span>B</span>
+
+                            <div>
+                                <strong>Task Snapshot at Request</strong>
+                                <small>Immutable task facts captured when the request was submitted</small>
+                            </div>
+                        </div>
+
+                        <div class="alc-review-task-grid">
+                            <div>
+                                <small>Task Status</small>
+                                <strong>@DisplayText(_reviewRequest.TaskStatusAtRequest)</strong>
+                            </div>
+
+                            <div>
+                                <small>Task Progress</small>
+                                <strong>@FormatPercent(_reviewRequest.TaskProgressAtRequest)</strong>
+                            </div>
+
+                            <div>
+                                <small>Task Work</small>
+                                <strong>@FormatDecimal(_reviewRequest.TaskWorkAtRequest)</strong>
+                            </div>
+
+                            <div>
+                                <small>Continuity Mode</small>
+                                <strong>@DisplayText(_reviewRequest.ContinuityMode)</strong>
+                            </div>
+
+                            <div>
+                                <small>Handover Required</small>
+                                <strong>@(_reviewRequest.RequiresHandover ? "Yes" : "No")</strong>
+                            </div>
+
+                            <div>
+                                <small>Request Type</small>
+                                <strong>@GetRequestTypeLabel(_reviewRequest)</strong>
+                            </div>
+                        </div>
+
+                        <div class="alc-review-progress-row">
+                            <div>
+                                <span>Captured Task Progress</span>
+                                <strong>@FormatPercent(_reviewRequest.TaskProgressAtRequest)</strong>
+                            </div>
+
+                            <div class="alc-progress-wrapper">
+                                <SfProgressBar Type="ProgressType.Linear"
+                                               Value="@ToDouble(_reviewRequest.TaskProgressAtRequest)"
+                                               Minimum="0"
+                                               Maximum="100"
+                                               Height="9"
+                                               TrackThickness="9"
+                                               ProgressThickness="9"
+                                               ProgressColor="@PrimaryColor"
+                                               TrackColor="#e9edf5"
+                                               ShowProgressValue="false">
+                                </SfProgressBar>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="alc-review-card">
+                        <div class="alc-review-card-title">
+                            <span>C</span>
+
+                            <div>
+                                <strong>Requester Justification</strong>
+                                <small>Business reason and additional remarks supporting this request</small>
+                            </div>
+                        </div>
+
+                        <div class="alc-justification-grid">
+                            <div>
+                                <small>Reason</small>
+                                <p>@DisplayText(_reviewRequest.Reason)</p>
+                            </div>
+
+                            <div>
+                                <small>Remarks</small>
+                                <p>@DisplayText(_reviewRequest.Remarks)</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="alc-review-card">
+                        <div class="alc-review-card-title">
+                            <span>D</span>
+
+                            <div>
+                                <strong>Allocation History</strong>
+                                <small>Previous lifecycle actions affecting this task or resource</small>
+                            </div>
+                        </div>
+
+                        @if (_reviewHistoryLoading)
+                        {
+                            <div class="alc-history-loading">
+                                <span></span>
+                                Loading allocation history...
+                            </div>
+                        }
+                        else if (_reviewHistory.Count == 0)
+                        {
+                            <div class="alc-history-empty">
+                                No prior allocation lifecycle history was found for this task and resource.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alc-history-grid-wrapper">
+                            <div class="resource-themed-grid">
+                                <SfGrid TValue="AllocationHistoryRow"
+                                        DataSource="@_reviewHistory"
+                                        AllowPaging="true"
+                                        AllowSorting="true"
+                                        GridLines="GridLine.Horizontal"
+                                        Height="270px"
+                                        CssClass="alc-history-grid">
+
+                                    <GridPageSettings PageSize="5"></GridPageSettings>
+
+                                    <GridColumns>
+                                        <GridColumn Field="@nameof(AllocationHistoryRow.RequestNo)"
+                                                    HeaderText="Request"
+                                                    Width="130">
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(AllocationHistoryRow.ActionType)"
+                                                    HeaderText="Action"
+                                                    Width="125">
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(AllocationHistoryRow.OldResourceName)"
+                                                    HeaderText="Previous Resource"
+                                                    Width="175">
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(AllocationHistoryRow.NewResourceName)"
+                                                    HeaderText="New Resource"
+                                                    Width="175">
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(AllocationHistoryRow.ActionByName)"
+                                                    HeaderText="Action By"
+                                                    Width="155">
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(AllocationHistoryRow.ActionAtUtc)"
+                                                    HeaderText="Action Date"
+                                                    Type="ColumnType.DateTime"
+                                                    Format="dd MMM yyyy HH:mm"
+                                                    Width="165">
+                                        </GridColumn>
+                                    </GridColumns>
+                                </SfGrid>
+                            </div>
+                            </div>
+                        }
+                    </section>
+                </main>
+
+                <aside class="alc-review-sidebar">
+
+                    <section class="alc-review-side-card">
+                        <div class="alc-review-side-title">
+                            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Small" />
+                            <strong>Workflow Position</strong>
+                        </div>
+
+                        <div class="alc-review-workflow-list">
+                            <div>
+                                <small>Workflow Code</small>
+                                <strong>@DisplayText(_reviewRequest.WorkflowCode)</strong>
+                            </div>
+
+                            <div>
+                                <small>Current Role</small>
+                                <strong>@DisplayText(_reviewRequest.CurrentRoleCode)</strong>
+                            </div>
+
+                            <div>
+                                <small>Requested By</small>
+                                <strong>@DisplayText(_reviewRequest.RequestedByName)</strong>
+                            </div>
+
+                            <div>
+                                <small>Submitted</small>
+                                <strong>@FormatDate(_reviewRequest.RequestedAtUtc)</strong>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="alc-review-side-card">
+                        <div class="alc-review-side-title">
+                            <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="Size.Small" />
+                            <strong>Decision Intelligence</strong>
+                        </div>
+
+                        <div class="alc-risk-summary">
+                            <div class="@GetRiskIndicatorCss(_reviewRequest)">
+                                <span></span>
+
+                                <div>
+                                    <small>Operational Risk</small>
+                                    <strong>@GetRiskLevel(_reviewRequest)</strong>
+                                </div>
+                            </div>
+
+                            <div>
+                                <small>Task Continuity</small>
+                                <strong>@GetContinuityAssessment(_reviewRequest)</strong>
+                            </div>
+
+                            <div>
+                                <small>Assignment Outcome</small>
+                                <strong>@GetAssignmentOutcome(_reviewRequest)</strong>
+                            </div>
+
+                            <div>
+                                <small>Current Approval Access</small>
+                                <strong>@(CanActOn(_reviewRequest) ? "Action Available" : "View Only")</strong>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="alc-review-side-card alc-decision-card">
+                        <div class="alc-review-side-title">
+                            <MudIcon Icon="@Icons.Material.Filled.Gavel" Size="Size.Small" />
+                            <strong>Approval Decision</strong>
+                        </div>
+
+                        @if (_decisionMode && CanActOn(_reviewRequest))
+                        {
+                            <div class="alc-action-required">
+                                <MudIcon Icon="@Icons.Material.Filled.PriorityHigh" Size="Size.Small" />
+
+                                <div>
+                                    <strong>Action Required</strong>
+                                    <span>This request is waiting at your workflow role.</span>
+                                </div>
+                            </div>
+
+                            <label>Decision Comment</label>
+
+                            <SfTextBox @bind-Value="_decisionComment"
+                                       Multiline="true"
+                                       Placeholder="Enter approval or rejection comment..."
+                                       CssClass="alc-decision-comment">
+                            </SfTextBox>
+
+                            <div class="alc-review-decision-buttons">
+                                <SfButton CssClass="alc-review-reject-button"
+                                          Disabled="@_isBusy"
+                                          OnClick="RejectReviewAsync">
+                                    <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                                    Reject Request
+                                </SfButton>
+
+                                <SfButton CssClass="alc-review-approve-button"
+                                          Disabled="@_isBusy"
+                                          OnClick="ApproveReviewAsync">
+                                    <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                                    Approve Request
+                                </SfButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alc-view-only-banner">
+                                <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />
+
+                                <div>
+                                    <strong>View Only</strong>
+                                    <span>No approval action is available for your current role.</span>
+                                </div>
+                            </div>
+                        }
+                    </section>
+                </aside>
+            </div>
+        </div>
+    }
+</SfDialog>
+<style>
+    .content {
+        flex: 1;
+        overflow: auto !important;
+        padding: 0;
+        background: #f7f8fa;
+    }
+
+.alc-page {
+    --alc-primary: var(--sh-table-bg-color, var(--env-primary-color, var(--brand-primary-color, #7c3aed)));
+    --alc-primary-dark: color-mix(in srgb, var(--alc-primary) 82%, #111827);
+    --alc-primary-soft: color-mix(in srgb, var(--alc-primary) 10%, #ffffff);
+    --alc-primary-faint: color-mix(in srgb, var(--alc-primary) 5%, #ffffff);
+    --alc-text: #101828;
+    --alc-body: #344054;
+    --alc-muted: #667085;
+    --alc-subtle: #98a2b3;
+    --alc-border: #e4e7ec;
+    --alc-border-strong: #d0d5dd;
+    --alc-surface: #ffffff;
+    --alc-canvas: #f7f8fa;
+    --alc-blue: #1687f8;
+    --alc-blue-soft: #eaf4ff;
+    --alc-green: #12b76a;
+    --alc-green-soft: #ecfdf3;
+    --alc-orange: #f79009;
+    --alc-orange-soft: #fff7e8;
+    --alc-red: #f04438;
+    --alc-red-soft: #fff1f0;
+    min-height: 100vh;
+    padding: 18px;
+    color: var(--alc-text);
+    background:
+        radial-gradient(circle at 3% 0%, var(--alc-primary-soft), transparent 54%),
+        linear-gradient(180deg, #ffffff 0%, var(--alc-canvas) 100%);
+        font-family: Inter, "Segoe UI", system-ui, sans-serif;
+        padding-top: 11px;
+}
+
+.alc-page *,
+.alc-filter-dialog *,
+.alc-review-dialog * {
+    box-sizing: border-box;
+}
+
+.alc-command-header {
+    min-height: 88px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 14px 16px;
+    border: 1px solid var(--alc-border);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 8px 28px rgba(16, 24, 40, 0.05);
+}
+
+.alc-title-cluster {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 15px;
+}
+
+.alc-title-icon {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    color: #ffffff;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--alc-primary) 75%, #ffffff), var(--alc-primary));
+    box-shadow: 0 12px 24px color-mix(in srgb, var(--alc-primary) 24%, transparent);
+}
+
+.alc-title-icon .mud-icon-root {
+    font-size: 25px !important;
+}
+
+.alc-title-copy {
+    min-width: 0;
+}
+
+.alc-eyebrow {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--alc-primary);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+}
+
+.alc-title-copy h1 {
+    margin: 0;
+    color: var(--alc-text);
+    font-size: 20px;
+    line-height: 1.08;
+    font-weight: 900;
+    letter-spacing: -0.035em;
+}
+
+.alc-title-copy p {
+    max-width: 760px;
+    margin: 6px 0 0;
+    color: var(--alc-muted);
+    font-size: 12px;
+    line-height: 1.45;
+    font-weight: 600;
+}
+
+.alc-header-controls {
+    min-width: 510px;
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+}
+
+.alc-global-search {
+    height: 41px;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: center;
+    padding: 0 9px;
+    border: 1px solid var(--alc-border);
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.alc-global-search > .mud-icon-root {
+    color: var(--alc-muted);
+    font-size: 17px !important;
+}
+
+.alc-global-search .e-input-group,
+.alc-global-search .e-control-wrapper {
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+.alc-global-search input {
+    height: 37px !important;
+    color: var(--alc-body) !important;
+    background: transparent !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+}
+
+.alc-global-search input::placeholder {
+    color: var(--alc-subtle) !important;
+}
+
+.alc-header-button.e-btn {
+    height: 41px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 7px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    font-size: 10px !important;
+    font-weight: 850 !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+}
+
+.alc-filter-button.e-btn {
+    color: var(--alc-body) !important;
+    border: 1px solid var(--alc-border) !important;
+    background: #ffffff !important;
+}
+
+.alc-filter-button.e-btn:hover {
+    color: var(--alc-primary) !important;
+    border-color: color-mix(in srgb, var(--alc-primary) 35%, var(--alc-border)) !important;
+    background: var(--alc-primary-faint) !important;
+}
+
+.alc-refresh-button.e-btn {
+    color: #ffffff !important;
+    border: 1px solid var(--alc-primary) !important;
+    background: linear-gradient(135deg, var(--alc-primary-dark), var(--alc-primary)) !important;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--alc-primary) 22%, transparent) !important;
+}
+
+.alc-filter-count {
+    min-width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: #ffffff;
+    background: var(--alc-red);
+    font-size: 8.5px;
+    font-weight: 900;
+}
+
+.alc-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.alc-kpi-card.e-btn {
+    min-height: 104px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 14px !important;
+    color: var(--alc-text) !important;
+    background: #ffffff !important;
+    box-shadow: 0 7px 20px rgba(16, 24, 40, 0.045) !important;
+    text-align: left !important;
+    text-transform: none !important;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.alc-kpi-card.e-btn:hover,
+.alc-kpi-card.e-btn.active {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--alc-primary) 38%, var(--alc-border)) !important;
+    box-shadow: 0 13px 30px rgba(16, 24, 40, 0.075) !important;
+}
+
+.alc-kpi-card.e-btn.active {
+    background: linear-gradient(180deg, #ffffff, var(--alc-primary-faint)) !important;
+}
+
+.alc-kpi-content {
+    width: 100%;
+    min-height: 104px;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 5px;
+    column-gap: 11px;
+    align-items: center;
+    padding: 13px 13px 8px;
+}
+
+.alc-kpi-icon {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+}
+
+.alc-kpi-icon.pending {
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-kpi-icon.reassign {
+    color: var(--alc-blue);
+    background: var(--alc-blue-soft);
+}
+
+.alc-kpi-icon.deactivate {
+    color: var(--alc-red);
+    background: var(--alc-red-soft);
+}
+
+.alc-kpi-icon.handover {
+    color: var(--alc-orange);
+    background: var(--alc-orange-soft);
+}
+
+.alc-kpi-icon.closed {
+    color: var(--alc-green);
+    background: var(--alc-green-soft);
+}
+
+.alc-kpi-icon .mud-icon-root {
+    font-size: 20px !important;
+}
+
+.alc-kpi-copy {
+    min-width: 0;
+}
+
+.alc-kpi-copy span {
+    display: block;
+    color: var(--alc-body);
+    font-size: 9.2px;
+    font-weight: 850;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alc-kpi-copy strong {
+    display: block;
+    margin: 5px 0 3px;
+    color: var(--alc-text);
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 900;
+}
+
+.alc-kpi-copy small {
+    display: block;
+    color: var(--alc-muted);
+    font-size: 8.8px;
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alc-kpi-progress {
+    grid-column: 1 / -1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px 999px 0 0;
+    background: #eef1f6;
+}
+
+.alc-kpi-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.alc-kpi-progress.pending > span {
+    background: var(--alc-primary);
+}
+
+.alc-kpi-progress.reassign > span {
+    background: var(--alc-blue);
+}
+
+.alc-kpi-progress.deactivate > span {
+    background: var(--alc-red);
+}
+
+.alc-kpi-progress.handover > span {
+    background: var(--alc-orange);
+}
+
+.alc-kpi-progress.closed > span {
+    background: var(--alc-green);
+}
+
+.alc-tab-command-bar {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    border: 1px solid var(--alc-border);
+    border-radius: 14px 14px 0 0;
+    background: #ffffff;
+}
+
+.alc-tab-strip {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    overflow-x: auto;
+}
+
+.alc-tab-button.e-btn {
+    height: 46px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 0 12px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    color: var(--alc-muted) !important;
+    background: transparent !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+    position: relative !important;
+}
+
+.alc-tab-button.e-btn::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: transparent;
+}
+
+.alc-tab-button.e-btn:hover,
+.alc-tab-button.e-btn.active {
+    color: var(--alc-primary) !important;
+}
+
+.alc-tab-button.e-btn.active::after {
+    background: var(--alc-primary);
+}
+
+.alc-tab-button span {
+    min-width: 19px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: var(--alc-muted);
+    background: #eef1f6;
+    font-size: 8px;
+    font-weight: 900;
+}
+
+.alc-workspace {
+    min-height: 610px;
+    height: calc(100vh - 313px);
+    display: grid;
+    grid-template-columns: minmax(275px, 28%) minmax(500px, 1fr) minmax(260px, 20%);
+    gap: 0;
+    border: 1px solid var(--alc-border);
+    border-top: none;
+    border-radius: 0 0 14px 14px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 10px 30px rgba(16, 24, 40, 0.045);
+}
+
+.alc-queue-panel,
+.alc-detail-workspace,
+.alc-action-sidebar {
+    min-width: 0;
+    min-height: 0;
+}
+
+.alc-queue-panel {
+    display: grid;
+    grid-template-rows: 61px minmax(0, 1fr);
+    border-right: 1px solid var(--alc-border);
+    background: #ffffff;
+}
+
+.alc-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--alc-border);
+}
+
+.alc-panel-heading small {
+    display: block;
+    color: var(--alc-muted);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+}
+
+.alc-panel-heading strong {
+    display: block;
+    margin-top: 3px;
+    color: var(--alc-text);
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.alc-queue-sort {
+    display: grid;
+    grid-template-columns: auto 112px;
+    align-items: center;
+    gap: 6px;
+}
+
+.alc-queue-sort > span {
+    color: var(--alc-muted);
+    font-size: 8px;
+    font-weight: 750;
+}
+
+.alc-sort-dropdown.e-ddl,
+.alc-queue-sort .e-input-group,
+.alc-queue-sort .e-control-wrapper {
+    height: 31px !important;
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.alc-queue-sort input {
+    height: 29px !important;
+    color: var(--alc-body) !important;
+    background: transparent !important;
+    font-size: 8.5px !important;
+    font-weight: 750 !important;
+}
+
+.alc-queue-sort .e-ddl-icon {
+    color: var(--alc-muted) !important;
+}
+
+.alc-queue-grid-host {
+    min-height: 0;
+    padding: 8px;
+}
+
+.alc-queue-grid.e-grid {
+    height: 100% !important;
+    border: none !important;
+    background: transparent !important;
+    font-family: Inter, "Segoe UI", system-ui, sans-serif !important;
+}
+
+.alc-queue-grid .e-gridheader {
+    display: none !important;
+}
+
+.alc-queue-grid .e-content,
+.alc-queue-grid .e-table {
+    background: transparent !important;
+}
+
+.alc-queue-grid .e-row {
+    background: transparent !important;
+}
+
+.alc-queue-grid .e-rowcell {
+    padding: 4px 0 !important;
+    border: none !important;
+    background: transparent !important;
+}
+
+.alc-queue-grid .e-row:hover .alc-queue-card,
+.alc-queue-grid .e-row.e-selectionbackground .alc-queue-card {
+    border-color: color-mix(in srgb, var(--alc-primary) 46%, var(--alc-border)) !important;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--alc-primary) 9%, transparent);
+}
+
+.alc-queue-grid .e-row.e-selectionbackground .alc-queue-card {
+    background: linear-gradient(180deg, #ffffff, var(--alc-primary-faint));
+}
+
+.alc-queue-card {
+    min-height: 77px;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 72px;
+    align-items: center;
+    gap: 9px;
+    padding: 10px;
+    border: 1px solid var(--alc-border);
+    border-radius: 10px;
+    background: #ffffff;
+    transition: border-color 0.17s ease, box-shadow 0.17s ease, background 0.17s ease;
+}
+
+.alc-request-type-icon {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+}
+
+.alc-request-type-icon.reassign {
+    color: var(--alc-blue);
+    background: var(--alc-blue-soft);
+}
+
+.alc-request-type-icon.deactivate {
+    color: var(--alc-red);
+    background: var(--alc-red-soft);
+}
+
+.alc-request-type-icon.handover {
+    color: var(--alc-orange);
+    background: var(--alc-orange-soft);
+}
+
+.alc-request-type-icon.neutral {
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-request-type-icon .mud-icon-root {
+    font-size: 17px !important;
+}
+
+.alc-queue-card-main {
+    min-width: 0;
+}
+
+.alc-queue-request-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.alc-queue-request-line strong {
+    min-width: 0;
+    color: var(--alc-text);
+    font-size: 10.5px;
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alc-queue-card-main > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--alc-body);
+    font-size: 8.3px;
+    font-weight: 650;
+}
+
+.alc-queue-card-tags {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+}
+
+.alc-queue-card-tags span {
+    min-height: 18px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 6px;
+    border-radius: 4px;
+    color: var(--alc-muted);
+    background: #f2f4f7;
+    font-size: 7.5px;
+    font-weight: 700;
+}
+
+.alc-queue-card-meta {
+    min-width: 0;
+    text-align: right;
+}
+
+.alc-queue-card-meta > strong {
+    display: block;
+    color: var(--alc-muted);
+    font-size: 7.8px;
+    line-height: 1.3;
+    font-weight: 700;
+}
+
+.alc-queue-card-meta > span {
+    margin-top: 8px;
+}
+
+.alc-risk-badge {
+    min-height: 19px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 7.5px;
+    font-weight: 850;
+}
+
+.alc-risk-badge i,
+.alc-risk-text i {
+    width: 5px;
+    height: 5px;
+    display: inline-block;
+    border-radius: 50%;
+}
+
+.alc-risk-badge.low,
+.alc-risk-text.low {
+    color: var(--alc-green);
+    background: var(--alc-green-soft);
+}
+
+.alc-risk-badge.low i,
+.alc-risk-text.low i {
+    background: var(--alc-green);
+}
+
+.alc-risk-badge.medium,
+.alc-risk-text.medium {
+    color: var(--alc-orange);
+    background: var(--alc-orange-soft);
+}
+
+.alc-risk-badge.medium i,
+.alc-risk-text.medium i {
+    background: var(--alc-orange);
+}
+
+.alc-risk-badge.high,
+.alc-risk-text.high {
+    color: var(--alc-red);
+    background: var(--alc-red-soft);
+}
+
+.alc-risk-badge.high i,
+.alc-risk-text.high i {
+    background: var(--alc-red);
+}
+
+.alc-status-chip {
+    min-height: 27px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 7.3px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.alc-status-chip.pending {
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-status-chip.approved {
+    color: var(--alc-green);
+    background: var(--alc-green-soft);
+}
+
+.alc-status-chip.rejected {
+    color: var(--alc-red);
+    background: var(--alc-red-soft);
+}
+
+.alc-status-chip.neutral {
+    color: var(--alc-muted);
+    background: #f2f4f7;
+}
+
+.alc-queue-grid .e-pager {
+    min-height: 45px !important;
+    border-top: 1px solid var(--alc-border) !important;
+    background: #ffffff !important;
+}
+
+.alc-queue-grid .e-pager .e-numericitem,
+.alc-queue-grid .e-pager .e-first,
+.alc-queue-grid .e-pager .e-prev,
+.alc-queue-grid .e-pager .e-next,
+.alc-queue-grid .e-pager .e-last {
+    border-color: var(--alc-border) !important;
+    color: var(--alc-muted) !important;
+    background: #ffffff !important;
+}
+
+.alc-queue-grid .e-pager .e-currentitem {
+    color: #ffffff !important;
+    border-color: var(--alc-primary) !important;
+    background: var(--alc-primary) !important;
+}
+
+.alc-detail-workspace {
+    display: grid;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.alc-selected-header {
+    min-height: 66px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--alc-border);
+}
+
+.alc-selected-request-number {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.alc-selected-request-number h2 {
+    margin: 0;
+    color: var(--alc-text);
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+}
+
+.alc-selected-header p {
+    margin: 5px 0 0;
+    color: var(--alc-body);
+    font-size: 12px;
+    font-weight: 900;
+}
+
+.alc-selected-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+    .alc-request-information small, .alc-task-detail-grid small, .alc-workflow-facts small, .alc-intelligence-grid small, .alc-task-summary small, .alc-review-hero-facts small, .alc-review-task-grid small, .alc-review-workflow-list small, .alc-risk-summary small, .alc-justification-grid small {
+        display: block;
+        color: var(--alc-muted);
+        font-size: 9.4px !important;
+        font-weight: 850;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+}
+.alc-secondary-action.e-btn,
+.alc-primary-review-action.e-btn {
+    height: 34px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 0 11px !important;
+    border-radius: 8px !important;
+    font-size: 8.8px !important;
+    font-weight: 850 !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+}
+
+.alc-secondary-action.e-btn {
+    color: var(--alc-body) !important;
+    border: 1px solid var(--alc-border) !important;
+    background: #ffffff !important;
+}
+
+.alc-secondary-action.e-btn:hover {
+    color: var(--alc-primary) !important;
+    border-color: color-mix(in srgb, var(--alc-primary) 32%, var(--alc-border)) !important;
+    background: var(--alc-primary-faint) !important;
+}
+
+.alc-primary-review-action.e-btn {
+    color: #ffffff !important;
+    border: 1px solid var(--alc-primary) !important;
+    background: var(--alc-primary) !important;
+    box-shadow: 0 7px 15px color-mix(in srgb, var(--alc-primary) 18%, transparent) !important;
+}
+
+.alc-allocation-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr) minmax(150px, 0.8fr);
+    gap: 9px;
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--alc-border);
+}
+
+.alc-summary-resource,
+.alc-summary-workflow {
+    min-width: 0;
+    min-height: 72px;
+    padding: 10px;
+    border: 1px solid var(--alc-border);
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.alc-summary-resource.target {
+    border-color: color-mix(in srgb, var(--alc-green) 24%, var(--alc-border));
+    background: var(--alc-green-soft);
+}
+
+.alc-summary-resource.target.deactivate {
+    border-color: color-mix(in srgb, var(--alc-red) 24%, var(--alc-border));
+    background: var(--alc-red-soft);
+}
+
+.alc-summary-resource > small,
+.alc-summary-workflow > small {
+    display: block;
+    color: var(--alc-muted);
+    font-size: 7.6px;
+    font-weight: 850;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.alc-summary-resource > div,
+.alc-summary-workflow > div {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+}
+
+.alc-summary-resource > div > span {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--alc-blue);
+    background: var(--alc-blue-soft);
+}
+
+.alc-summary-resource.target > div > span {
+    color: var(--alc-green);
+    background: #ffffff;
+}
+
+.alc-summary-resource.target.deactivate > div > span {
+    color: var(--alc-red);
+}
+
+.alc-summary-resource strong,
+.alc-summary-workflow strong {
+    display: block;
+    color: var(--alc-text);
+    font-size: 9.5px;
+    font-weight: 850;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alc-summary-resource em,
+.alc-summary-workflow em {
+    display: block;
+    margin-top: 2px;
+    color: var(--alc-muted);
+    font-size: 7.8px;
+    font-style: normal;
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alc-details-arrow {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-details-arrow.deactivate {
+    color: var(--alc-red);
+    background: var(--alc-red-soft);
+}
+
+.alc-summary-workflow > div > span {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+    font-size: 9px;
+    font-weight: 900;
+}
+
+.alc-detail-tabs {
+    min-height: 43px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--alc-border);
+}
+
+.alc-detail-tab.e-btn {
+    height: 42px !important;
+    padding: 0 11px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    color: var(--alc-muted) !important;
+    background: transparent !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+    position: relative !important;
+}
+
+.alc-detail-tab.e-btn::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: transparent;
+}
+
+.alc-detail-tab.e-btn:hover,
+.alc-detail-tab.e-btn.active {
+    color: var(--alc-primary) !important;
+}
+
+.alc-detail-tab.e-btn.active::after {
+    background: var(--alc-primary);
+}
+
+.alc-detail-tab-content {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+    background: #fbfcfe;
+}
+
+.alc-detail-tab-content::-webkit-scrollbar,
+.alc-review-main::-webkit-scrollbar,
+.alc-review-sidebar::-webkit-scrollbar {
+    width: 7px;
+}
+
+.alc-detail-tab-content::-webkit-scrollbar-thumb,
+.alc-review-main::-webkit-scrollbar-thumb,
+.alc-review-sidebar::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: #d0d5dd;
+}
+
+.alc-overview-grid {
+    display: grid;
+    grid-template-columns: minmax(250px, 0.9fr) minmax(360px, 1.4fr);
+    gap: 10px;
+}
+
+.alc-detail-card,
+.alc-side-card,
+.alc-review-card,
+.alc-review-side-card,
+.alc-review-hero {
+    border: 1px solid var(--alc-border);
+    border-radius: 11px;
+    background: #ffffff;
+    box-shadow: 0 4px 14px rgba(16, 24, 40, 0.025);
+}
+
+.alc-detail-card {
+    padding: 12px;
+}
+
+.alc-intelligence-card {
+    margin-top: 10px;
+}
+
+.alc-detail-card-title,
+.alc-side-card-title,
+.alc-review-side-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 11px;
+    color: var(--alc-primary);
+}
+
+.alc-detail-card-title strong,
+.alc-side-card-title strong,
+.alc-review-side-title strong {
+    color: var(--alc-text);
+    font-size: 10.2px;
+    font-weight: 900;
+}
+
+.alc-request-information,
+.alc-task-detail-grid,
+.alc-workflow-facts,
+.alc-task-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 12px;
+}
+
+.alc-request-information .wide,
+.alc-task-detail-grid .wide,
+.alc-task-summary .wide {
+    grid-column: 1 / -1;
+}
+
+.alc-request-information small,
+.alc-task-detail-grid small,
+.alc-workflow-facts small,
+.alc-intelligence-grid small,
+.alc-task-summary small,
+.alc-review-hero-facts small,
+.alc-review-task-grid small,
+.alc-review-workflow-list small,
+.alc-risk-summary small,
+.alc-justification-grid small {
+    display: block;
+    color: var(--alc-muted);
+    font-size: 7.4px;
+    font-weight: 850;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.alc-request-information strong,
+.alc-task-detail-grid strong,
+.alc-workflow-facts strong,
+.alc-intelligence-grid strong,
+.alc-task-summary strong,
+.alc-review-hero-facts strong,
+.alc-review-task-grid strong,
+.alc-review-workflow-list strong,
+.alc-risk-summary strong {
+    display: block;
+    margin-top: 4px;
+    color: var(--alc-text);
+    font-size: 9px;
+    line-height: 1.35;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.alc-request-information p,
+.alc-comments-panel p,
+.alc-justification-grid p {
+    margin: 4px 0 0;
+    color: var(--alc-body);
+    font-size: 8.8px;
+    line-height: 1.5;
+    font-weight: 600;
+}
+
+.alc-intelligence-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.alc-intelligence-grid > div,
+.alc-task-detail-grid > div,
+.alc-workflow-facts > div {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--alc-border);
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.alc-risk-text {
+    width: fit-content;
+    min-height: 22px;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    padding: 0 7px;
+    border-radius: 999px;
+}
+
+.alc-progress-block,
+.alc-review-progress-row {
+    margin-top: 12px;
+}
+
+.alc-progress-block > div:first-child,
+.alc-review-progress-row > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    margin-bottom: 5px;
+}
+
+.alc-progress-block span,
+.alc-review-progress-row span {
+    color: var(--alc-muted);
+    font-size: 8px;
+    font-weight: 750;
+}
+
+.alc-progress-block strong,
+.alc-review-progress-row strong {
+    color: var(--alc-text);
+    font-size: 8.5px;
+    font-weight: 850;
+}
+
+.alc-progress-wrapper {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 999px;
+}
+
+.alc-progress-wrapper .e-progressbar {
+    width: 100% !important;
+    border-radius: 999px !important;
+    overflow: hidden !important;
+}
+
+.alc-workflow-timeline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr) 36px minmax(0, 1fr);
+    align-items: start;
+    gap: 2px;
+    padding: 18px 8px 8px;
+}
+
+.alc-workflow-timeline > div {
+    text-align: center;
+}
+
+.alc-workflow-timeline > div > span {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    color: var(--alc-muted);
+    border: 1px solid var(--alc-border-strong);
+    background: #ffffff;
+    font-size: 8px;
+    font-weight: 900;
+}
+
+.alc-workflow-timeline > div.completed > span {
+    color: #ffffff;
+    border-color: var(--alc-green);
+    background: var(--alc-green);
+}
+
+.alc-workflow-timeline > div.active > span {
+    color: #ffffff;
+    border-color: var(--alc-primary);
+    background: var(--alc-primary);
+    box-shadow: 0 0 0 4px var(--alc-primary-soft);
+}
+
+.alc-workflow-timeline > div.rejected > span {
+    color: #ffffff;
+    border-color: var(--alc-red);
+    background: var(--alc-red);
+}
+
+.alc-workflow-timeline > div strong {
+    display: block;
+    color: var(--alc-text);
+    font-size: 7.8px;
+    font-weight: 850;
+}
+
+.alc-workflow-timeline > div small {
+    display: block;
+    margin-top: 3px;
+    color: var(--alc-muted);
+    font-size: 6.8px;
+    line-height: 1.3;
+    font-weight: 650;
+}
+
+.alc-workflow-timeline > i {
+    height: 1px;
+    margin-top: 13px;
+    background: var(--alc-border-strong);
+}
+
+.alc-large-allocation-map,
+.alc-review-allocation-map {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 100px minmax(0, 1fr);
+    align-items: center;
+    gap: 13px;
+}
+
+.alc-large-resource-card,
+.alc-review-resource-node {
+    min-height: 190px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+    border: 1px solid var(--alc-border);
+    border-radius: 12px;
+    text-align: center;
+    background: #ffffff;
+}
+
+.alc-large-resource-card.target,
+.alc-review-resource-node.target {
+    border-color: color-mix(in srgb, var(--alc-green) 28%, var(--alc-border));
+    background: var(--alc-green-soft);
+}
+
+.alc-large-resource-card.target.deactivate,
+.alc-review-resource-node.target.deactivate {
+    border-color: color-mix(in srgb, var(--alc-red) 28%, var(--alc-border));
+    background: var(--alc-red-soft);
+}
+
+.alc-large-resource-card > small,
+.alc-review-resource-node > small {
+    color: var(--alc-muted);
+    font-size: 7.8px;
+    font-weight: 900;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.alc-large-resource-card > span,
+.alc-review-resource-avatar {
+    width: 47px;
+    height: 47px;
+    display: grid;
+    place-items: center;
+    margin: 12px 0 9px;
+    border-radius: 50%;
+    color: var(--alc-blue);
+    background: var(--alc-blue-soft);
+}
+
+.alc-large-resource-card.target > span,
+.alc-review-resource-node.target .alc-review-resource-avatar {
+    color: var(--alc-green);
+    background: #ffffff;
+}
+
+.alc-large-resource-card.target.deactivate > span,
+.alc-review-resource-node.target.deactivate .alc-review-resource-avatar {
+    color: var(--alc-red);
+}
+
+.alc-large-resource-card strong,
+.alc-review-resource-node strong {
+    color: var(--alc-text);
+    font-size: 13px;
+    line-height: 1.25;
+    font-weight: 900;
+}
+
+.alc-large-resource-card em,
+.alc-review-resource-node > span {
+    margin-top: 4px;
+    color: var(--alc-muted);
+    font-size: 8.5px;
+    font-style: normal;
+    font-weight: 650;
+}
+
+.alc-large-resource-card b,
+.alc-review-resource-node em {
+    min-height: 23px;
+    display: inline-flex;
+    align-items: center;
+    margin-top: 9px;
+    padding: 0 9px;
+    border-radius: 999px;
+    color: var(--alc-body);
+    background: #f2f4f7;
+    font-size: 8px;
+    font-weight: 850;
+}
+
+.alc-large-resource-card p,
+.alc-review-resource-node b {
+    margin: 7px 0 0;
+    color: var(--alc-muted);
+    font-size: 8px;
+    font-weight: 700;
+}
+
+.alc-large-allocation-arrow,
+.alc-review-connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    color: var(--alc-primary);
+    text-align: center;
+}
+
+.alc-large-allocation-arrow.deactivate,
+.alc-review-connector.deactivate {
+    color: var(--alc-red);
+}
+
+.alc-large-allocation-arrow small,
+.alc-review-connector span {
+    color: var(--alc-muted);
+    font-size: 7.5px;
+    line-height: 1.3;
+    font-weight: 750;
+}
+
+.alc-comments-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.alc-comments-panel > div {
+    min-height: 110px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--alc-primary) 16%, var(--alc-border));
+    border-radius: 9px;
+    background: var(--alc-primary-faint);
+}
+
+.alc-comments-panel small {
+    color: var(--alc-primary);
+    font-size: 7.8px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.alc-action-sidebar {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px;
+    border-left: 1px solid var(--alc-border);
+    background: #fbfcfe;
+}
+
+.alc-side-card {
+    padding: 11px;
+    margin-bottom: 9px;
+}
+
+.alc-quick-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.alc-action-button.e-btn {
+    min-height: 48px !important;
+    display: grid !important;
+    grid-template-columns: 28px minmax(0, 1fr) 18px !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 7px 9px !important;
+    border-radius: 8px !important;
+    text-align: left !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+}
+
+.alc-action-button > span {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #ffffff;
+}
+
+.alc-action-button > div {
+    min-width: 0;
+}
+
+.alc-action-button strong {
+    display: block;
+    font-size: 8.8px;
+    font-weight: 900;
+}
+
+.alc-action-button small {
+    display: block;
+    margin-top: 2px;
+    font-size: 7.4px;
+    line-height: 1.3;
+    font-weight: 650;
+}
+
+.alc-action-button.approve.e-btn {
+    color: var(--alc-green) !important;
+    border: 1px solid color-mix(in srgb, var(--alc-green) 25%, var(--alc-border)) !important;
+    background: var(--alc-green-soft) !important;
+}
+
+.alc-action-button.approve > span {
+    background: var(--alc-green);
+}
+
+.alc-action-button.reject.e-btn {
+    color: var(--alc-red) !important;
+    border: 1px solid color-mix(in srgb, var(--alc-red) 25%, var(--alc-border)) !important;
+    background: var(--alc-red-soft) !important;
+}
+
+.alc-action-button.reject > span {
+    background: var(--alc-red);
+}
+
+.alc-action-button.review.e-btn {
+    color: var(--alc-orange) !important;
+    border: 1px solid color-mix(in srgb, var(--alc-orange) 25%, var(--alc-border)) !important;
+    background: var(--alc-orange-soft) !important;
+}
+
+.alc-action-button.review > span {
+    background: var(--alc-orange);
+}
+
+.alc-action-button.history.e-btn {
+    color: var(--alc-blue) !important;
+    border: 1px solid color-mix(in srgb, var(--alc-blue) 25%, var(--alc-border)) !important;
+    background: var(--alc-blue-soft) !important;
+}
+
+.alc-action-button.history > span {
+    background: var(--alc-blue);
+}
+
+.alc-quick-comment.e-input-group,
+.alc-quick-comment.e-control-wrapper,
+.alc-decision-comment.e-input-group,
+.alc-decision-comment.e-control-wrapper {
+    min-height: 70px !important;
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.alc-quick-comment textarea,
+.alc-decision-comment textarea {
+    min-height: 66px !important;
+    color: var(--alc-body) !important;
+    background: transparent !important;
+    font-size: 8.8px !important;
+    font-weight: 600 !important;
+}
+
+.alc-task-summary > div {
+    min-width: 0;
+}
+
+.alc-related-links {
+    display: flex;
+    flex-direction: column;
+}
+
+.alc-related-links button {
+    min-height: 34px;
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) 18px;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    border: none;
+    border-bottom: 1px solid var(--alc-border);
+    color: var(--alc-body);
+    background: transparent;
+    font-family: inherit;
+    font-size: 8.5px;
+    font-weight: 750;
+    text-align: left;
+    cursor: pointer;
+}
+
+.alc-related-links button:last-child {
+    border-bottom: none;
+}
+
+.alc-related-links button:hover {
+    color: var(--alc-primary);
+}
+
+.alc-related-links .mud-icon-root {
+    font-size: 14px !important;
+}
+
+.alc-sidebar-empty,
+.alc-details-empty {
+    height: 100%;
+    min-height: 350px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+}
+
+.alc-details-empty-icon {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-sidebar-empty > .mud-icon-root {
+    color: var(--alc-primary);
+    font-size: 36px !important;
+}
+
+.alc-sidebar-empty strong,
+.alc-details-empty strong,
+.alc-loading-state strong,
+.alc-empty-state strong {
+    margin-top: 13px;
+    color: var(--alc-text);
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.alc-sidebar-empty p,
+.alc-details-empty p,
+.alc-loading-state p,
+.alc-empty-state p {
+    max-width: 320px;
+    margin: 6px 0 0;
+    color: var(--alc-muted);
+    font-size: 9px;
+    line-height: 1.5;
+    font-weight: 600;
+}
+
+.alc-loading-state,
+.alc-empty-state {
+    height: 100%;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+}
+
+.alc-loading-state.compact,
+.alc-empty-state.compact {
+    min-height: 260px;
+}
+
+.alc-loading-orbit {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 2px solid var(--alc-primary-soft);
+    border-top-color: var(--alc-primary);
+    animation: alc-spin 0.8s linear infinite;
+}
+
+.alc-loading-orbit span {
+    display: none;
+}
+
+.alc-empty-icon {
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-empty-reset-button.e-btn {
+    height: 32px !important;
+    margin-top: 12px !important;
+    padding: 0 12px !important;
+    border: 1px solid color-mix(in srgb, var(--alc-primary) 30%, var(--alc-border)) !important;
+    border-radius: 8px !important;
+    color: var(--alc-primary) !important;
+    background: var(--alc-primary-faint) !important;
+    font-size: 8.5px !important;
+    font-weight: 850 !important;
+    text-transform: none !important;
+}
+
+    @@keyframes alc-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Filter dialog */
+
+.alc-filter-dialog.e-dialog,
+.alc-review-dialog.e-dialog {
+    overflow: hidden !important;
+    border: 1px solid var(--alc-border) !important;
+    color: var(--alc-text) !important;
+    background: #ffffff !important;
+    box-shadow: 0 28px 90px rgba(16, 24, 40, 0.22) !important;
+}
+
+.alc-filter-dialog.e-dialog {
+    border-radius: 16px !important;
+}
+
+.alc-filter-dialog .e-dlg-header-content,
+.alc-review-dialog .e-dlg-header-content {
+    display: none !important;
+}
+
+.alc-filter-dialog .e-dlg-content {
+    padding: 18px !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+}
+
+.alc-dialog-header-block {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 11px;
+    padding-bottom: 13px;
+    border-bottom: 1px solid var(--alc-border);
+}
+
+.alc-dialog-header-block > span {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-dialog-header-block small {
+    display: block;
+    color: var(--alc-primary);
+    font-size: 7.8px;
+    font-weight: 900;
+    letter-spacing: 0.09em;
+}
+
+.alc-dialog-header-block strong {
+    display: block;
+    margin-top: 3px;
+    color: var(--alc-text);
+    font-size: 14px;
+    font-weight: 900;
+}
+
+.alc-dialog-header-block p {
+    margin: 4px 0 0;
+    color: var(--alc-muted);
+    font-size: 9px;
+    line-height: 1.4;
+    font-weight: 600;
+}
+
+.alc-filter-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 16px 0;
+}
+
+.alc-filter-field.wide {
+    grid-column: 1 / -1;
+}
+
+.alc-filter-field label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--alc-body);
+    font-size: 8px;
+    font-weight: 850;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.alc-filter-dropdown.e-ddl,
+.alc-filter-dropdown.e-input-group,
+.alc-filter-dropdown.e-control-wrapper {
+    height: 38px !important;
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.alc-filter-dropdown input {
+    height: 36px !important;
+    color: var(--alc-body) !important;
+    background: transparent !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+}
+
+.alc-filter-dialog-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--alc-border);
+}
+
+.alc-filter-clear-button.e-btn,
+.alc-filter-apply-button.e-btn {
+    height: 35px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 0 13px !important;
+    border-radius: 8px !important;
+    font-size: 8.8px !important;
+    font-weight: 850 !important;
+    text-transform: none !important;
+}
+
+.alc-filter-clear-button.e-btn {
+    color: var(--alc-body) !important;
+    border: 1px solid var(--alc-border) !important;
+    background: #ffffff !important;
+}
+
+.alc-filter-apply-button.e-btn {
+    color: #ffffff !important;
+    border: 1px solid var(--alc-primary) !important;
+    background: var(--alc-primary) !important;
+}
+
+/* Review dialog */
+
+.alc-review-dialog.e-dialog {
+    border-radius: 18px !important;
+}
+
+.alc-review-dialog .e-dlg-content {
+    height: 100% !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: var(--alc-canvas) !important;
+}
+
+.alc-review-shell {
+    height: 100%;
+    display: grid;
+    grid-template-rows: 70px minmax(0, 1fr);
+}
+
+.alc-review-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 17px;
+    border-bottom: 1px solid var(--alc-border);
+    background: linear-gradient(135deg, #ffffff, var(--alc-primary-faint));
+}
+
+.alc-review-title {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.alc-review-title > .alc-request-type-icon {
+    width: 40px;
+    height: 40px;
+}
+
+.alc-review-title small {
+    display: block;
+    color: var(--alc-primary);
+    font-size: 7.8px;
+    font-weight: 900;
+    letter-spacing: 0.09em;
+}
+
+.alc-review-title h2 {
+    margin: 3px 0 2px;
+    color: var(--alc-text);
+    font-size: 17px;
+    line-height: 1;
+    font-weight: 900;
+}
+
+.alc-review-title p {
+    margin: 0;
+    color: var(--alc-muted);
+    font-size: 9px;
+    font-weight: 650;
+}
+
+.alc-review-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.alc-review-close-button.e-btn {
+    width: 31px !important;
+    height: 31px !important;
+    min-width: 31px !important;
+    display: grid !important;
+    place-items: center !important;
+    padding: 0 !important;
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 8px !important;
+    color: var(--alc-muted) !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.alc-review-body {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 11px;
+    padding: 11px;
+    overflow: hidden;
+}
+
+.alc-review-main,
+.alc-review-sidebar {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.alc-review-main {
+    padding-right: 2px;
+}
+
+.alc-review-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px;
+    margin-bottom: 10px;
+}
+
+.alc-review-hero > div:first-child {
+    min-width: 0;
+}
+
+.alc-review-hero > div:first-child > span {
+    color: var(--alc-primary);
+    font-size: 7.8px;
+    font-weight: 900;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+
+.alc-review-hero h3 {
+    margin: 5px 0 4px;
+    color: var(--alc-text);
+    font-size: 19px;
+    line-height: 1.12;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+}
+
+.alc-review-hero p {
+    max-width: 720px;
+    margin: 0;
+    color: var(--alc-muted);
+    font-size: 9.3px;
+    line-height: 1.5;
+    font-weight: 600;
+}
+
+.alc-review-hero-facts {
+    min-width: 290px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.alc-review-hero-facts > div,
+.alc-review-task-grid > div,
+.alc-review-workflow-list > div,
+.alc-risk-summary > div {
+    min-width: 0;
+    padding: 9px;
+    border: 1px solid var(--alc-border);
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.alc-review-card {
+    padding: 13px;
+    margin-bottom: 10px;
+}
+
+.alc-review-card-title {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.alc-review-card-title > span {
+    width: 25px;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    color: #ffffff;
+    background: var(--alc-primary);
+    font-size: 8.5px;
+    font-weight: 900;
+}
+
+.alc-review-card-title strong {
+    display: block;
+    color: var(--alc-text);
+    font-size: 10.5px;
+    font-weight: 900;
+}
+
+.alc-review-card-title small {
+    display: block;
+    margin-top: 2px;
+    color: var(--alc-muted);
+    font-size: 7.6px;
+    font-weight: 650;
+}
+
+.alc-review-task-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.alc-justification-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.alc-justification-grid > div {
+    min-height: 100px;
+    padding: 11px;
+    border: 1px solid color-mix(in srgb, var(--alc-primary) 16%, var(--alc-border));
+    border-radius: 9px;
+    background: var(--alc-primary-faint);
+}
+
+.alc-history-loading,
+.alc-history-empty {
+    min-height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    border: 1px dashed var(--alc-border-strong);
+    border-radius: 9px;
+    color: var(--alc-muted);
+    font-size: 8.8px;
+    font-weight: 650;
+    text-align: center;
+}
+
+.alc-history-loading > span {
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--alc-border);
+    border-top-color: var(--alc-primary);
+    border-radius: 50%;
+    animation: alc-spin 0.75s linear infinite;
+}
+
+.alc-history-grid-wrapper {
+    overflow: hidden;
+    border: 1px solid var(--alc-border);
+    border-radius: 9px;
+}
+
+.alc-history-grid.e-grid {
+    border: none !important;
+    background: #ffffff !important;
+}
+
+.alc-history-grid .e-headercell {
+    color: #ffffff !important;
+    background: var(--alc-primary) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    font-size: 8px !important;
+    font-weight: 850 !important;
+}
+
+.alc-history-grid .e-rowcell {
+    color: var(--alc-body) !important;
+    background: #ffffff !important;
+    border-color: var(--alc-border) !important;
+    font-size: 8.2px !important;
+}
+
+.alc-review-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.alc-review-side-card {
+    padding: 12px;
+}
+
+.alc-review-workflow-list,
+.alc-risk-summary {
+    display: grid;
+    gap: 7px;
+}
+
+.alc-risk-indicator {
+    display: grid !important;
+    grid-template-columns: 9px minmax(0, 1fr) !important;
+    align-items: center !important;
+    gap: 7px !important;
+}
+
+.alc-risk-indicator > span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.alc-risk-indicator.low > span {
+    background: var(--alc-green);
+}
+
+.alc-risk-indicator.medium > span {
+    background: var(--alc-orange);
+}
+
+.alc-risk-indicator.high > span {
+    background: var(--alc-red);
+}
+
+.alc-action-required,
+.alc-view-only-banner {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: start;
+    gap: 7px;
+    padding: 9px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+
+.alc-action-required {
+    color: var(--alc-primary);
+    background: var(--alc-primary-soft);
+}
+
+.alc-view-only-banner {
+    color: var(--alc-blue);
+    background: var(--alc-blue-soft);
+}
+
+.alc-action-required strong,
+.alc-view-only-banner strong {
+    display: block;
+    color: var(--alc-text);
+    font-size: 9px;
+    font-weight: 850;
+}
+
+.alc-action-required span,
+.alc-view-only-banner span {
+    display: block;
+    margin-top: 2px;
+    color: var(--alc-muted);
+    font-size: 7.8px;
+    line-height: 1.35;
+    font-weight: 650;
+}
+
+.alc-decision-card label {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--alc-body);
+    font-size: 7.8px;
+    font-weight: 850;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.alc-review-decision-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 8px;
+    margin-top: 9px;
+}
+
+.alc-review-reject-button.e-btn,
+.alc-review-approve-button.e-btn {
+    height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 0 10px !important;
+    border-radius: 8px !important;
+    font-size: 8.8px !important;
+    font-weight: 850 !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+}
+
+.alc-review-reject-button.e-btn {
+    color: var(--alc-red) !important;
+    border: 1px solid color-mix(in srgb, var(--alc-red) 50%, var(--alc-border)) !important;
+    background: #ffffff !important;
+}
+
+.alc-review-approve-button.e-btn {
+    color: #ffffff !important;
+    border: 1px solid var(--alc-primary) !important;
+    background: var(--alc-primary) !important;
+}
+
+/* Toast */
+
+.alc-toast.e-toast {
+    border-radius: 10px !important;
+    color: var(--alc-text) !important;
+    background: #ffffff !important;
+    box-shadow: 0 18px 46px rgba(16, 24, 40, 0.18) !important;
+}
+
+.alc-toast.e-toast .e-toast-title {
+    color: var(--alc-text) !important;
+    font-weight: 850 !important;
+}
+
+.alc-toast.e-toast .e-toast-content {
+    color: var(--alc-muted) !important;
+}
+   .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        text-align: left !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 700 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 50px !important;
+        min-height: 50px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-gridpager {
+        border-top: 1px solid #e5e7eb !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-pager {
+        padding: 0 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+    .e-grid .e-rowcell {
+        border-style: solid;
+        border-width: 1px 0 0;
+        display: table-cell;
+        font-size: 14px;
+        line-height: 22px;
+        padding: 8px 8px;
+        overflow: hidden;
+        vertical-align: middle;
+        white-space: nowrap;
+        width: auto;
+    }
+@@media (max-width: 1450px) {
+    .alc-header-controls {
+        min-width: 450px;
+    }
+
+    .alc-workspace {
+        grid-template-columns: minmax(260px, 27%) minmax(470px, 1fr) minmax(245px, 21%);
+    }
+}
+
+@@media (max-width: 1200px) {
+    .alc-command-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .alc-header-controls {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .alc-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .alc-workspace {
+        height: auto;
+        min-height: 900px;
+        grid-template-columns: 330px minmax(0, 1fr);
+    }
+
+    .alc-action-sidebar {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 9px;
+        border-top: 1px solid var(--alc-border);
+        border-left: none;
+    }
+
+    .alc-side-card {
+        margin-bottom: 0;
+    }
+}
+
+@@media (max-width: 900px) {
+    .alc-page {
+        padding: 10px;
+    }
+
+    .alc-header-controls {
+        grid-template-columns: 1fr;
+    }
+
+    .alc-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .alc-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .alc-queue-panel,
+    .alc-detail-workspace,
+    .alc-action-sidebar {
+        border: none;
+        border-bottom: 1px solid var(--alc-border);
+    }
+
+    .alc-queue-panel {
+        min-height: 620px;
+    }
+
+    .alc-action-sidebar {
+        grid-template-columns: 1fr;
+    }
+
+    .alc-overview-grid,
+    .alc-allocation-summary,
+    .alc-intelligence-grid,
+    .alc-large-allocation-map,
+    .alc-review-allocation-map,
+    .alc-review-task-grid,
+    .alc-justification-grid,
+    .alc-review-body {
+        grid-template-columns: 1fr;
+    }
+
+    .alc-selected-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .alc-selected-header-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .alc-review-body {
+        overflow-y: auto;
+    }
+
+    .alc-review-main,
+    .alc-review-sidebar {
+        overflow: visible;
+    }
+}
+
+@@media (min-width: 641px) {
+    .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+        padding-left: 9px !important;
+        padding-right: 0px !important;
+        padding-top: 1rem;
+    }
+}
+/* ============================================================
+   FINAL REVIEW DIALOG + SELECTED QUEUE CARD POLISH
+   Keep this block at the bottom of the style section.
+   ============================================================ */
+
+
+/* ------------------------------------------------------------
+   SHARED THEME VARIABLES FOR SYNCFUSION PORTAL DIALOGS
+
+   Syncfusion renders the dialog outside .alc-page, so the
+   variables must also exist directly on the dialog root.
+   ------------------------------------------------------------ */
+
+.e-dialog.alc-review-dialog,
+.e-dialog.alc-filter-dialog {
+    --alc-primary:
+        var(
+            --sh-table-bg-color,
+            var(
+                --env-primary-color,
+                var(--brand-primary-color, #7c3aed)
+            )
+        );
+
+    --alc-primary-dark:
+        color-mix(in srgb, var(--alc-primary) 82%, #111827);
+
+    --alc-primary-soft:
+        color-mix(in srgb, var(--alc-primary) 10%, #ffffff);
+
+    --alc-primary-faint:
+        color-mix(in srgb, var(--alc-primary) 5%, #ffffff);
+
+    --alc-text: #101828;
+    --alc-body: #344054;
+    --alc-muted: #667085;
+    --alc-subtle: #98a2b3;
+    --alc-border: #e4e7ec;
+    --alc-border-strong: #d0d5dd;
+    --alc-surface: #ffffff;
+    --alc-canvas: #f7f8fa;
+
+    --alc-blue: #1687f8;
+    --alc-blue-soft: #eaf4ff;
+
+    --alc-green: #12b76a;
+    --alc-green-soft: #ecfdf3;
+
+    --alc-orange: #f79009;
+    --alc-orange-soft: #fff7e8;
+
+    --alc-red: #f04438;
+    --alc-red-soft: #fff1f0;
+
+    font-family: Inter, "Segoe UI", system-ui, sans-serif !important;
+}
+
+
+.alc-queue-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.alc-queue-card.selected,
+.alc-queue-grid .e-row.e-selectionbackground .alc-queue-card {
+    border-color:
+        color-mix(
+            in srgb,
+            var(--alc-primary) 58%,
+            var(--alc-border)
+        ) !important;
+
+    background:none;
+
+    box-shadow:
+        0 12px 28px rgba(16, 24, 40, 0.08),
+        0 0 0 1px
+            color-mix(in srgb, var(--alc-primary) 8%, transparent),
+        inset 0 0 24px
+            color-mix(in srgb, var(--alc-primary) 3%, transparent) !important;
+
+    transform: translateY(-1px);
+}
+
+/* Strong professional environment-colored selection rail */
+.alc-queue-card.selected::before,
+.alc-queue-grid .e-row.e-selectionbackground .alc-queue-card::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    width: 4px;
+    border-radius: 0 999px 999px 0;
+    background:
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--alc-primary) 70%, #ffffff),
+            var(--alc-primary)
+        );
+    box-shadow:
+        4px 0 14px
+            color-mix(in srgb, var(--alc-primary) 24%, transparent);
+}
+
+/* Soft selected glow in the upper-right corner */
+.alc-queue-card.selected::after,
+.alc-queue-grid .e-row.e-selectionbackground .alc-queue-card::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: -42px;
+    right: -42px;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    background:
+        color-mix(in srgb, var(--alc-primary) 8%, transparent);
+    filter: blur(2px);
+}
+
+.alc-queue-card.selected .alc-request-type-icon,
+.alc-queue-grid
+    .e-row.e-selectionbackground
+    .alc-request-type-icon {
+    color: #ffffff !important;
+    background:
+        linear-gradient(
+            145deg,
+            color-mix(in srgb, var(--alc-primary) 70%, #ffffff),
+            var(--alc-primary)
+        ) !important;
+    box-shadow:
+        0 8px 18px
+            color-mix(in srgb, var(--alc-primary) 22%, transparent);
+}
+
+.alc-queue-card.selected .alc-queue-request-line > strong,
+.alc-queue-grid
+    .e-row.e-selectionbackground
+    .alc-queue-request-line > strong {
+    color: var(--alc-primary-dark);
+}
+
+.alc-queue-card.selected .alc-queue-card-tags span,
+.alc-queue-grid
+    .e-row.e-selectionbackground
+    .alc-queue-card-tags span {
+    color: var(--alc-primary-dark);
+    border:
+        1px solid
+        color-mix(in srgb, var(--alc-primary) 12%, var(--alc-border));
+    background:
+        color-mix(in srgb, var(--alc-primary) 7%, #ffffff);
+}
+
+/* Prevent Syncfusion from placing a grey background behind the card */
+.alc-queue-grid .e-row.e-selectionbackground,
+.alc-queue-grid .e-row.e-selectionbackground .e-rowcell,
+.alc-queue-grid .e-row.e-active,
+.alc-queue-grid .e-row.e-active .e-rowcell {
+    background: transparent !important;
+}
+
+
+/* ============================================================
+   PROFESSIONAL REVIEW DIALOG
+   ============================================================ */
+
+.e-dialog.alc-review-dialog {
+    max-width: 1380px !important;
+    overflow: hidden !important;
+    border:
+        1px solid
+        color-mix(in srgb, var(--alc-primary) 18%, var(--alc-border))
+        !important;
+    border-radius: 20px !important;
+    color: var(--alc-text) !important;
+    background: var(--alc-canvas) !important;
+
+    box-shadow:
+        0 34px 100px rgba(16, 24, 40, 0.26),
+        0 8px 28px rgba(16, 24, 40, 0.14),
+        0 0 0 1px rgba(255, 255, 255, 0.8) inset
+        !important;
+}
+
+.e-dialog.alc-review-dialog .e-dlg-header-content {
+    display: none !important;
+}
+
+.e-dialog.alc-review-dialog .e-dlg-content {
+    width: 100% !important;
+    height: 100% !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    color: var(--alc-text) !important;
+    background:
+        radial-gradient(
+            circle at 0% 0%,
+            var(--alc-primary-soft),
+            transparent 29%
+        ),
+        linear-gradient(
+            180deg,
+            #ffffff 0%,
+            var(--alc-canvas) 100%
+        ) !important;
+}
+
+
+/* Review shell */
+
+.e-dialog.alc-review-dialog .alc-review-shell {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-rows: 76px minmax(0, 1fr);
+    overflow: hidden;
+}
+
+
+/* Dialog header */
+
+.e-dialog.alc-review-dialog .alc-review-header {
+    position: relative;
+    z-index: 2;
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 0 20px;
+
+    border-bottom:
+        1px solid
+        color-mix(in srgb, var(--alc-primary) 13%, var(--alc-border));
+
+    background:
+        radial-gradient(
+            circle at 4% 20%,
+            color-mix(in srgb, var(--alc-primary) 14%, transparent),
+            transparent 26%
+        ),
+        linear-gradient(
+            135deg,
+            #ffffff 0%,
+            color-mix(in srgb, var(--alc-primary) 4%, #ffffff) 100%
+        ) !important;
+
+    box-shadow: 0 5px 16px rgba(16, 24, 40, 0.035);
+}
+
+.e-dialog.alc-review-dialog .alc-review-title {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-title
+    > .alc-request-type-icon {
+    width: 42px;
+    height: 42px;
+    color: #ffffff !important;
+    background:
+        linear-gradient(
+            145deg,
+            color-mix(in srgb, var(--alc-primary) 70%, #ffffff),
+            var(--alc-primary)
+        ) !important;
+
+    box-shadow:
+        0 10px 22px
+        color-mix(in srgb, var(--alc-primary) 22%, transparent);
+}
+
+.e-dialog.alc-review-dialog .alc-review-title small {
+    display: block;
+    color: var(--alc-primary);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+}
+
+.e-dialog.alc-review-dialog .alc-review-title h2 {
+    margin: 3px 0 2px;
+    color: var(--alc-text);
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+}
+
+.e-dialog.alc-review-dialog .alc-review-title p {
+    margin: 0;
+    color: var(--alc-muted);
+    font-size: 9px;
+    font-weight: 650;
+}
+
+.e-dialog.alc-review-dialog .alc-review-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.e-dialog.alc-review-dialog .alc-review-close-button.e-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    display: grid !important;
+    place-items: center !important;
+    padding: 0 !important;
+
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 9px !important;
+
+    color: var(--alc-muted) !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(16, 24, 40, 0.05) !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-close-button.e-btn:hover {
+    color: var(--alc-red) !important;
+    border-color:
+        color-mix(in srgb, var(--alc-red) 32%, var(--alc-border))
+        !important;
+    background: var(--alc-red-soft) !important;
+}
+
+
+/* Dialog main columns */
+
+.e-dialog.alc-review-dialog .alc-review-body {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 12px;
+    padding: 12px;
+    overflow: hidden;
+}
+
+.e-dialog.alc-review-dialog .alc-review-main,
+.e-dialog.alc-review-dialog .alc-review-sidebar {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
+.e-dialog.alc-review-dialog .alc-review-main {
+    padding-right: 3px;
+}
+
+.e-dialog.alc-review-dialog .alc-review-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+
+/* Premium scrollbars */
+
+.e-dialog.alc-review-dialog .alc-review-main::-webkit-scrollbar,
+.e-dialog.alc-review-dialog .alc-review-sidebar::-webkit-scrollbar {
+    width: 7px;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-main::-webkit-scrollbar-track,
+.e-dialog.alc-review-dialog
+    .alc-review-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-main::-webkit-scrollbar-thumb,
+.e-dialog.alc-review-dialog
+    .alc-review-sidebar::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background:
+        color-mix(in srgb, var(--alc-primary) 24%, var(--alc-border));
+}
+
+
+/* Hero section */
+
+.e-dialog.alc-review-dialog .alc-review-hero {
+    min-height: 104px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 16px;
+    margin-bottom: 11px;
+
+    border:
+        1px solid
+        color-mix(in srgb, var(--alc-primary) 14%, var(--alc-border));
+    border-radius: 13px;
+
+    background:
+        radial-gradient(
+            circle at 0% 0%,
+            color-mix(in srgb, var(--alc-primary) 10%, transparent),
+            transparent 36%
+        ),
+        #ffffff !important;
+
+    box-shadow: 0 5px 18px rgba(16, 24, 40, 0.04);
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-hero
+    > div:first-child
+    > span {
+    color: var(--alc-primary);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.e-dialog.alc-review-dialog .alc-review-hero h3 {
+    margin: 5px 0 4px;
+    color: var(--alc-text);
+    font-size: 20px;
+    line-height: 1.15;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+}
+
+.e-dialog.alc-review-dialog .alc-review-hero p {
+    max-width: 690px;
+    margin: 0;
+    color: var(--alc-muted);
+    font-size: 9.4px;
+    line-height: 1.5;
+    font-weight: 600;
+}
+
+.e-dialog.alc-review-dialog .alc-review-hero-facts {
+    min-width: 285px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.e-dialog.alc-review-dialog .alc-review-hero-facts > div {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--alc-border);
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.e-dialog.alc-review-dialog .alc-review-hero-facts small {
+    display: block;
+    color: var(--alc-muted);
+    font-size: 7.5px;
+    font-weight: 850;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.e-dialog.alc-review-dialog .alc-review-hero-facts strong {
+    display: block;
+    margin-top: 4px;
+    color: var(--alc-text);
+    font-size: 9px;
+    font-weight: 850;
+}
+
+
+/* Review cards */
+
+.e-dialog.alc-review-dialog .alc-review-card,
+.e-dialog.alc-review-dialog .alc-review-side-card {
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 13px !important;
+    background: #ffffff !important;
+    box-shadow: 0 5px 18px rgba(16, 24, 40, 0.035) !important;
+}
+
+.e-dialog.alc-review-dialog .alc-review-card {
+    padding: 14px;
+    margin-bottom: 11px;
+}
+
+.e-dialog.alc-review-dialog .alc-review-side-card {
+    padding: 13px;
+}
+
+.e-dialog.alc-review-dialog .alc-review-card-title {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 13px;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-card-title
+    > span {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+
+    color: #ffffff;
+    background:
+        linear-gradient(
+            145deg,
+            color-mix(in srgb, var(--alc-primary) 72%, #ffffff),
+            var(--alc-primary)
+        );
+
+    box-shadow:
+        0 6px 14px
+        color-mix(in srgb, var(--alc-primary) 18%, transparent);
+
+    font-size: 8.5px;
+    font-weight: 900;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-card-title strong,
+.e-dialog.alc-review-dialog
+    .alc-review-side-title strong {
+    color: var(--alc-text);
+    font-size: 10.5px;
+    font-weight: 900;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-card-title small {
+    display: block;
+    margin-top: 2px;
+    color: var(--alc-muted);
+    font-size: 7.7px;
+    font-weight: 650;
+}
+
+
+/* Allocation comparison */
+
+.e-dialog.alc-review-dialog .alc-review-allocation-map {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr)
+        92px
+        minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.e-dialog.alc-review-dialog .alc-review-resource-node {
+    min-height: 190px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+
+    border: 1px solid var(--alc-border);
+    border-radius: 12px;
+    background:
+        linear-gradient(180deg, #ffffff, #fbfcfe);
+    text-align: center;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-resource-node.target {
+    border-color:
+        color-mix(in srgb, var(--alc-green) 28%, var(--alc-border));
+    background:
+        linear-gradient(180deg, #ffffff, var(--alc-green-soft));
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-resource-node.target.deactivate {
+    border-color:
+        color-mix(in srgb, var(--alc-red) 28%, var(--alc-border));
+    background:
+        linear-gradient(180deg, #ffffff, var(--alc-red-soft));
+}
+
+.e-dialog.alc-review-dialog .alc-review-resource-avatar {
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    margin: 12px 0 9px;
+    border-radius: 50%;
+    color: var(--alc-blue);
+    background: var(--alc-blue-soft);
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-resource-node.target
+    .alc-review-resource-avatar {
+    color: var(--alc-green);
+    background: #ffffff;
+    box-shadow: 0 6px 16px rgba(18, 183, 106, 0.12);
+}
+
+.e-dialog.alc-review-dialog .alc-review-resource-node > strong {
+    color: var(--alc-text);
+    font-size: 13px;
+    line-height: 1.25;
+    font-weight: 900;
+}
+
+.e-dialog.alc-review-dialog .alc-review-resource-node > span {
+    margin-top: 4px;
+    color: var(--alc-muted);
+    font-size: 8.5px;
+    font-weight: 650;
+}
+
+.e-dialog.alc-review-dialog .alc-review-resource-node > em {
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    margin-top: 9px;
+    padding: 0 9px;
+    border-radius: 999px;
+    color: var(--alc-body);
+    background: #f2f4f7;
+    font-size: 8px;
+    font-style: normal;
+    font-weight: 850;
+}
+
+.e-dialog.alc-review-dialog .alc-review-resource-node > b {
+    margin-top: 7px;
+    color: var(--alc-muted);
+    font-size: 8px;
+    font-weight: 700;
+}
+
+.e-dialog.alc-review-dialog .alc-review-connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    color: var(--alc-primary);
+    text-align: center;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-connector.deactivate {
+    color: var(--alc-red);
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-connector
+    .mud-icon-root {
+    font-size: 27px !important;
+}
+
+.e-dialog.alc-review-dialog .alc-review-connector span {
+    color: var(--alc-muted);
+    font-size: 7.5px;
+    line-height: 1.35;
+    font-weight: 750;
+}
+
+
+/* Task snapshot and justification */
+
+.e-dialog.alc-review-dialog .alc-review-task-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-task-grid
+    > div,
+.e-dialog.alc-review-dialog
+    .alc-review-workflow-list
+    > div,
+.e-dialog.alc-review-dialog
+    .alc-risk-summary
+    > div {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--alc-border);
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-task-grid small,
+.e-dialog.alc-review-dialog
+    .alc-review-workflow-list small,
+.e-dialog.alc-review-dialog
+    .alc-risk-summary small,
+.e-dialog.alc-review-dialog
+    .alc-justification-grid small {
+    display: block;
+    color: var(--alc-muted);
+    font-size: 7.6px !important;
+    font-weight: 850;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-task-grid strong,
+.e-dialog.alc-review-dialog
+    .alc-review-workflow-list strong,
+.e-dialog.alc-review-dialog
+    .alc-risk-summary strong {
+    display: block;
+    margin-top: 4px;
+    color: var(--alc-text);
+    font-size: 9px;
+    line-height: 1.35;
+    font-weight: 800;
+}
+
+.e-dialog.alc-review-dialog .alc-justification-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-justification-grid
+    > div {
+    min-height: 104px;
+    padding: 12px;
+    border:
+        1px solid
+        color-mix(in srgb, var(--alc-primary) 16%, var(--alc-border));
+    border-radius: 10px;
+    background: var(--alc-primary-faint);
+}
+
+.e-dialog.alc-review-dialog
+    .alc-justification-grid p {
+    margin: 5px 0 0;
+    color: var(--alc-body);
+    font-size: 9px;
+    line-height: 1.5;
+    font-weight: 600;
+}
+
+
+/* Sidebar */
+
+.e-dialog.alc-review-dialog .alc-review-side-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 11px;
+    color: var(--alc-primary);
+}
+
+.e-dialog.alc-review-dialog .alc-review-workflow-list,
+.e-dialog.alc-review-dialog .alc-risk-summary {
+    display: grid;
+    gap: 7px;
+}
+
+.e-dialog.alc-review-dialog .alc-action-required,
+.e-dialog.alc-review-dialog .alc-view-only-banner {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 9px;
+}
+
+.e-dialog.alc-review-dialog .alc-action-required {
+    color: var(--alc-primary);
+    border:
+        1px solid
+        color-mix(in srgb, var(--alc-primary) 16%, var(--alc-border));
+    background: var(--alc-primary-soft);
+}
+
+.e-dialog.alc-review-dialog .alc-view-only-banner {
+    color: var(--alc-blue);
+    border:
+        1px solid
+        color-mix(in srgb, var(--alc-blue) 18%, var(--alc-border));
+    background: var(--alc-blue-soft);
+}
+
+.e-dialog.alc-review-dialog
+    .alc-action-required strong,
+.e-dialog.alc-review-dialog
+    .alc-view-only-banner strong {
+    display: block;
+    color: var(--alc-text);
+    font-size: 9px;
+    font-weight: 850;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-action-required span,
+.e-dialog.alc-review-dialog
+    .alc-view-only-banner span {
+    display: block;
+    margin-top: 2px;
+    color: var(--alc-muted);
+    font-size: 7.8px;
+    line-height: 1.35;
+    font-weight: 650;
+}
+
+
+/* Decision comment */
+
+.e-dialog.alc-review-dialog .alc-decision-card label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--alc-body);
+    font-size: 7.8px;
+    font-weight: 850;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-decision-comment.e-input-group,
+.e-dialog.alc-review-dialog
+    .alc-decision-comment.e-control-wrapper {
+    min-height: 88px !important;
+    overflow: hidden !important;
+    border: 1px solid var(--alc-border) !important;
+    border-radius: 9px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-decision-comment.e-input-group:focus-within,
+.e-dialog.alc-review-dialog
+    .alc-decision-comment.e-control-wrapper:focus-within {
+    border-color:
+        color-mix(in srgb, var(--alc-primary) 55%, var(--alc-border))
+        !important;
+
+    box-shadow:
+        0 0 0 3px
+        color-mix(in srgb, var(--alc-primary) 9%, transparent)
+        !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-decision-comment textarea {
+    min-height: 84px !important;
+    padding: 10px !important;
+    color: var(--alc-body) !important;
+    background: transparent !important;
+    font-size: 8.8px !important;
+    font-weight: 600 !important;
+}
+
+
+/* Approval buttons */
+
+.e-dialog.alc-review-dialog
+    .alc-review-decision-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1.18fr;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-reject-button.e-btn,
+.e-dialog.alc-review-dialog
+    .alc-review-approve-button.e-btn {
+    height: 38px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 0 11px !important;
+    border-radius: 9px !important;
+    font-size: 8.8px !important;
+    font-weight: 850 !important;
+    text-transform: none !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-reject-button.e-btn {
+    color: var(--alc-red) !important;
+    border:
+        1px solid
+        color-mix(in srgb, var(--alc-red) 48%, var(--alc-border))
+        !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-reject-button.e-btn:hover {
+    background: var(--alc-red-soft) !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-review-approve-button.e-btn {
+    color: #ffffff !important;
+    border: 1px solid var(--alc-primary) !important;
+    background:
+        linear-gradient(
+            135deg,
+            var(--alc-primary-dark),
+            var(--alc-primary)
+        ) !important;
+
+    box-shadow:
+        0 8px 18px
+        color-mix(in srgb, var(--alc-primary) 22%, transparent)
+        !important;
+}
+
+
+/* History grid */
+
+.e-dialog.alc-review-dialog .alc-history-grid-wrapper {
+    overflow: hidden;
+    border: 1px solid var(--alc-border);
+    border-radius: 10px;
+}
+
+.e-dialog.alc-review-dialog .alc-history-grid.e-grid {
+    border: none !important;
+    background: #ffffff !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-history-grid
+    .e-headercell {
+    color: #ffffff !important;
+    background: var(--alc-primary) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    font-size: 8px !important;
+    font-weight: 850 !important;
+}
+
+.e-dialog.alc-review-dialog
+    .alc-history-grid
+    .e-rowcell {
+    color: var(--alc-body) !important;
+    background: #ffffff !important;
+    border-color: var(--alc-border) !important;
+    font-size: 8.2px !important;
+}
+
+
+/* Responsive review dialog */
+
+    @@media (max-width: 1100px) {
+    .e-dialog.alc-review-dialog {
+        width: calc(100vw - 38px) !important;
+    }
+
+    .e-dialog.alc-review-dialog .alc-review-body {
+        grid-template-columns: minmax(0, 1fr) 285px;
+    }
+
+    .e-dialog.alc-review-dialog .alc-review-hero {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .e-dialog.alc-review-dialog .alc-review-hero-facts {
+        width: 100%;
+        min-width: 0;
+    }
+}
+</style>

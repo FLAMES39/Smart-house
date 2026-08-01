@@ -1,0 +1,152 @@
+﻿@using SmartHouse.Pages.Projectinitialization.Resources.Components
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@using Syncfusion.Blazor.Popups
+@inject NavigationManager NavigationManager
+@inject IResourceOnboardingService ResourceOnboardingService
+@inject ILogger<ResourceOnboardingGate> Logger
+
+@if (_showOnboarding)
+{
+    <SfDialog Width="55vw"
+              Height="92vh"
+              IsModal="true"
+              ShowCloseIcon="false"
+              @bind-Visible="_showOnboarding"
+              CssClass="resource-self-onboarding-host">
+
+        <DialogTemplates>
+            <Content>
+                <ResourceSelfOnboardingDialog OnCompleted="HandleCompletedAsync" />
+            </Content>
+        </DialogTemplates>
+    </SfDialog>
+}
+
+@code {
+    private bool _showOnboarding;
+    private bool _checked;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _checked)
+            return;
+
+        _checked = true;
+
+        try
+        {
+            var profile =
+                await ResourceOnboardingService
+                    .GetCurrentUserProfileAsync();
+
+            if (profile?.ResourceId is null ||
+                profile.ResourceId.Value <= 0)
+            {
+                _showOnboarding = false;
+                return;
+            }
+
+            var resourceId = profile.ResourceId.Value;
+
+            var completed =
+                await ResourceOnboardingService
+                    .IsOnboardingCompletedAsync(resourceId);
+
+            /*
+             * Approved or active users must be allowed
+             * to continue to the page they requested.
+             */
+            if (completed)
+            {
+                _showOnboarding = false;
+
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+
+            var pendingApproval =
+                await ResourceOnboardingService
+                    .HasPendingApprovalAsync(resourceId);
+
+            var pendingOnboarding =
+                await ResourceOnboardingService
+                    .GetPendingOnboardingAsync(resourceId);
+
+            /*
+             * The user has already submitted onboarding
+             * and is waiting for approval.
+             */
+            if (pendingApproval ||
+                pendingOnboarding is not null)
+            {
+                _showOnboarding = false;
+
+                if (!IsResourceProfilePage())
+                {
+                    NavigationManager.NavigateTo(
+                        "/resource/profile",
+                        forceLoad: false);
+                }
+
+                return;
+            }
+
+            /*
+             * The user has not completed or submitted
+             * onboarding. Display the onboarding dialog.
+             */
+            _showOnboarding = true;
+
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _showOnboarding = false;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Logger.LogInformation(
+                ex,
+                "Resource onboarding gate skipped for current user.");
+
+            _showOnboarding = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Resource onboarding gate failed.");
+
+            _showOnboarding = false;
+        }
+    }
+
+    private bool IsResourceProfilePage()
+    {
+        var currentUri = new Uri(NavigationManager.Uri);
+
+        return string.Equals(
+            currentUri.AbsolutePath.TrimEnd('/'),
+            "/resource/profile",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private Task HandleCompletedAsync()
+    {
+        _showOnboarding = false;
+
+        NavigationManager.NavigateTo(
+            "/resource/profile",
+            forceLoad: false);
+
+        return Task.CompletedTask;
+    }
+
+    // private Task HandleCompletedAsync()
+    // {
+    //     _showOnboarding = false;
+    //     StateHasChanged();
+    //     return Task.CompletedTask;
+    // }
+
+}

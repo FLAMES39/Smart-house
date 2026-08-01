@@ -69,5 +69,7 @@ namespace SmartHouse.Pages.Projectinitialization.Resources
         [Required(ErrorMessage = "Please enter Notes")]
         [Display(Name = "Notes")]
         public String Notes { get; set; }
+        [Display(Name = "Parent Resource")]
+        public int? ParentResourceId { get; set; }
     }
 }

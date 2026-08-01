@@ -1,0 +1,1602 @@
+﻿@page "/resource/lifecycle-requests"
+
+@using MudBlazor
+@using SmartHouse.Modules.Security.Authorization.Rights.Interface
+@using SmartHouse.Modules.Security.Authorization.Rights.Models
+@using SmartHouse.Modules.Security.Identity.Claims
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using Microsoft.AspNetCore.Components.Rendering
+@inject IResourceLifecycleWorkflowService LifecycleService
+@inject ICurrentUserService CurrentUserService
+@inject IOnlineUserActionRightsService RightsService
+@using Microsoft.AspNetCore.Components.Web
+<div class="resource-lifecycle-page">
+    <MudTabs Rounded="true" Elevation="0" Class="lifecycle-tabs">
+
+        <MudTabPanel Icon="@Icons.Material.Filled.SwapHoriz">
+            <TabContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Size="Size.Small" />
+                    <MudText Typo="Typo.body1">Transfer</MudText>
+                    <MudBadge Content="@_transferRequests.Count" Color="Color.Primary" Bordered="true" />
+                </MudStack>
+            </TabContent>
+
+            <ChildContent>
+                <div class="lifecycle-toolbar">
+                    <SfTextBox Placeholder="Search transfer requests..."
+                               CssClass="lifecycle-search"
+                               Value="@_searchText"
+                               Input="OnSearchInput">
+                    </SfTextBox>
+
+                    <button type="button" class="lifecycle-refresh-button" @onclick="LoadDataAsync">
+                        Refresh
+                    </button>
+                </div>
+                 <div class="resource-review-grid">
+                <SfGrid TValue="ResourceLifecycleRequestListItem"
+                        DataSource="@_filteredTransferRequests"
+                        AllowPaging="true"
+                        AllowSorting="true"
+                        Width="100%"
+                        Height="602px">
+                    <GridPageSettings PageSize="10"></GridPageSettings>
+
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.RequestNo)" HeaderText="Request No" Width="120" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.ResourceId)" HeaderText="Resource ID" Width="100" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.ResourceName)" HeaderText="Resource Name" Width="190" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.OldParentName)" HeaderText="Old Parent" Width="160" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.NewParentName)" HeaderText="New Parent" Width="160" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.OldProjectCode)" HeaderText="Old Project" Width="100" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.NewProjectCode)" HeaderText="New Project" Width="100" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.RequestedByName)" HeaderText="Requested By" Width="160" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.Status)" HeaderText="Status" Width="100" />
+
+                            @* <GridColumn HeaderText="Action" Width="150" TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var row = context as ResourceLifecycleRequestListItem;
+                                    }
+
+                                    @if (row is not null)
+                                    {
+                                        <div class="lifecycle-action-cell">
+                                            <MudMenu Dense="true"
+                                                     Icon="@Icons.Material.Filled.MoreVert"
+                                                     AnchorOrigin="Origin.BottomCenter"
+                                                     TransformOrigin="Origin.TopCenter"
+                                                     Class="approval-action-menu">
+
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Visibility"
+                                                             OnClick="@(() => OpenReviewDialog(row, false))">
+                                                    View Request
+                                                </MudMenuItem>
+
+                                                @if (row.CanApproveCurrentUser && row.IsPending)
+                                                {
+                                                    <MudDivider />
+
+                                                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel"
+                                                                 OnClick="@(() => OpenReviewDialog(row, true))">
+                                                        Review Approval
+                                                    </MudMenuItem>
+                                                }
+                                            </MudMenu>
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn> *@
+                        </GridColumns>
+                </SfGrid>
+                </div>
+
+            </ChildContent>
+        </MudTabPanel>
+
+        <MudTabPanel Icon="@Icons.Material.Filled.PersonOff">
+            <TabContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.PersonOff" Size="Size.Small" />
+                    <MudText Typo="Typo.body1">Deactivate</MudText>
+                    <MudBadge Content="@_offboardingRequests.Count" Color="Color.Warning" Bordered="true" />
+                </MudStack>
+            </TabContent>
+
+            <ChildContent>
+                <div class="lifecycle-toolbar">
+                    <SfTextBox Placeholder="Search offboarding requests..."
+                               CssClass="lifecycle-search"
+                               Value="@_searchText"
+                               Input="OnSearchInput">
+                    </SfTextBox>
+
+                    <button type="button" class="lifecycle-refresh-button" @onclick="LoadDataAsync">
+                        Refresh
+                    </button>
+                </div>
+                 <div class="resource-review-grid">
+                <SfGrid TValue="ResourceLifecycleRequestListItem"
+                        DataSource="@_filteredOffboardingRequests"
+                        AllowPaging="true"
+                        AllowSorting="true"
+                        Width="100%"
+                        Height="560px">
+                    <GridPageSettings PageSize="10"></GridPageSettings>
+
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.RequestNo)" HeaderText="Request No" Width="120" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.ResourceId)" HeaderText="Resource ID" Width="100" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.ResourceName)" HeaderText="Resource Name" Width="220" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.RequestedByName)" HeaderText="Requested By" Width="170" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.DeactivateLogin)" HeaderText="Deactivate Login" Width="130" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.Status)" HeaderText="Status" Width="110" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.WorkflowCode)" HeaderText="Workflow" Width="110" />
+
+                            @* <GridColumn HeaderText="Action" Width="150" TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var row = context as ResourceLifecycleRequestListItem;
+                                    }
+
+                                    @if (row is not null)
+                                    {
+                                        <div class="lifecycle-action-cell">
+                                            <MudMenu Dense="true"
+                                                     Icon="@Icons.Material.Filled.MoreVert"
+                                                     AnchorOrigin="Origin.BottomCenter"
+                                                     TransformOrigin="Origin.TopCenter"
+                                                     Class="approval-action-menu">
+
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Visibility"
+                                                             OnClick="@(() => OpenReviewDialog(row, false))">
+                                                    View Request
+                                                </MudMenuItem>
+
+                                                @if (row.CanApproveCurrentUser && row.IsPending)
+                                                {
+                                                    <MudDivider />
+
+                                                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel"
+                                                                 OnClick="@(() => OpenReviewDialog(row, true))">
+                                                        Review Approval
+                                                    </MudMenuItem>
+                                                }
+                                            </MudMenu>
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn> *@
+                        </GridColumns>
+                </SfGrid>
+                </div>
+
+            </ChildContent>
+        </MudTabPanel>
+
+        <MudTabPanel Icon="@Icons.Material.Filled.PendingActions">
+            <TabContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.PendingActions" Size="Size.Small" />
+                    <MudText Typo="Typo.body1">Pending</MudText>
+                    <MudBadge Content="@_pendingRequests.Count" Color="Color.Error" Bordered="true" />
+                </MudStack>
+            </TabContent>
+
+            <ChildContent>
+                <div class="lifecycle-toolbar">
+                    <SfTextBox Placeholder="Search pending approvals..."
+                               CssClass="lifecycle-search"
+                               Value="@_searchText"
+                               Input="OnSearchInput">
+                    </SfTextBox>
+
+                    <button type="button" class="lifecycle-refresh-button" @onclick="LoadDataAsync">
+                        Refresh
+                    </button>
+                </div>
+                 <div class="resource-review-grid">
+                <SfGrid TValue="ResourceLifecycleRequestListItem"
+                        DataSource="@_filteredPendingRequests"
+                        AllowPaging="true"
+                        AllowSorting="true"
+                        Width="100%"
+                        Height="560px">
+                    <GridPageSettings PageSize="10"></GridPageSettings>
+
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.RequestTypeText)" HeaderText="Type" Width="120" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.RequestNo)" HeaderText="Request No" Width="120" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.ResourceId)" HeaderText="Resource ID" Width="100" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.ResourceName)" HeaderText="Resource Name" Width="220" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.RequestedByName)" HeaderText="Requested By" Width="160" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.WorkflowCode)" HeaderText="Workflow" Width="110" />
+                        <GridColumn Field="@nameof(ResourceLifecycleRequestListItem.CurrentRoleCode)" HeaderText="Role" Width="90" />
+
+                            <GridColumn HeaderText="Action" Width="150" TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var row = context as ResourceLifecycleRequestListItem;
+                                    }
+
+                                    @if (row is not null)
+                                    {
+                                        <div class="lifecycle-action-cell">
+                                            <MudMenu Dense="true"
+                                                     Icon="@Icons.Material.Filled.MoreVert"
+                                                     AnchorOrigin="Origin.BottomLeft"
+                                                     TransformOrigin="Origin.BottomCenter"
+                                                     Class="approval-action-menu">
+
+                                                <MudMenuItem Icon="@Icons.Material.Filled.Visibility"
+                                                             OnClick="@(() => OpenReviewDialog(row, false))">
+                                                    View Request
+                                                </MudMenuItem>
+
+                                                @if (row.CanApproveCurrentUser && row.IsPending)
+                                                {
+                                                    <MudDivider />
+
+                                                    <MudMenuItem Icon="@Icons.Material.Filled.Gavel"
+                                                                 OnClick="@(() => OpenReviewDialog(row, true))">
+                                                        Review Approval
+                                                    </MudMenuItem>
+                                                }
+                                            </MudMenu>
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn>
+                        </GridColumns>
+                </SfGrid>
+                </div>
+
+            </ChildContent>
+        </MudTabPanel>
+
+        <MudTabPanel Icon="@Icons.Material.Filled.History">
+            <TabContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
+                    <MudText Typo="Typo.body1">History</MudText>
+                    <MudBadge Content="@_history.Count" Color="Color.Info" Bordered="true" />
+                </MudStack>
+            </TabContent>
+
+            <ChildContent>
+                <div class="lifecycle-toolbar">
+                    <SfTextBox Placeholder="Search history..."
+                               CssClass="lifecycle-search"
+                               Value="@_searchText"
+                               Input="OnSearchInput">
+                    </SfTextBox>
+
+                    <button type="button" class="lifecycle-refresh-button" @onclick="LoadDataAsync">
+                        Refresh
+                    </button>
+                </div>
+                 <div class="resource-review-grid">
+                <SfGrid TValue="ResourceLifecycleHistoryListItem"
+                        DataSource="@_filteredHistory"
+                        AllowPaging="true"
+                        AllowSorting="true"
+                        Width="100%"
+                        Height="560px">
+                    <GridPageSettings PageSize="10"></GridPageSettings>
+
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceLifecycleHistoryListItem.RequestTypeText)" HeaderText="Type" Width="120" />
+                        <GridColumn Field="@nameof(ResourceLifecycleHistoryListItem.ReferenceNo)" HeaderText="Reference No" Width="130" />
+                        <GridColumn Field="@nameof(ResourceLifecycleHistoryListItem.RequestNo)" HeaderText="Request No" Width="130" />
+                        <GridColumn Field="@nameof(ResourceLifecycleHistoryListItem.ResourceId)" HeaderText="Resource ID" Width="100" />
+                        <GridColumn Field="@nameof(ResourceLifecycleHistoryListItem.ResourceName)" HeaderText="Resource Name" Width="220" />
+                        <GridColumn Field="@nameof(ResourceLifecycleHistoryListItem.ActionByName)" HeaderText="Action By" Width="160" />
+                        <GridColumn Field="@nameof(ResourceLifecycleHistoryListItem.ActionAtUtc)" HeaderText="Action Date" Width="150" Format="yyyy-MM-dd HH:mm" />
+                    </GridColumns>
+                </SfGrid>
+                </div>
+
+            </ChildContent>
+        </MudTabPanel>
+
+    </MudTabs>
+</div>
+
+<SfDialog @bind-Visible="_showReviewDialog"
+          IsModal="true"
+          Width="980px"
+          Height="84vh"
+          ShowCloseIcon="false"
+          CssClass="lifecycle-review-dialog premium-lifecycle-review-dialog"
+          AllowDragging="true">
+
+    <DialogEvents OnClose="@CloseReviewDialog"></DialogEvents>
+
+    @if (_selectedRequest is not null)
+    {
+        <div class="approval-review-shell">
+            <div class="@GetReviewHeroClass()">
+                <div class="review-hero-left">
+                    <div class="review-hero-icon">
+                        <MudIcon Icon="@GetSelectedRequestIcon()" Size="Size.Medium" />
+                    </div>
+
+                    <div>
+                        <div class="review-hero-title">@_reviewDialogTitle</div>
+                        <div class="review-hero-subtitle">
+                            Review request details, workflow status and approval decision.
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="review-close-button" @onclick="CloseReviewDialog">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            <div class="approval-review-content">
+                <div class="review-status-strip">
+                    <div class="review-status-card">
+                        <span>Request No</span>
+                        <strong>@_selectedRequest.RequestNo</strong>
+                    </div>
+
+                    <div class="review-status-card">
+                        <span>Request Type</span>
+                        <strong>@_selectedRequest.RequestTypeText</strong>
+                    </div>
+
+                    <div class="review-status-card">
+                        <span>Status</span>
+                        <strong class="@GetStatusTextClass(_selectedRequest.Status)">
+                            @_selectedRequest.Status
+                        </strong>
+                    </div>
+
+                    <div class="review-status-card">
+                        <span>Workflow</span>
+                        <strong>@_selectedRequest.WorkflowCode</strong>
+                    </div>
+                </div>
+
+                <div class="review-main-layout">
+                    <div class="review-left-panel">
+                        <div class="review-section-card">
+                            <div class="review-section-header">
+                                <div>
+                                    <h4>Resource Information</h4>
+                                    <p>Basic request and resource details.</p>
+                                </div>
+
+                                <span class="@GetStatusBadgeClass(_selectedRequest.Status)">
+                                    @_selectedRequest.Status
+                                </span>
+                            </div>
+
+                            <div class="review-detail-grid">
+                                <div class="review-detail-item">
+                                    <span>Resource</span>
+                                    <strong>@_selectedRequest.ResourceName</strong>
+                                </div>
+
+                                <div class="review-detail-item">
+                                    <span>Resource ID</span>
+                                    <strong>@_selectedRequest.ResourceId</strong>
+                                </div>
+
+                                <div class="review-detail-item">
+                                    <span>Requested By</span>
+                                    <strong>@_selectedRequest.RequestedByName</strong>
+                                </div>
+
+                                <div class="review-detail-item">
+                                    <span>Request Date</span>
+                                    <strong>@FormatDate(_selectedRequest.RequestedAtUtc)</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (_selectedRequest.RequestType == ResourceLifecycleRequestType.Transfer)
+                        {
+                            <div class="review-section-card">
+                                <div class="review-section-header">
+                                    <div>
+                                        <h4>Transfer Movement</h4>
+                                        <p>Shows the old and new parent/project information.</p>
+                                    </div>
+                                </div>
+
+                                <div class="movement-grid">
+                                    <div class="movement-box old">
+                                        <span>Current Parent</span>
+                                        <strong>@DisplayText(_selectedRequest.OldParentName)</strong>
+                                    </div>
+
+                                    <div class="movement-arrow">
+                                        <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                                    </div>
+
+                                    <div class="movement-box new">
+                                        <span>New Parent</span>
+                                        <strong>@DisplayText(_selectedRequest.NewParentName)</strong>
+                                    </div>
+
+                                    <div class="movement-box old">
+                                        <span>Current Project</span>
+                                        <strong>@DisplayText(_selectedRequest.OldProjectCode)</strong>
+                                    </div>
+
+                                    <div class="movement-arrow">
+                                        <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+                                    </div>
+
+                                    <div class="movement-box new">
+                                        <span>New Project</span>
+                                        <strong>@DisplayText(_selectedRequest.NewProjectCode)</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="review-section-card danger-soft">
+                                <div class="review-section-header">
+                                    <div>
+                                        <h4>Offboarding Impact</h4>
+                                        <p>Shows what will happen after final approval.</p>
+                                    </div>
+                                </div>
+
+                                <div class="impact-review-list">
+                                    <div class="impact-review-item">
+                                        <MudIcon Icon="@Icons.Material.Filled.NoAccounts" Size="Size.Small" />
+                                        <div>
+                                            <strong>Deactivate Login</strong>
+                                            <span>@(_selectedRequest.DeactivateLogin ? "Login access will be revoked." : "Login access will remain active.")</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="impact-review-item">
+                                        <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
+                                        <div>
+                                            <strong>History Preserved</strong>
+                                            <span>Past resource records and activity will remain available.</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="impact-review-item">
+                                        <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" />
+                                        <div>
+                                            <strong>Approval Required</strong>
+                                            <span>Changes only apply after workflow approval is completed.</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="review-section-card">
+                            <div class="review-section-header">
+                                <div>
+                                    <h4>Reason and Remarks</h4>
+                                    <p>Submitted explanation for this request.</p>
+                                </div>
+                            </div>
+
+                            <div class="review-text-block">
+                                <span>Reason</span>
+                                <p>@DisplayText(_selectedRequest.Reason)</p>
+                            </div>
+
+                            <div class="review-text-block">
+                                <span>Remarks</span>
+                                <p>@DisplayText(_selectedRequest.Remarks)</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="review-right-panel">
+                        <div class="review-section-card approval-decision-card">
+                            <div class="review-section-header">
+                                <div>
+                                    <h4>Approval Decision</h4>
+                                    <p>Use this section to approve or reject the request.</p>
+                                </div>
+                            </div>
+
+                            @if (CanActOnSelectedRequest())
+                            {
+                                <div class="approval-mode-banner">
+                                    <MudIcon Icon="@Icons.Material.Filled.Gavel" Size="Size.Small" />
+                                    <div>
+                                        <strong>Action required</strong>
+                                        <span>This request is waiting for your approval.</span>
+                                    </div>
+                                </div>
+
+                                <div class="approval-comment-box">
+                                    <label>Approval Comment</label>
+                                    <SfTextBox @bind-Value="_decisionComment"
+                                               Multiline="true"
+                                               Placeholder="Enter approval or rejection comment"
+                                               CssClass="decision-comment">
+                                    </SfTextBox>
+                                </div>
+
+                                <div class="decision-button-stack">
+                                    <button type="button"
+                                            class="decision-button approve"
+                                            disabled="@_isBusy"
+                                            @onclick="ApproveSelectedAsync">
+                                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
+                                        Approve Request
+                                    </button>
+
+                                    <button type="button"
+                                            class="decision-button reject"
+                                            disabled="@_isBusy"
+                                            @onclick="RejectSelectedAsync">
+                                        <MudIcon Icon="@Icons.Material.Filled.Cancel" Size="Size.Small" />
+                                        Reject Request
+                                    </button>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="approval-readonly-banner">
+                                    <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />
+                                    <div>
+                                        <strong>View only</strong>
+                                        <span>You can view this request, but no approval action is available.</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="review-section-card workflow-card">
+                            <div class="review-section-header">
+                                <div>
+                                    <h4>Workflow Position</h4>
+                                    <p>Current approval role and processing state.</p>
+                                </div>
+                            </div>
+
+                            <div class="workflow-review-row">
+                                <span>Current Role</span>
+                                <strong>@DisplayText(_selectedRequest.CurrentRoleCode)</strong>
+                            </div>
+
+                            <div class="workflow-review-row">
+                                <span>Can Current User Act?</span>
+                                <strong>@(_selectedRequest.CanApproveCurrentUser ? "Yes" : "No")</strong>
+                            </div>
+
+                            <div class="workflow-review-row">
+                                <span>Request State</span>
+                                <strong>@DisplayText(_selectedRequest.Status)</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="approval-review-footer">
+                <div class="footer-review-note">
+                    <MudIcon Icon="@Icons.Material.Filled.Security" Size="Size.Small" />
+                    <span>All decisions will be recorded in workflow trail and request history.</span>
+                </div>
+
+                <button type="button"
+                        class="footer-close-button"
+                        disabled="@_isBusy"
+                        @onclick="CloseReviewDialog">
+                    Close
+                </button>
+            </div>
+        </div>
+    }
+</SfDialog>
+<div class="col-lg-4 control-section">
+    <SfToast @ref="_toast" ID="resource_lifecycle_toast">
+        <ToastPosition X="Right"></ToastPosition>
+    </SfToast>
+</div>
+
+@code {
+    private SfToast? _toast;
+
+    private bool _isLoading;
+    private bool _isBusy;
+
+    private bool _canViewTransfer;
+    private bool _canApproveTransfer;
+    private bool _canViewOffboarding;
+    private bool _canApproveOffboarding;
+
+    private string _searchText = string.Empty;
+
+    private List<ResourceLifecycleRequestListItem> _transferRequests = new();
+    private List<ResourceLifecycleRequestListItem> _offboardingRequests = new();
+    private List<ResourceLifecycleRequestListItem> _pendingRequests = new();
+
+    private List<ResourceLifecycleHistoryListItem> _history = new();
+
+    private List<ResourceLifecycleRequestListItem> _filteredTransferRequests = new();
+    private List<ResourceLifecycleRequestListItem> _filteredOffboardingRequests = new();
+    private List<ResourceLifecycleRequestListItem> _filteredPendingRequests = new();
+    private List<ResourceLifecycleHistoryListItem> _filteredHistory = new();
+
+    private bool _showReviewDialog;
+    private string _reviewDialogTitle = "Review Request";
+    private ResourceLifecycleRequestListItem? _selectedRequest;
+    private string _decisionComment = string.Empty;
+    private bool _decisionMode;
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRightsAsync();
+        await LoadDataAsync();
+    }
+
+    private async Task LoadRightsAsync()
+    {
+        var currentUser = await CurrentUserService.GetCurrentUserAsync();
+
+        if (!currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(currentUser.UserId))
+            return;
+
+        _canViewTransfer = await RightsService.HasPermissionAsync(
+            currentUser.UserId,
+            "resourcetransfer",
+            UserAccessRight.View);
+
+        _canApproveTransfer = await RightsService.HasPermissionAsync(
+            currentUser.UserId,
+            "resourcetransfer",
+            UserAccessRight.Approve);
+
+        _canViewOffboarding = await RightsService.HasPermissionAsync(
+            currentUser.UserId,
+            "resourceoffboarding",
+            UserAccessRight.View);
+
+        _canApproveOffboarding = await RightsService.HasPermissionAsync(
+            currentUser.UserId,
+            "resourceoffboarding",
+            UserAccessRight.Approve);
+    }
+
+    private async Task LoadDataAsync()
+    {
+        try
+        {
+            _isLoading = true;
+
+            _transferRequests = _canViewTransfer
+                ? (await LifecycleService.GetTransferRequestsAsync()).ToList()
+                : new List<ResourceLifecycleRequestListItem>();
+
+            _offboardingRequests = _canViewOffboarding
+                ? (await LifecycleService.GetOffboardingRequestsAsync()).ToList()
+                : new List<ResourceLifecycleRequestListItem>();
+
+            var pendingTransfer = _canApproveTransfer
+                ? (await LifecycleService.GetPendingTransferRequestsForCurrentApproverAsync())
+                    .Select(x => new ResourceLifecycleRequestListItem
+                    {
+                        RequestType = ResourceLifecycleRequestType.Transfer,
+                        RequestNo = x.RequestNo,
+                        ResourceId = x.ResourceId,
+                        ResourceName = x.ResourceName,
+                        OldParentName = x.OldParentName,
+                        NewParentName = x.NewParentName,
+                        OldProjectCode = x.OldProjectCode,
+                        NewProjectCode = x.NewProjectCode,
+                        RequestedByUserId = x.RequestedByUserId,
+                        RequestedByName = x.RequestedByUserId,
+                        RequestedAtUtc = x.RequestedAtUtc,
+                        WorkflowCode = x.WorkflowCode,
+                        CurrentRoleCode = x.CurrentRoleCode,
+                        Status = x.Status,
+                        Reason = x.Reason,
+                        Remarks = x.Remarks,
+                        CanApproveCurrentUser = true,
+                        CanRejectCurrentUser = true
+                    })
+                    .ToList()
+                : new List<ResourceLifecycleRequestListItem>();
+
+            var pendingOffboarding = _canApproveOffboarding
+                ? (await LifecycleService.GetPendingOffboardingRequestsForCurrentApproverAsync())
+                    .Select(x => new ResourceLifecycleRequestListItem
+                    {
+                        RequestType = ResourceLifecycleRequestType.Offboarding,
+                        RequestNo = x.RequestNo,
+                        ResourceId = x.ResourceId,
+                        ResourceName = x.ResourceName,
+                        RequestedByUserId = x.RequestedByUserId,
+                        RequestedByName = x.RequestedByUserId,
+                        RequestedAtUtc = x.RequestedAtUtc,
+                        WorkflowCode = x.WorkflowCode,
+                        CurrentRoleCode = x.CurrentRoleCode,
+                        Status = x.Status,
+                        Reason = x.Reason,
+                        Remarks = x.Remarks,
+                        DeactivateLogin = x.DeactivateLogin,
+                        CanApproveCurrentUser = true,
+                        CanRejectCurrentUser = true
+                    })
+                    .ToList()
+                : new List<ResourceLifecycleRequestListItem>();
+
+            _pendingRequests = pendingTransfer
+                .Concat(pendingOffboarding)
+                .OrderByDescending(x => x.RequestedAtUtc)
+                .ToList();
+
+            var transferHistory = _canViewTransfer
+                ? await LifecycleService.GetAllTransferHistoryAsync()
+                : Array.Empty<ResourceLifecycleHistoryListItem>();
+
+            var offboardingHistory = _canViewOffboarding
+                ? await LifecycleService.GetAllOffboardingHistoryAsync()
+                : Array.Empty<ResourceLifecycleHistoryListItem>();
+
+            _history = transferHistory
+                .Concat(offboardingHistory)
+                .OrderByDescending(x => x.ActionAtUtc)
+                .ToList();
+
+            ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync("Load Failed", ex.Message, "e-toast-danger");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+
+    private void OnSearchInput(InputEventArgs args)
+    {
+        _searchText = args.Value?.ToString() ?? string.Empty;
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        _filteredTransferRequests = FilterRequests(_transferRequests);
+        _filteredOffboardingRequests = FilterRequests(_offboardingRequests);
+        _filteredPendingRequests = FilterRequests(_pendingRequests);
+        _filteredHistory = FilterHistory(_history);
+        // StateHasChanged();
+    }
+
+    private List<ResourceLifecycleRequestListItem> FilterRequests(List<ResourceLifecycleRequestListItem> source)
+    {
+        if (string.IsNullOrWhiteSpace(_searchText))
+            return source.ToList();
+
+        var term = _searchText.Trim();
+
+        return source.Where(x =>
+            x.RequestNo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.ResourceId.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.ResourceName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.RequestedByName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.Status.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.WorkflowCode.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private List<ResourceLifecycleHistoryListItem> FilterHistory(List<ResourceLifecycleHistoryListItem> source)
+    {
+        if (string.IsNullOrWhiteSpace(_searchText))
+            return source.ToList();
+
+        var term = _searchText.Trim();
+
+        return source.Where(x =>
+            x.ReferenceNo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.RequestNo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.ResourceId.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.ResourceName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            x.ActionByName.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private void OpenReviewDialog(ResourceLifecycleRequestListItem row, bool decisionMode)
+    {
+        _selectedRequest = row;
+        _decisionComment = string.Empty;
+
+        _decisionMode =
+            decisionMode &&
+            row.IsPending &&
+            row.CanApproveCurrentUser;
+
+        _reviewDialogTitle = row.RequestType == ResourceLifecycleRequestType.Transfer
+            ? "Transfer Approval Review"
+            : "Offboarding Approval Review";
+
+        _showReviewDialog = true;
+    }
+
+    private void CloseReviewDialog()
+    {
+        _showReviewDialog = false;
+        _selectedRequest = null;
+        _decisionComment = string.Empty;
+        _decisionMode = false;
+    }
+    private bool CanActOnSelectedRequest()
+    {
+        return _decisionMode &&
+               _selectedRequest is not null &&
+               _selectedRequest.IsPending &&
+               _selectedRequest.CanApproveCurrentUser;
+    }
+    private string GetSelectedRequestIcon()
+    {
+        if (_selectedRequest?.RequestType == ResourceLifecycleRequestType.Transfer)
+            return Icons.Material.Filled.SwapHoriz;
+
+        return Icons.Material.Filled.PersonOff;
+    }
+
+    private string GetReviewHeroClass()
+    {
+        if (_selectedRequest?.RequestType == ResourceLifecycleRequestType.Transfer)
+            return "approval-review-hero transfer";
+
+        return "approval-review-hero offboarding";
+    }
+
+    private static string GetStatusBadgeClass(string? status)
+    {
+        return status?.Trim().ToLowerInvariant() switch
+        {
+            "approved" => "review-status-badge approved",
+            "rejected" => "review-status-badge rejected",
+            "pending" => "review-status-badge pending",
+            _ => "review-status-badge"
+        };
+    }
+
+    private static string GetStatusTextClass(string? status)
+    {
+        return status?.Trim().ToLowerInvariant() switch
+        {
+            "approved" => "status-text approved",
+            "rejected" => "status-text rejected",
+            "pending" => "status-text pending",
+            _ => "status-text"
+        };
+    }
+
+    private async Task ApproveSelectedAsync()
+    {
+        if (_selectedRequest is null || _isBusy)
+            return;
+
+        try
+        {
+            _isBusy = true;
+
+            var decision = new ResourceLifecycleDecision
+            {
+                RequestNo = _selectedRequest.RequestNo,
+                ResourceId = _selectedRequest.ResourceId,
+                Comment = string.IsNullOrWhiteSpace(_decisionComment)
+                    ? "Approved."
+                    : _decisionComment.Trim()
+            };
+
+            if (_selectedRequest.RequestType == ResourceLifecycleRequestType.Transfer)
+            {
+                await LifecycleService.ApproveTransferAsync(decision);
+            }
+            else
+            {
+                await LifecycleService.ApproveOffboardingAsync(decision);
+            }
+
+            await ShowToastAsync("Approved", "Request approved successfully.", "e-toast-success");
+
+            CloseReviewDialog();
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync("Approve Failed", ex.Message, "e-toast-danger");
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RejectSelectedAsync()
+    {
+        if (_selectedRequest is null || _isBusy)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_decisionComment))
+        {
+            await ShowToastAsync("Comment Required", "Enter a rejection reason before rejecting.", "e-toast-warning");
+            return;
+        }
+
+        try
+        {
+            _isBusy = true;
+
+            var decision = new ResourceLifecycleDecision
+            {
+                RequestNo = _selectedRequest.RequestNo,
+                ResourceId = _selectedRequest.ResourceId,
+                Comment = _decisionComment.Trim()
+            };
+
+            if (_selectedRequest.RequestType == ResourceLifecycleRequestType.Transfer)
+            {
+                await LifecycleService.RejectTransferAsync(decision);
+            }
+            else
+            {
+                await LifecycleService.RejectOffboardingAsync(decision);
+            }
+
+            await ShowToastAsync("Rejected", "Request rejected successfully.", "e-toast-success");
+
+            CloseReviewDialog();
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync("Reject Failed", ex.Message, "e-toast-danger");
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private static string FormatDate(DateTime? value)
+    {
+        return value.HasValue
+            ? value.Value.ToString("yyyy-MM-dd HH:mm")
+            : "-";
+    }
+
+    private static string DisplayText(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? "-"
+            : value.Trim();
+    }
+
+    private async Task ShowToastAsync(string title, string content, string cssClass)
+    {
+        if (_toast is null)
+            return;
+
+        await _toast.ShowAsync(new ToastModel
+        {
+            Title = title,
+            Content = content,
+            CssClass = cssClass,
+            Icon = cssClass.Contains("success", StringComparison.OrdinalIgnoreCase)
+                ? "e-success toast-icons"
+                : cssClass.Contains("warning", StringComparison.OrdinalIgnoreCase)
+                    ? "e-warning toast-icons"
+                    : "e-error toast-icons"
+        });
+    }
+}
+
+<style>
+    .resource-lifecycle-page {
+        padding: 1px 12px;
+        background: #ffffff;
+        min-height: calc(100vh - 78px);
+    }
+
+    .lifecycle-tabs {
+        background: #ffffff;
+    }
+
+    .lifecycle-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 12px 0;
+    }
+
+    .lifecycle-search {
+        width: 360px !important;
+    }
+
+    .lifecycle-action-cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .review-shell {
+        padding: 14px;
+    }
+
+    .review-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+        .review-summary div {
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 10px;
+            background: #f8fafc;
+        }
+
+        .review-summary span,
+        .review-field label {
+            display: block;
+            font-size: 11px;
+            font-weight: 900;
+            color: #667085;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 4px;
+        }
+
+        .review-summary strong {
+            font-size: 13px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+    .review-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .review-field {
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 10px;
+        background: #ffffff;
+    }
+
+        .review-field.full {
+            grid-column: 1 / -1;
+        }
+
+        .review-field p {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 700;
+            color: #111827;
+        }
+
+    .decision-comment textarea {
+        min-height: 80px !important;
+    }
+
+    .dialog-button-container {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        padding: 10px 0 14px;
+    }
+    .resource-review-grid {
+        /* padding: 14px 18px 18px; */
+    }
+
+        .resource-review-grid .e-grid .e-headercell {
+            background: var(--sh-table-bg-color, #58b51c) !important;
+            color: var(--sh-fore-color, #ffffff) !important;
+            font-weight: 900 !important;
+            height: 30px !important;
+            padding: 3px 8px !important;
+        }
+
+        .resource-review-grid .e-grid .e-headercelldiv {
+            line-height: 20px !important;
+            font-weight: 900 !important;
+        }
+
+        .resource-review-grid .e-grid .e-rowcell,
+        .resource-review-grid .e-grid .e-emptyrow {
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            padding: 7px 8px !important;
+        }
+
+        .resource-review-grid .e-grid .e-headercell,
+        .resource-review-grid .e-grid .e-stackedheadercell {
+            background: var(--sh-table-bg-color) !important;
+            color: var(--sh-fore-color) !important;
+        }
+
+        .resource-review-grid .e-grid .e-headercelldiv {
+            color: var(--sh-fore-color) !important;
+        }
+
+    .approval-action-menu .mud-icon-button {
+        width: 26px !important;
+        height: 26px !important;
+        padding: 2px !important;
+    }
+
+    .premium-lifecycle-review-dialog.e-dialog {
+        border-radius: 16px !important;
+        overflow: hidden !important;
+        box-shadow: 0 24px 80px rgba(15, 23, 42, 0.35) !important;
+    }
+
+    .premium-lifecycle-review-dialog .e-dlg-content {
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .approval-review-shell {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: #ffffff;
+    }
+
+    .approval-review-hero {
+        height: 78px;
+        /* min-height: 78px; */
+        padding: 0 24px;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .approval-review-hero.transfer {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #312e81 100%);
+        }
+
+        .approval-review-hero.offboarding {
+            background: linear-gradient(135deg, #991b1b 0%, #dc2626 50%, #7f1d1d 100%);
+        }
+
+    .review-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .review-hero-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: rgba(255,255,255,0.14);
+        border: 1px solid rgba(255,255,255,0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .review-hero-title {
+        font-size: 20px;
+        font-weight: 900;
+        line-height: 1.1;
+    }
+
+    .review-hero-subtitle {
+        font-size: 12px;
+        font-weight: 700;
+        opacity: 0.92;
+        margin-top: 4px;
+    }
+
+    .review-close-button {
+        border: 0;
+        background: transparent;
+        color: #ffffff;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+        .review-close-button:hover {
+            background: rgba(255,255,255,0.14);
+        }
+
+    .approval-review-content {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 14px 18px;
+        background: #f8fafc;
+    }
+
+    .review-status-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .review-status-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 11px 12px;
+    }
+
+        .review-status-card span,
+        .review-detail-item span,
+        .review-text-block span,
+        .workflow-review-row span {
+            display: block;
+            font-size: 10px;
+            font-weight: 900;
+            color: #667085;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin-bottom: 4px;
+        }
+
+        .review-status-card strong,
+        .review-detail-item strong,
+        .workflow-review-row strong {
+            font-size: 13px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+    .status-text.pending {
+        color: #ea580c;
+    }
+
+    .status-text.approved {
+        color: #16a34a;
+    }
+
+    .status-text.rejected {
+        color: #dc2626;
+    }
+
+    .review-main-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.75fr);
+        gap: 14px;
+    }
+
+    .review-left-panel,
+    .review-right-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .review-section-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 14px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+    }
+
+        .review-section-card.danger-soft {
+            background: #fff7f7;
+            border-color: #fecaca;
+        }
+
+    .review-section-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+        .review-section-header h4 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+        .review-section-header p {
+            margin: 3px 0 0;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #667085;
+        }
+
+    .review-status-badge {
+        height: 24px;
+        padding: 0 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+    }
+
+        .review-status-badge.pending {
+            background: #fff7ed;
+            color: #ea580c;
+        }
+
+        .review-status-badge.approved {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .review-status-badge.rejected {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+    .review-detail-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .review-detail-item {
+        border: 1px solid #eef2f7;
+        border-radius: 10px;
+        padding: 10px;
+        background: #fbfcff;
+    }
+
+    .movement-grid {
+        display: grid;
+        grid-template-columns: 1fr 38px 1fr;
+        gap: 10px;
+        align-items: center;
+    }
+
+    .movement-box {
+        border-radius: 12px;
+        padding: 12px;
+        border: 1px solid #e5e7eb;
+    }
+
+        .movement-box.old {
+            background: #f8fafc;
+        }
+
+        .movement-box.new {
+            background: #eef2ff;
+            border-color: #c7d2fe;
+        }
+
+        .movement-box span {
+            display: block;
+            font-size: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: #667085;
+            margin-bottom: 4px;
+        }
+
+        .movement-box strong {
+            font-size: 13px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+    .movement-arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #7c3aed;
+    }
+
+    .impact-review-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .impact-review-item {
+        display: grid;
+        grid-template-columns: 32px 1fr;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 10px;
+        background: #ffffff;
+        border: 1px solid #fee2e2;
+        border-radius: 10px;
+        color: #dc2626;
+    }
+
+        .impact-review-item strong {
+            display: block;
+            color: #111827;
+            font-size: 12px;
+            font-weight: 900;
+        }
+
+        .impact-review-item span {
+            display: block;
+            color: #475467;
+            font-size: 11px;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+    .review-text-block {
+        border: 1px solid #eef2f7;
+        border-radius: 10px;
+        padding: 10px;
+        background: #fbfcff;
+        margin-bottom: 8px;
+    }
+
+        .review-text-block p {
+            margin: 0;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #111827;
+            line-height: 1.4;
+        }
+
+    .approval-decision-card {
+        border-color: #c7d2fe;
+    }
+
+    .approval-mode-banner,
+    .approval-readonly-banner {
+        display: grid;
+        grid-template-columns: 32px 1fr;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 11px;
+        border-radius: 12px;
+        margin-bottom: 12px;
+    }
+
+    .approval-mode-banner {
+        background: #eef2ff;
+        color: #4f46e5;
+    }
+
+    .approval-readonly-banner {
+        background: #f8fafc;
+        color: #475467;
+    }
+
+        .approval-mode-banner strong,
+        .approval-readonly-banner strong {
+            display: block;
+            font-size: 12px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+        .approval-mode-banner span,
+        .approval-readonly-banner span {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #475467;
+        }
+
+    .approval-comment-box label {
+        display: block;
+        font-size: 11px;
+        font-weight: 900;
+        color: #344054;
+        margin-bottom: 6px;
+    }
+
+    .decision-comment textarea {
+        min-height: 104px !important;
+        border-radius: 10px !important;
+    }
+
+    .decision-button-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .decision-button {
+        height: 38px;
+        border: 0;
+        border-radius: 9px;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 900;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+    }
+
+        .decision-button.approve {
+            background: #16a34a;
+        }
+
+        .decision-button.reject {
+            background: #dc2626;
+        }
+
+        .decision-button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+    .workflow-review-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid #eef2f7;
+    }
+
+        .workflow-review-row:last-child {
+            border-bottom: 0;
+        }
+
+    .approval-review-footer {
+        height: 54px;
+        min-height: 54px;
+        border-top: 1px solid #e5e7eb;
+        padding: 0 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #ffffff;
+    }
+
+    .footer-review-note {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #475467;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .footer-close-button {
+        height: 34px;
+        min-width: 90px;
+        border: 1px solid #d0d5dd;
+        background: #ffffff;
+        color: #344054;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+    }
+
+        .footer-close-button:hover {
+            background: #f8fafc;
+        }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+            padding-top: 1rem;
+        }
+    }
+</style>

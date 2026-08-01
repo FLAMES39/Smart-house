@@ -1,0 +1,28 @@
+@page "/execution/reopen"
+@using Microsoft.AspNetCore.Components.Web
+@using SmartHouse.Modules.Execution.Components.Common
+@using SmartHouse.Modules.Execution.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Navigations
+@using SmartHouse.Modules.Execution.Models
+@using SmartHouse.Modules.Execution.Application.Models
+@inherits TaskReopenBase
+
+<PageTitle>Task Reopen</PageTitle>
+<div class="stage12-page"><header class="stage12-page-header"><div><h1>Task Reopen</h1><p>Submit and decide version-safe reopen requests.</p></div><SfButton IsPrimary="true" OnClick="ReloadAsync">Refresh</SfButton></header>
+<WorkspaceStateView State="LoadState" Error="Error" OnRetry="ReloadAsync" EmptyTitle="No reopen requests" />
+@if (LoadState == WorkspaceLoadState.Ready)
+{
+<SfTab><TabItems>
+<TabItem><ChildContent><TabHeader Text="Pending for me"></TabHeader></ChildContent><ContentTemplate>
+<SfGrid TValue="TaskReopenRequestRow" DataSource="Pending" AllowSorting="true" AllowPaging="true" Height="430"><GridEvents TValue="TaskReopenRequestRow" RowSelected="OnRowSelected"></GridEvents><GridColumns>
+<GridColumn Field=@nameof(TaskReopenRequestRow.RequestNo) HeaderText="Request" Width="220"></GridColumn><GridColumn Field=@nameof(TaskReopenRequestRow.TaskName) HeaderText="Task" Width="240"></GridColumn><GridColumn Field=@nameof(TaskReopenRequestRow.CurrentRoleName) HeaderText="Current role" Width="180"></GridColumn><GridColumn Field=@nameof(TaskReopenRequestRow.RequestedAtUtc) HeaderText="Requested" Format="g" Width="160"></GridColumn></GridColumns></SfGrid>
+<div class="stage12-toolbar"><SfButton Disabled="@(!CanDecide)" OnClick="ApproveAsync">Approve</SfButton><SfButton Disabled="@(!CanDecide)" OnClick="RejectAsync">Reject</SfButton></div>
+</ContentTemplate></TabItem>
+<TabItem><ChildContent><TabHeader Text="My requests"></TabHeader></ChildContent><ContentTemplate><SfGrid TValue="TaskReopenRequestRow" DataSource="Mine" AllowSorting="true" AllowPaging="true" Height="430"></SfGrid></ContentTemplate></TabItem>
+<TabItem><ChildContent><TabHeader Text="Actioned by me"></TabHeader></ChildContent><ContentTemplate><SfGrid TValue="TaskReopenRequestRow" DataSource="Actioned" AllowSorting="true" AllowPaging="true" Height="430"></SfGrid></ContentTemplate></TabItem>
+</TabItems></SfTab>
+<ExecutionValidationIssues Issues="Issues" />
+}
+</div>

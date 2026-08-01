@@ -1,9 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>1eed18ac-6759-4c75-840f-404b9879a5d3</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,30 +17,60 @@
     <PackageReference Include="BootstrapBlazor" Version="9.11.0" />
     <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="DynamicDictionary" Version="1.1.6" />
+    <PackageReference Include="Google.GenAI" Version="1.9.0" />
+    <PackageReference Include="Hangfire" Version="1.8.23" />
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.23" />
+    <PackageReference Include="Hangfire.MySqlStorage" Version="2.0.3" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.26" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.8" />
+    <PackageReference Include="Microsoft.SemanticKernel" Version="1.77.0" />
     <PackageReference Include="MudBlazor" Version="8.13.0" />
     <PackageReference Include="MySql.Data" Version="9.4.0" />
     <PackageReference Include="MySqlConnector" Version="2.5.0" />
+    <PackageReference Include="OpenAI" Version="2.11.0" />
     <PackageReference Include="popper.js" Version="1.16.1" />
-    <PackageReference Include="Syncfusion.Blazor.Calendars" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Cards" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Charts" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.DataForm" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.DropDowns" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Gantt" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Grid" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Inputs" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Kanban" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Layouts" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Navigations" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Notifications" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Popups" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.ProgressBar" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Schedule" Version="31.1.22" />
-    <PackageReference Include="Syncfusion.Blazor.Themes" Version="31.1.22" />
+    <PackageReference Include="Syncfusion.Blazor.Calendars" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Cards" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Charts" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Core" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.DataForm" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.DropDowns" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Gantt" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Grid" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.ImageEditor" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Inputs" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Kanban" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Layouts" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Navigations" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Notifications" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Popups" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.ProgressBar" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Schedule" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.SfPdfViewer" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Spreadsheet" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.Blazor.Themes" Version="33.2.6" />
+    <PackageReference Include="Syncfusion.XlsIO.Net.Core" Version="33.2.10" />
   </ItemGroup>
 
   <ItemGroup>
+    <Folder Include="Modules\Execution\Handlers\" />
+    <Folder Include="Modules\Execution\Intelligence\Models\" />
+    <Folder Include="Modules\Execution\Intelligence\Repositories\" />
+    <Folder Include="Modules\Security\Authentication\Pages\" />
+    <Folder Include="Modules\Security\Authorization\Models\" />
+    <Folder Include="Modules\Security\Authorization\Policies\" />
+    <Folder Include="Modules\Security\Common\Constants\" />
+    <Folder Include="Modules\Security\Common\Exceptions\" />
+    <Folder Include="Modules\Security\Common\Extensions\" />
+    <Folder Include="Modules\Security\Common\Results\" />
+    <Folder Include="Modules\Security\Identity\Models\" />
     <Folder Include="Pages\Taskbreakdown\" />
   </ItemGroup>
 
+	<ItemGroup>
+		<Content Include=".env">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+		</Content>
+	</ItemGroup>
 </Project>

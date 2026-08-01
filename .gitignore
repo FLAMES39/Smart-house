@@ -1,3 +1,11 @@
 .vs/
 bin/
 obj/
+.env
+.env.*
+!.env.example
+appsettings.json
+appsettings.Development.json
+appsettings.Production.json
+appsettings.Local.json
+appsettings.Secrets.json

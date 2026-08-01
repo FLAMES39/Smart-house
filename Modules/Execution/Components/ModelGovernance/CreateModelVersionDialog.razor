@@ -1,0 +1,3959 @@
+@using SmartHouse.Modules.Execution.Application.Models
+@using SmartHouse.Modules.Execution.Intelligence.Models
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Popups
+
+@if (Visible)
+{
+    <SfDialog Width="56vw"
+              Height="90vh"
+              IsModal="true"
+              ShowCloseIcon="false"
+              CloseOnEscape="false"
+              AllowDragging="false"
+              CssClass="mgv-dialog"
+              Visible="true">
+
+        <DialogTemplates>
+            <Content>
+                <div class="mgv-shell">
+
+                    <header class="mgv-header">
+                        <div class="mgv-title-area">
+                            <div class="mgv-title-icon">
+                                <span class="e-icons e-plus"></span>
+                            </div>
+
+                            <div class="mgv-title-copy">
+                                <div class="mgv-title-line">
+                                    <h2>Create New Model Version</h2>
+                                    <span class="mgv-status-chip">Draft</span>
+                                </div>
+
+                                <p>
+                                    Design and register a governed execution-intelligence model version.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mgv-header-context">
+                            <div class="mgv-context-item">
+                                <span>Model Code</span>
+                                <strong>@(Editor?.ModelCode ?? "—")</strong>
+                            </div>
+
+                            <div class="mgv-context-item">
+                                <span>Base Version</span>
+                                <strong class="mgv-success">
+                                    @(Editor is null
+                                                                    ? "—"
+                                                                    : $"v{Editor.BaseVersion} ({Editor.BaseStatus})")
+                                </strong>
+                            </div>
+
+                            <SfButton CssClass="mgv-close-button"
+                                      IconCss="e-icons e-close"
+                                      Disabled="@Saving"
+                                      OnClick="CloseAsync">
+                                <span class="mgv-sr-only">Close dialog</span>
+                            </SfButton>
+                        </div>
+                    </header>
+
+                    @* <nav class="mgv-stepper"
+                         aria-label="Create model version workflow">
+
+                        @foreach (var step in Steps)
+                        {
+                            <SfButton CssClass="@($"mgv-step {StepCss(step.Number)}")"
+                                      Disabled="@(Saving || step.Number > HighestAccessibleStep)"
+                                      OnClick="@((Microsoft.AspNetCore.Components.Web.MouseEventArgs _) => NavigateToStep(step.Number))">
+
+                                <span class="mgv-step-number">@step.Number</span>
+
+                                <span class="mgv-step-copy">
+                                    <strong>@step.Title</strong>
+                                    <small>@step.Subtitle</small>
+                                </span>
+
+                            </SfButton>
+                        }
+
+                    </nav> *@
+                    <div class="cmv-stepper-shell">
+                        <div class="cmv-stepper">
+                            @foreach (var step in Steps)
+                            {
+                                var stepStateClass = GetStepStateClass(step.Number);
+                                var canNavigate = step.Number <= HighestAccessibleStep;
+
+                                <button type="button"
+                                        class="cmv-step @stepStateClass"
+                                        disabled="@(!canNavigate)"
+                                        @onclick="() => NavigateToStep(step.Number)">
+                                    <span class="cmv-step-index">@step.Number</span>
+
+                                    <span class="cmv-step-copy">
+                                        <span class="cmv-step-title">@step.Title</span>
+                                        <span class="cmv-step-subtitle">@step.Subtitle</span>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    @if (Loading)
+                    {
+                        <section class="mgv-state-view">
+                            <span class="e-icons e-spinner-pane e-spin"></span>
+                            <div>
+                                <h3>Preparing model workspace</h3>
+                                <p>Loading the governed base version and approval workflow.</p>
+                            </div>
+                        </section>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                    {
+                        <section class="mgv-state-view mgv-state-error"
+                                 role="alert">
+                            <span class="e-icons e-warning"></span>
+                            <div>
+                                <h3>Unable to prepare the version workspace</h3>
+                                <p>@ErrorMessage</p>
+                            </div>
+                        </section>
+                    }
+                    else if (Editor is not null)
+                    {
+                        <main class="mgv-workspace">
+
+                            @if (CurrentStep == 1)
+                            {
+                                <section class="mgv-stage mgv-identity-stage">
+
+                                    <article class="mgv-panel mgv-identity-panel">
+
+                                        <div class="mgv-section-heading">
+                                            <span class="mgv-section-icon e-icons e-settings"></span>
+                                            <div>
+                                                <h3>Model Identity</h3>
+                                                <p>
+                                                    Define the identity, base selection, algorithm,
+                                                    schema, governed dates and business justification.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="mgv-form-grid">
+
+                                            <div class="mgv-field">
+                                                <label>Model Code</label>
+                                                <SfTextBox Value="@Editor.ModelCode"
+                                                           Enabled="false" />
+                                            </div>
+
+                                            <div class="mgv-field">
+                                                <label>Base Version</label>
+                                                <SfTextBox Value="@($"v{Editor.BaseVersion} ({Editor.BaseStatus})")"
+                                                           Enabled="false" />
+                                            </div>
+
+                                            <div class="mgv-field">
+                                                <label>
+                                                    New Version
+                                                    <b>*</b>
+                                                </label>
+                                                <SfTextBox @bind-Value="NewVersion"
+                                                           Placeholder="For example: 1.1.0" />
+                                                <small>
+                                                    The version must be unique and different from the selected base.
+                                                </small>
+                                            </div>
+
+                                            <div class="mgv-field">
+                                                <label>
+                                                    Feature Schema Version
+                                                    <b>*</b>
+                                                </label>
+                                                <SfTextBox @bind-Value="FeatureSchemaVersion" />
+                                            </div>
+
+                                            <div class="mgv-field">
+                                                <label>
+                                                    Algorithm
+                                                    <b>*</b>
+                                                </label>
+                                                <SfTextBox @bind-Value="Algorithm" />
+                                            </div>
+
+                                            <div class="mgv-field">
+                                                <label>
+                                                    Effective From (UTC)
+                                                    <b>*</b>
+                                                </label>
+                                                <SfDateTimePicker TValue="DateTime"
+                                                                  @bind-Value="EffectiveFromUtc"
+                                                                  Format="dd/MM/yyyy HH:mm" />
+                                            </div>
+
+                                            <div class="mgv-field">
+                                                <label>Effective To (UTC)</label>
+                                                <SfDateTimePicker TValue="DateTime ?"
+                                                                  @bind-Value="EffectiveToUtc"
+                                                                  Format="dd/MM/yyyy HH:mm"
+                                                                  Placeholder="Optional" />
+                                                <small>
+                                                    Leave empty until this version is intentionally superseded.
+                                                </small>
+                                            </div>
+
+                                            <div class="mgv-field mgv-field-full">
+                                                <label>
+                                                    Version Justification
+                                                    <b>*</b>
+                                                </label>
+                                                <SfTextBox @bind-Value="Justification"
+                                                           Multiline="true"
+                                                           Placeholder="Explain why this version is required, what changed, and the expected improvement." />
+                                                <div class="mgv-character-count">
+                                                    @Justification.Length / 2000 characters
+                                                </div>
+                                            </div>
+
+                                        </div>
+                                    </article>
+
+                                    <aside class="mgv-identity-aside">
+
+                                        <article class="mgv-panel">
+
+                                            <div class="mgv-section-heading">
+                                                <span class="mgv-section-icon e-icons e-chart"></span>
+                                                <div>
+                                                    <h3>Base Version Snapshot</h3>
+                                                    <p>Reference configuration copied from the selected version.</p>
+                                                </div>
+                                            </div>
+
+                                            <div class="mgv-snapshot-header">
+                                                <div>
+                                                    <span>Status</span>
+                                                    <strong class="mgv-success">@Editor.BaseStatus</strong>
+                                                </div>
+                                                <div>
+                                                    <span>Version</span>
+                                                    <strong>@($"v{Editor.BaseVersion}")</strong>
+                                                </div>
+                                            </div>
+
+                                            <div class="mgv-snapshot-metrics">
+                                                <div>
+                                                    <span>Features</span>
+                                                    <strong>@Editor.Weights.Count</strong>
+                                                </div>
+                                                <div>
+                                                    <span>Weight Total</span>
+                                                    <strong>
+                                                        @Editor.Weights.Sum(item => item.BaseWeight).ToString("0.0000")
+                                                    </strong>
+                                                </div>
+                                                <div>
+                                                    <span>Moderate</span>
+                                                    <strong>@Editor.ModerateThreshold.ToString("0.0000")</strong>
+                                                </div>
+                                                <div>
+                                                    <span>High</span>
+                                                    <strong>@Editor.HighThreshold.ToString("0.0000")</strong>
+                                                </div>
+                                                <div>
+                                                    <span>Critical</span>
+                                                    <strong>@Editor.CriticalThreshold.ToString("0.0000")</strong>
+                                                </div>
+                                                <div>
+                                                    <span>Row Version</span>
+                                                    <strong>@Editor.BaseRowVersion</strong>
+                                                </div>
+                                            </div>
+
+                                            <div class="mgv-snapshot-note">
+                                                <span class="e-icons e-info"></span>
+                                                <p>
+                                                    The new version starts as Draft. The active production
+                                                    version remains unchanged until the final workflow approval.
+                                                </p>
+                                            </div>
+
+                                        </article>
+
+                                        <article class="mgv-panel">
+
+                                            <div class="mgv-section-heading">
+                                                <span class="mgv-section-icon e-icons e-shield"></span>
+                                                <div>
+                                                    <h3>Governance Guidance</h3>
+                                                    <p>Controlled version creation and activation.</p>
+                                                </div>
+                                            </div>
+
+                                            <div class="mgv-guidance-list">
+                                                <div>
+                                                    <span>1</span>
+                                                    <p>Copy the selected base configuration.</p>
+                                                </div>
+                                                <div>
+                                                    <span>2</span>
+                                                    <p>Change only the intended weights, thresholds or metadata.</p>
+                                                </div>
+                                                <div>
+                                                    <span>3</span>
+                                                    <p>Validate differences and workflow readiness.</p>
+                                                </div>
+                                                <div>
+                                                    <span>4</span>
+                                                    <p>Save as Draft or submit it for governed approval.</p>
+                                                </div>
+                                            </div>
+
+                                        </article>
+
+                                    </aside>
+
+                                </section>
+                            }
+                            else if (CurrentStep == 2)
+                            {
+                                <section class="mgv-stage mgv-configuration-stage">
+
+                                    <article class="mgv-panel mgv-weights-panel">
+
+                                        <div class="mgv-section-heading mgv-heading-actions">
+
+                                            <div class="mgv-heading-group">
+                                                <span class="mgv-section-icon e-icons e-settings"></span>
+                                                <div>
+                                                    <h3>Weights Configuration</h3>
+                                                    <p>
+                                                        Define each feature contribution. The proposed total
+                                                        must equal exactly 1.0000.
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <SfButton CssClass="mgv-outline-button"
+                                                      IconCss="e-icons e-reset"
+                                                      Disabled="@Saving"
+                                                      OnClick="ResetWeights">
+                                                Reset to Base
+                                            </SfButton>
+
+                                        </div>
+
+                                        <div class="mgv-weight-grid">
+
+                                            <div class="mgv-weight-header">
+                                                <span>Feature</span>
+                                                <span>Base Weight</span>
+                                                <span>New Weight</span>
+                                                <span>Change</span>
+                                                <span>Visual Distribution</span>
+                                                <span></span>
+                                            </div>
+
+                                            @foreach (var item in WeightItems)
+                                            {
+                                                <div class="mgv-weight-row">
+
+                                                    <div class="mgv-feature-editor">
+                                                        <SfTextBox @bind-Value="item.DisplayName"
+                                                                   CssClass="mgv-feature-name" />
+                                                        <SfTextBox @bind-Value="item.FeatureCode"
+                                                                   CssClass="mgv-feature-code" />
+                                                    </div>
+
+                                                    <span class="mgv-number">
+                                                        @item.BaseWeight.ToString("0.0000")
+                                                    </span>
+
+                                                    <SfNumericTextBox TValue="decimal"
+                                                                      @bind-Value="item.NewWeight"
+                                                                      Min="0"
+                                                                      Max="1"
+                                                                      Format="N4"
+                                                                      CssClass="mgv-numeric" />
+
+                                                    <span class="@($"mgv-change {(item.Change > 0m ? "increase" : item.Change < 0m ? "decrease" : "neutral")}")">
+                                                        @FormatSigned(item.Change)
+                                                    </span>
+
+                                                    <div class="mgv-distribution">
+                                                        <span style="@($"width:{ClampPercentage(item.Percentage):0.##}%")"></span>
+                                                    </div>
+
+                                                    <SfButton CssClass="mgv-delete-button"
+                                                              IconCss="e-icons e-delete"
+                                                              Disabled="@(Saving || WeightItems.Count <= 1)"
+                                                              OnClick="@((Microsoft.AspNetCore.Components.Web.MouseEventArgs _) => RemoveWeight(item))">
+                                                        <span class="mgv-sr-only">Remove feature</span>
+                                                    </SfButton>
+
+                                                </div>
+                                            }
+
+                            </div>
+
+                            <SfButton CssClass="mgv-add-feature-button"
+                                      IconCss="e-icons e-plus"
+                                      Disabled="@Saving"
+                                      OnClick="AddFeature">
+                                Add Feature
+                            </SfButton>
+
+                            <div class="@($"mgv-weight-total {(WeightsValid ? "valid" : "invalid")}")">
+
+                                <div>
+                                    <span>Base Weight Total</span>
+                                    <strong>
+                                        @Editor.Weights.Sum(item => item.BaseWeight).ToString("0.0000")
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>Proposed Weight Total</span>
+                                    <strong>@WeightTotal.ToString("0.0000")</strong>
+                                </div>
+
+                                <div>
+                                    <span>Percentage</span>
+                                    <strong>@($"{WeightTotal * 100m:0.00}%")</strong>
+                                </div>
+
+                                <div class="mgv-balance-status">
+                                    <span class="e-icons @(WeightsValid ? "e-circle-check" : "e-warning")"></span>
+                                    <strong>@(WeightsValid ? "Balanced" : "Review Required")</strong>
+                                </div>
+
+                            </div>
+
+                        </article>
+
+                        <aside class="mgv-configuration-aside">
+
+                            <article class="mgv-panel">
+
+                                <div class="mgv-section-heading">
+                                    <span class="mgv-section-icon e-icons e-filter"></span>
+                                    <div>
+                                        <h3>Risk Thresholds</h3>
+                                        <p>Configure score boundaries for risk classification.</p>
+                                    </div>
+                                </div>
+
+                                <div class="mgv-threshold-editor">
+
+                                    <div class="mgv-threshold-field moderate">
+                                        <label>Moderate Threshold</label>
+                                        <SfNumericTextBox TValue="decimal"
+                                                          @bind-Value="ModerateThreshold"
+                                                          Min="0"
+                                                          Max="100"
+                                                          Step="1"
+                                                          Format="N4" />
+                                        <small>Allowed range: 0–100</small>
+                                    </div>
+
+                                    <div class="mgv-threshold-field high">
+                                        <label>High Threshold</label>
+                                        <SfNumericTextBox TValue="decimal"
+                                                          @bind-Value="HighThreshold"
+                                                          Min="0"
+                                                          Max="100"
+                                                          Step="1"
+                                                          Format="N4" />
+                                        <small>Must be greater than Moderate.</small>
+                                    </div>
+
+                                    <div class="mgv-threshold-field critical">
+                                        <label>Critical Threshold</label>
+                                        <SfNumericTextBox TValue="decimal"
+                                                          @bind-Value="CriticalThreshold"
+                                                          Min="0"
+                                                          Max="100"
+                                                          Step="1"
+                                                          Format="N4" />
+                                        <small>Must be greater than High.</small>
+                                    </div>
+
+                                </div>
+
+                                <div class="@($"mgv-validation-note {(ThresholdsValid ? "valid" : "invalid")}")">
+                                    <span class="e-icons @(ThresholdsValid ? "e-circle-check" : "e-warning")"></span>
+                                    <p>
+                                        Required: 0 ≤ Moderate &lt; High &lt; Critical ≤ 100.
+                                    </p>
+                                </div>
+
+                            </article>
+
+                            <article class="mgv-panel">
+
+                                <div class="mgv-section-heading">
+                                    <span class="mgv-section-icon e-icons e-document"></span>
+                                    <div>
+                                        <h3>Model Parameters</h3>
+                                        <p>Governed metadata carried into the new version.</p>
+                                    </div>
+                                </div>
+
+                                <dl class="mgv-parameter-list">
+                                    <div>
+                                        <dt>Algorithm</dt>
+                                        <dd>@Display(Algorithm)</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Feature Schema</dt>
+                                        <dd>@Display(FeatureSchemaVersion)</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Effective From</dt>
+                                        <dd>@EffectiveFromUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Effective To</dt>
+                                        <dd>
+                                            @(EffectiveToUtc.HasValue
+                                                                                        ? $"{EffectiveToUtc.Value:dd MMM yyyy HH:mm} UTC"
+                                                                                        : "Open ended")
+                                                    </dd>
+                                                </div>
+                                            </dl>
+
+                                        </article>
+
+                                    </aside>
+
+                                </section>
+                            }
+                            else if (CurrentStep == 3)
+                            {
+                                var validationTotal = ValidationChecks.Count;
+                                var passedValidationCount = ValidationChecks.Count(check => check.Passed);
+                                var allValidationPassed =
+                                validationTotal > 0 &&
+                                passedValidationCount == validationTotal;
+
+                                var readinessPercent = validationTotal == 0
+                                ? 0
+                                : (int)Math.Round(
+                                passedValidationCount * 100d / validationTotal,
+                                MidpointRounding.AwayFromZero);
+
+                                var baseWeightTotal =
+                                Editor.Weights.Sum(item => item.BaseWeight);
+
+                                var maxDistributionWeight = WeightItems.Count == 0
+                                ? 1m
+                                : Math.Max(
+                                0.0001m,
+                                WeightItems.Max(item =>
+                                Math.Max(item.BaseWeight, item.NewWeight)));
+
+                                var effectivePeriodValid =
+                                !EffectiveToUtc.HasValue ||
+                                EffectiveToUtc.Value > EffectiveFromUtc;
+
+                                var changedMetadataCount =
+                                (SchemaChanged ? 1 : 0) +
+                                (AlgorithmChanged ? 1 : 0);
+
+                                var configurationImpact =
+                                ChangedWeightCount >= 3 ||
+                                ChangedThresholdCount >= 2 ||
+                                SchemaChanged ||
+                                AlgorithmChanged
+                                ? "Medium"
+                                : ChangedWeightCount > 0 ||
+                                ChangedThresholdCount > 0
+                                ? "Low"
+                                : "None";
+
+                                var configurationImpactCss =
+                                configurationImpact.ToLowerInvariant();
+
+                                <section class="mgv-stage mgv-validation-stage">
+
+                                    <div class="mgv-validation-top">
+
+                                        <div class="mgv-validation-left">
+
+                                            <article class="mgv-panel mgv-validation-summary-panel">
+
+                                                <div class="mgv-section-heading">
+                                                    <span class="mgv-section-icon e-icons e-circle-check"></span>
+                                                    <div>
+                                                        <h3>Validation Summary</h3>
+                                                        <p>
+                                                            Deterministic validation completed against
+                                                            the supported governance rules.
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="mgv-validation-summary-grid">
+
+                                                    <div class="mgv-validation-summary-item">
+                                                        <span>Validation Rules</span>
+                                                        <strong>
+                                                            @passedValidationCount / @validationTotal
+                                                        </strong>
+                                                        <small class="@(allValidationPassed ? "valid" : "review")">
+                                                            <span class="e-icons @(allValidationPassed ? "e-circle-check" : "e-warning")"></span>
+                                                            @(allValidationPassed ? "Passed" : "Review Required")
+                                                        </small>
+                                                    </div>
+
+                                                    <div class="mgv-validation-summary-item">
+                                                        <span>Configuration Integrity</span>
+                                                        <strong>
+                                                            @(ConfigurationValid ? "Valid" : "Review")
+                                                        </strong>
+                                                        <small class="@(ConfigurationValid ? "valid" : "review")">
+                                                            <span class="e-icons @(ConfigurationValid ? "e-circle-check" : "e-warning")"></span>
+                                                            @(ConfigurationValid
+                                                                                                            ? "All required constraints passed"
+                                                                                                            : "Outstanding configuration issue")
+                                                        </small>
+                                                    </div>
+
+                                                    <div class="mgv-validation-summary-item">
+                                                        <span>Schema Compatibility</span>
+                                                        <strong>
+                                                            @(SchemaChanged ? "Changed" : "Compatible")
+                                                        </strong>
+                                                        <small class="@(SchemaChanged ? "review" : "valid")">
+                                                            <span class="e-icons @(SchemaChanged ? "e-warning" : "e-circle-check")"></span>
+                                                            @Display(FeatureSchemaVersion)
+                                                        </small>
+                                                    </div>
+
+                                                    <div class="mgv-validation-summary-item">
+                                                        <span>Total Weight</span>
+                                                        <strong>@($"{WeightTotal * 100m:0.00}%")</strong>
+                                                        <small class="@(WeightsValid ? "valid" : "review")">
+                                                            <span class="e-icons @(WeightsValid ? "e-circle-check" : "e-warning")"></span>
+                                                            @(WeightsValid ? "Balanced" : "Must equal 100.00%")
+                                                        </small>
+                                                    </div>
+
+                                                </div>
+
+                                            </article>
+
+                                            <article class="mgv-panel mgv-supported-evidence-panel">
+
+                                                <div class="mgv-section-heading">
+                                                    <span class="mgv-section-icon e-icons e-chart"></span>
+                                                    <div>
+                                                        <h3>Supported Evidence</h3>
+                                                        <p>
+                                                            Real configuration evidence available before submission.
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="mgv-evidence-strip">
+
+                                                    <div class="mgv-evidence-card valid">
+                                                        <span class="mgv-evidence-icon e-icons e-document"></span>
+                                                        <div>
+                                                            <strong>Feature Definitions</strong>
+                                                            <em>@WeightItems.Count configured</em>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="@($"mgv-evidence-card {(WeightsValid ? "valid" : "review")}")">
+                                                        <span class="mgv-evidence-icon e-icons @(WeightsValid ? "e-circle-check" : "e-warning")"></span>
+                                                        <div>
+                                                            <strong>Weight Balance</strong>
+                                                            <em>@(WeightsValid ? "Passed" : "Review")</em>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="@($"mgv-evidence-card {(ThresholdsValid ? "valid" : "review")}")">
+                                                        <span class="mgv-evidence-icon e-icons e-filter"></span>
+                                                        <div>
+                                                            <strong>Risk Thresholds</strong>
+                                                            <em>@(ThresholdsValid ? "Valid" : "Review")</em>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="@($"mgv-evidence-card {(SchemaChanged ? "review" : "valid")}")">
+                                                        <span class="mgv-evidence-icon e-icons e-settings"></span>
+                                                        <div>
+                                                            <strong>Schema Compatibility</strong>
+                                                            <em>@(SchemaChanged ? "Changed" : "Compatible")</em>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="@($"mgv-evidence-card {(effectivePeriodValid ? "valid" : "review")}")">
+                                                        <span class="mgv-evidence-icon e-icons e-document"></span>
+                                                        <div>
+                                                            <strong>Effective Period</strong>
+                                                            <em>@(effectivePeriodValid ? "Valid" : "Review")</em>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="@($"mgv-evidence-card {(WorkflowPreview?.IsConfigured == true ? "valid" : "review")}")">
+                                                        <span class="mgv-evidence-icon e-icons e-workflow"></span>
+                                                        <div>
+                                                            <strong>Approval Route</strong>
+                                                            <em>
+                                                                @(WorkflowPreview?.IsConfigured == true
+                                                                                                                    ? $"{WorkflowPreview.ApprovalLevels} level(s)"
+                                                                                                                    : "Missing")
+                                                            </em>
+                                                        </div>
+                                                    </div>
+
+                                                </div>
+
+                                            </article>
+
+                                        </div>
+
+                                        <aside class="mgv-validation-right">
+
+                                            <article class="mgv-panel mgv-governance-recommendation-panel">
+
+                                                <div class="mgv-section-heading">
+                                                    <span class="mgv-section-icon e-icons e-shield"></span>
+                                                    <div>
+                                                        <h3>Governance Recommendation</h3>
+                                                        <p>Decision guidance from validated configuration evidence.</p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="mgv-governance-recommendation-body">
+
+                                                    <div class="mgv-readiness-ring"
+                                                         style="@($"--mgv-readiness-angle:{readinessPercent * 3.6:0.##}deg")">
+                                                        <div>
+                                                            <strong>@readinessPercent%</strong>
+                                                            <span>
+                                                                @(allValidationPassed ? "Ready" : "Review")
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="mgv-governance-recommendation-copy">
+
+                                                        <div>
+                                                            <strong>
+                                                                @(allValidationPassed
+                                                                                                                    ? "Strong configuration alignment"
+                                                                                                                    : "Configuration review required")
+                                                            </strong>
+                                                            <p>
+                                                                @(allValidationPassed
+                                                                                                                    ? "The proposed version meets the supported governance rules and is ready for detailed change review."
+                                                                                                                    : "Resolve the outstanding validation findings before workflow submission.")
+                                                            </p>
+                                                        </div>
+
+                                                        <dl class="mgv-governance-facts">
+                                                            <div>
+                                                                <dt>Configuration Impact</dt>
+                                                                <dd>
+                                                                    <span class="@($"mgv-impact-chip {configurationImpactCss}")">
+                                                                        @configurationImpact
+                                                                    </span>
+                                                                </dd>
+                                                            </div>
+
+                                                            <div>
+                                                                <dt>Changed Metadata</dt>
+                                                                <dd>@changedMetadataCount</dd>
+                                                            </div>
+
+                                                            <div>
+                                                                <dt>Approval Route</dt>
+                                                                <dd>
+                                                                    @(WorkflowPreview?.IsConfigured == true
+                                                                                                                            ? $"Standard ({WorkflowPreview.ApprovalLevels} approvals)"
+                                                                                                                            : "Not configured")
+                                                                </dd>
+                                                            </div>
+                                                        </dl>
+
+                                                    </div>
+
+                                                </div>
+
+                                            </article>
+
+                                            <article class="mgv-simulation-boundary-panel">
+
+                                                <span class="mgv-simulation-boundary-icon e-icons e-info"></span>
+
+                                                <div>
+                                                    <strong>Simulation Boundary</strong>
+                                                    <p>
+                                                        No synthetic performance values are displayed.
+                                                        Accuracy, recall, calibration and false-positive estimates
+                                                        require a dedicated backtesting service for Draft versions.
+                                                    </p>
+                                                </div>
+
+                                            </article>
+
+                                        </aside>
+
+                                    </div>
+
+                                    <article class="mgv-panel mgv-distribution-panel">
+
+                                        <div class="mgv-distribution-header">
+
+                                            <div class="mgv-section-heading">
+                                                <span class="mgv-section-icon e-icons e-chart"></span>
+                                                <div>
+                                                    <h3>Weight Distribution Comparison</h3>
+                                                    <p>
+                                                        Base versus proposed feature weights with
+                                                        contribution and impact analysis.
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div class="mgv-distribution-summary">
+
+                                                <div>
+                                                    <span>Total Features</span>
+                                                    <strong>@WeightItems.Count</strong>
+                                                </div>
+
+                                                <div>
+                                                    <span>Changed Features</span>
+                                                    <strong>@ChangedWeightCount</strong>
+                                                </div>
+
+                                                <div>
+                                                    <span>Base Total</span>
+                                                    <strong>@($"{baseWeightTotal * 100m:0.00}%")</strong>
+                                                </div>
+
+                                                <div>
+                                                    <span>Proposed Total</span>
+                                                    <strong>@($"{WeightTotal * 100m:0.00}%")</strong>
+                                                </div>
+
+                                            </div>
+
+                                        </div>
+
+                                        <div class="mgv-distribution-table">
+
+                                            <div class="mgv-distribution-table-header">
+                                                <span>#</span>
+                                                <span>Feature</span>
+                                                <span>Base Weight</span>
+                                                <span>Proposed Weight</span>
+                                                <span>Base %</span>
+                                                <span>Proposed %</span>
+                                                <span>Change</span>
+                                                <span>Impact</span>
+                                            </div>
+
+                                            <div class="mgv-distribution-table-body">
+
+                                                @for (var index = 0;
+                                                                                    index < WeightItems.Count;
+                                                                                    index++)
+                                                {
+                                                    var item = WeightItems[index];
+
+                                                    var baseBarPercentage =
+                                                    ClampPercentage(
+                                                    item.BaseWeight /
+                                                    maxDistributionWeight *
+                                                    100m);
+
+                                                    var proposedBarPercentage =
+                                                    ClampPercentage(
+                                                    item.NewWeight /
+                                                    maxDistributionWeight *
+                                                    100m);
+
+                                                    var impact =
+                                                    ImpactLabel(item.Change);
+
+                                                    <div class="mgv-distribution-table-row">
+
+                                                        <span class="mgv-distribution-index">
+                                                            @(index + 1)
+                                                        </span>
+
+                                                        <div class="mgv-distribution-feature">
+                                                            <strong>@item.DisplayName</strong>
+                                                            <small>@item.FeatureCode</small>
+                                                        </div>
+
+                                                        <div class="mgv-distribution-weight-cell base">
+                                                            <div class="mgv-distribution-weight-track">
+                                                                <span style="@($"width:{baseBarPercentage:0.##}%")"></span>
+                                                            </div>
+                                                            <em>@($"{item.BaseWeight * 100m:0.00}%")</em>
+                                                        </div>
+
+                                                        <div class="mgv-distribution-weight-cell proposed">
+                                                            <div class="mgv-distribution-weight-track">
+                                                                <span style="@($"width:{proposedBarPercentage:0.##}%")"></span>
+                                                            </div>
+                                                            <em>@($"{item.NewWeight * 100m:0.00}%")</em>
+                                                        </div>
+
+                                                        <span>@($"{item.BaseWeight * 100m:0.00}%")</span>
+
+                                                        <span>@($"{item.NewWeight * 100m:0.00}%")</span>
+
+                                                        <span class="@($"mgv-distribution-change {(item.Change > 0m ? "up" : item.Change < 0m ? "down" : "none")}")">
+                                                            @($"{item.Change * 100m:+0.00;-0.00;0.00}%")
+                                                        </span>
+
+                                                        <span class="@($"mgv-impact-chip {impact.ToLowerInvariant()}")">
+                                                            @impact
+                                                        </span>
+
+                                                    </div>
+                                                }
+
+                                </div>
+
+                                <div class="@($"mgv-distribution-balance {(WeightsValid ? "valid" : "review")}")">
+
+                                    <div>
+                                        <strong>Balance Check</strong>
+                                        <span class="e-icons @(WeightsValid ? "e-circle-check" : "e-warning")"></span>
+                                        <em>
+                                            @(WeightsValid
+                                                                                        ? "Base and proposed totals are balanced."
+                                                                                        : "The proposed total must equal 100.00%.")
+                                                    </em>
+                                                </div>
+
+                                                <div class="mgv-distribution-balance-values">
+                                                    <span>
+                                                        Base
+                                                        <strong>@($"{baseWeightTotal * 100m:0.00}%")</strong>
+                                                    </span>
+
+                                                    <span>
+                                                        Proposed
+                                                        <strong>@($"{WeightTotal * 100m:0.00}%")</strong>
+                                                    </span>
+                                                </div>
+
+                                                <div class="mgv-distribution-impact-legend">
+                                                    <span class="high">High</span>
+                                                    <span class="medium">Medium</span>
+                                                    <span class="low">Low</span>
+                                                    <span class="none">None</span>
+                                                </div>
+
+                                            </div>
+
+                                        </div>
+
+                                    </article>
+
+                                </section>
+                            }
+                            else if (CurrentStep == 4)
+                            {
+                                <section class="mgv-stage mgv-review-stage">
+
+                                    <aside class="mgv-review-summary">
+
+                                        <div class="mgv-review-stat purple">
+                                            <span class="e-icons e-settings"></span>
+                                            <div>
+                                                <strong>@ChangedWeightCount</strong>
+                                                <small>Weights Changed</small>
+                                            </div>
+                                        </div>
+
+                                        <div class="mgv-review-stat amber">
+                                            <span class="e-icons e-filter"></span>
+                                            <div>
+                                                <strong>@ChangedThresholdCount</strong>
+                                                <small>Thresholds Changed</small>
+                                            </div>
+                                        </div>
+
+                                        <div class="mgv-review-stat blue">
+                                            <span class="e-icons e-document"></span>
+                                            <div>
+                                                <strong>@((SchemaChanged ? 1 : 0) + (AlgorithmChanged ? 1 : 0))</strong>
+                                                <small>Metadata Changes</small>
+                                            </div>
+                                        </div>
+
+                                        <div class="mgv-review-stat orange">
+                                            <span class="e-icons e-warning"></span>
+                                            <div>
+                                                <strong>
+                                                    @(
+                                                                                            ChangedWeightCount >= 3 ||
+                                                                                            ChangedThresholdCount >= 2 ||
+                                                                                            SchemaChanged ||
+                                                                                            AlgorithmChanged
+                                                                                            ? "Medium"
+                                                                                            : ChangedWeightCount > 0 ||
+                                                                                            ChangedThresholdCount > 0
+                                                                                            ? "Low"
+                                                                                            : "None"
+                                                                                            )
+                                                </strong>
+                                                <small>Impact Level</small>
+                                            </div>
+                                        </div>
+
+                                        <div class="mgv-review-stat green">
+                                            <span class="e-icons e-circle-check"></span>
+                                            <div>
+                                                <strong>@(ConfigurationValid ? "Full" : "Review")</strong>
+                                                <small>Compatibility</small>
+                                            </div>
+                                        </div>
+
+                                        <div class="mgv-review-stat green">
+                                            <span class="e-icons e-shield"></span>
+                                            <div>
+                                                <strong>@(SchemaChanged || AlgorithmChanged ? "1" : "0")</strong>
+                                                <small>Breaking Changes</small>
+                                            </div>
+                                        </div>
+
+                                    </aside>
+
+                                    <div class="mgv-review-main">
+
+                                        <div class="mgv-review-command-bar">
+
+                                            <div>
+                                                <span class="mgv-review-command-icon e-icons e-compare"></span>
+                                                <div>
+                                                    <h3>Governance Change Review</h3>
+                                                    <p>
+                                                        Verify every difference between the active base
+                                                        version and the proposed Draft before workflow submission.
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <span class="@($"mgv-review-readiness {(ConfigurationValid ? "ready" : "review")}")">
+                                                <span class="e-icons @(ConfigurationValid ? "e-circle-check" : "e-warning")"></span>
+                                                @(ConfigurationValid ? "Ready for Workflow" : "Review Required")
+                                            </span>
+
+                                        </div>
+
+                                        <div class="mgv-review-top">
+
+                                            <article class="mgv-panel mgv-review-weights-panel">
+
+                                                <div class="mgv-section-heading">
+                                                    <span class="mgv-section-icon e-icons e-settings"></span>
+                                                    <div>
+                                                        <h3>Weights Comparison</h3>
+                                                        <p>
+                                                            Exact feature contribution changes from
+                                                            @($"v{Editor.BaseVersion}") to @($"v{NewVersion}").
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="mgv-review-table">
+
+                                                    <div class="mgv-review-table-header">
+                                                        <span>Feature</span>
+                                                        <span>Base</span>
+                                                        <span>Proposed</span>
+                                                        <span>Change</span>
+                                                        <span>Impact</span>
+                                                    </div>
+
+                                                    <div class="mgv-review-table-body">
+                                                        @foreach (var item in WeightItems)
+                                                        {
+                                                            <div class="mgv-review-table-row">
+                                                                <div class="mgv-review-feature">
+                                                                    <strong>@item.DisplayName</strong>
+                                                                    <small>@item.FeatureCode</small>
+                                                                </div>
+
+                                                                <span>@item.BaseWeight.ToString("0.0000")</span>
+                                                                <span>@item.NewWeight.ToString("0.0000")</span>
+
+                                                                <span class="@(item.Change > 0m
+                                                                                                                                          ? "increase"
+                                                                                                                                          : item.Change < 0m
+                                                                                                                                              ? "decrease"
+                                                                                                                                              : "neutral")">
+                                                                    @FormatSigned(item.Change)
+                                                                </span>
+
+                                                                <em class="@($"mgv-impact-chip {ImpactLabel(item.Change).ToLowerInvariant()}")">
+                                                                    @ImpactLabel(item.Change)
+                                                                </em>
+                                                            </div>
+                                                        }
+                                        </div>
+
+                                        <div class="@($"mgv-review-total {(WeightsValid ? "valid" : "invalid")}")">
+                                            <strong>Weight Balance</strong>
+                                            <span>
+                                                @Editor.Weights.Sum(item => item.BaseWeight).ToString("0.0000")
+                                                →
+                                                @WeightTotal.ToString("0.0000")
+                                            </span>
+                                            <em>@(WeightsValid ? "Balanced" : "Review Required")</em>
+                                        </div>
+
+                                    </div>
+
+                                </article>
+
+                                <article class="mgv-panel mgv-review-thresholds-panel">
+
+                                    <div class="mgv-section-heading">
+                                        <span class="mgv-section-icon e-icons e-filter"></span>
+                                        <div>
+                                            <h3>Thresholds Comparison</h3>
+                                            <p>Visual comparison of governed risk-band boundaries.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="mgv-threshold-review-legend">
+                                        <span class="base">Base</span>
+                                        <span class="proposed">Proposed</span>
+                                    </div>
+
+                                    <div class="mgv-threshold-review-list">
+
+                                        <div class="mgv-threshold-review-row moderate">
+
+                                            <div class="mgv-threshold-review-title">
+                                                <span></span>
+                                                <strong>Moderate</strong>
+                                            </div>
+
+                                            <div class="mgv-threshold-review-values">
+                                                <span>@Editor.ModerateThreshold.ToString("0.0000")</span>
+                                                <span>@ModerateThreshold.ToString("0.0000")</span>
+                                                <em>@FormatSigned(ModerateThreshold - Editor.ModerateThreshold)</em>
+                                            </div>
+
+                                            <div class="mgv-threshold-review-track">
+                                                <span class="base"
+                                                      style="@($"left:{Math.Clamp(Editor.ModerateThreshold, 0m, 100m):0.##}%")"></span>
+                                                <span class="proposed"
+                                                      style="@($"left:{Math.Clamp(ModerateThreshold, 0m, 100m):0.##}%")"></span>
+                                            </div>
+
+                                        </div>
+
+                                        <div class="mgv-threshold-review-row high">
+
+                                            <div class="mgv-threshold-review-title">
+                                                <span></span>
+                                                <strong>High</strong>
+                                            </div>
+
+                                            <div class="mgv-threshold-review-values">
+                                                <span>@Editor.HighThreshold.ToString("0.0000")</span>
+                                                <span>@HighThreshold.ToString("0.0000")</span>
+                                                <em>@FormatSigned(HighThreshold - Editor.HighThreshold)</em>
+                                            </div>
+
+                                            <div class="mgv-threshold-review-track">
+                                                <span class="base"
+                                                      style="@($"left:{Math.Clamp(Editor.HighThreshold, 0m, 100m):0.##}%")"></span>
+                                                <span class="proposed"
+                                                      style="@($"left:{Math.Clamp(HighThreshold, 0m, 100m):0.##}%")"></span>
+                                            </div>
+
+                                        </div>
+
+                                        <div class="mgv-threshold-review-row critical">
+
+                                            <div class="mgv-threshold-review-title">
+                                                <span></span>
+                                                <strong>Critical</strong>
+                                            </div>
+
+                                            <div class="mgv-threshold-review-values">
+                                                <span>@Editor.CriticalThreshold.ToString("0.0000")</span>
+                                                <span>@CriticalThreshold.ToString("0.0000")</span>
+                                                <em>@FormatSigned(CriticalThreshold - Editor.CriticalThreshold)</em>
+                                            </div>
+
+                                            <div class="mgv-threshold-review-track">
+                                                <span class="base"
+                                                      style="@($"left:{Math.Clamp(Editor.CriticalThreshold, 0m, 100m):0.##}%")"></span>
+                                                <span class="proposed"
+                                                      style="@($"left:{Math.Clamp(CriticalThreshold, 0m, 100m):0.##}%")"></span>
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+                                    <div class="@($"mgv-threshold-review-status {(ThresholdsValid ? "valid" : "invalid")}")">
+                                        <span class="e-icons @(ThresholdsValid ? "e-circle-check" : "e-warning")"></span>
+                                        <p>
+                                            @(ThresholdsValid
+                                                                                        ? "Threshold ordering and allowed ranges are valid."
+                                                                                        : "Threshold values must satisfy 0 ≤ Moderate < High < Critical ≤ 100.")
+                                                    </p>
+                                                </div>
+
+                                            </article>
+
+                                        </div>
+
+                                        <div class="mgv-review-bottom">
+
+                                            <article class="mgv-panel mgv-review-diff-panel">
+
+                                                <div class="mgv-section-heading">
+                                                    <span class="mgv-section-icon e-icons e-document"></span>
+                                                    <div>
+                                                        <h3>Full Configuration Diff</h3>
+                                                        <p>Governed metadata and configuration change register.</p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="mgv-diff-list">
+
+                                                    <div>
+                                                        <span class="e-icons e-circle-check"></span>
+                                                        <strong>Algorithm</strong>
+                                                        <em class="@(AlgorithmChanged ? "changed" : "unchanged")">
+                                                            @(AlgorithmChanged ? "Changed" : "Unchanged")
+                                                        </em>
+                                                        <p>@Editor.Algorithm → @Algorithm</p>
+                                                    </div>
+
+                                                    <div>
+                                                        <span class="e-icons e-circle-check"></span>
+                                                        <strong>Feature Schema</strong>
+                                                        <em class="@(SchemaChanged ? "changed" : "unchanged")">
+                                                            @(SchemaChanged ? "Changed" : "Unchanged")
+                                                        </em>
+                                                        <p>@Editor.FeatureSchemaVersion → @FeatureSchemaVersion</p>
+                                                    </div>
+
+                                                    <div>
+                                                        <span class="e-icons e-circle-check"></span>
+                                                        <strong>Effective Period</strong>
+                                                        <em class="changed">Changed</em>
+                                                        <p>
+                                                            @EffectiveFromUtc.ToString("dd MMM yyyy HH:mm") UTC
+                                                            →
+                                                            @(EffectiveToUtc.HasValue
+                                                                                                            ? $"{EffectiveToUtc.Value:dd MMM yyyy HH:mm} UTC"
+                                                                                                            : "Open ended")
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <span class="e-icons e-circle-check"></span>
+                                                        <strong>Weight Configuration</strong>
+                                                        <em class="@(ChangedWeightCount > 0 ? "changed" : "unchanged")">
+                                                            @(ChangedWeightCount > 0 ? "Changed" : "Unchanged")
+                                                        </em>
+                                                        <p>@ChangedWeightCount feature weight(s) changed.</p>
+                                                    </div>
+
+                                                    <div>
+                                                        <span class="e-icons e-circle-check"></span>
+                                                        <strong>Risk Thresholds</strong>
+                                                        <em class="@(ChangedThresholdCount > 0 ? "changed" : "unchanged")">
+                                                            @(ChangedThresholdCount > 0 ? "Changed" : "Unchanged")
+                                                        </em>
+                                                        <p>@ChangedThresholdCount threshold value(s) changed.</p>
+                                                    </div>
+
+                                                </div>
+
+                                            </article>
+
+                                            <article class="mgv-panel mgv-review-justification-panel">
+
+                                                <div class="mgv-section-heading">
+                                                    <span class="mgv-section-icon e-icons e-comment"></span>
+                                                    <div>
+                                                        <h3>Governance Justification</h3>
+                                                        <p>Recorded in model audit and workflow history.</p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="mgv-justification-meta">
+                                                    <span>
+                                                        <strong>Target</strong>
+                                                        @Editor.ModelCode @($"v{NewVersion}")
+                                                    </span>
+                                                    <span>
+                                                        <strong>Workflow</strong>
+                                                        @(WorkflowPreview?.WorkflowName ?? "Not configured")
+                                                    </span>
+                                                </div>
+
+                                                <div class="mgv-justification-preview">
+                                                    @Display(Justification)
+                                                </div>
+
+                                                <div class="mgv-character-count">
+                                                    @Justification.Length / 2000 characters
+                                                </div>
+
+                                            </article>
+
+                                        </div>
+
+                                    </div>
+
+                                </section>
+                            }
+                            else if (CurrentStep == 5)
+                            {
+                                <section class="mgv-stage mgv-submit-stage">
+
+                                    <article class="mgv-panel mgv-workflow-panel">
+
+                                        <div class="mgv-section-heading">
+                                            <span class="mgv-section-icon e-icons e-workflow"></span>
+                                            <div>
+                                                <h3>Approval Workflow</h3>
+                                                <p>
+                                                    The Draft will be routed through the active
+                                                    model-governance approval process.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        @if (WorkflowPreview?.IsConfigured == true)
+                                        {
+                                            <div class="mgv-workflow-name">
+                                                <span>Workflow</span>
+                                                <strong>@WorkflowPreview.WorkflowName</strong>
+                                                <small>@WorkflowPreview.WorkflowCode</small>
+                                            </div>
+
+                                            <div class="mgv-workflow-timeline">
+
+                                                @for (var index = 0;
+                                                                                index < WorkflowPreview.RoleCodes.Count;
+                                                                                index++)
+                                                {
+                                                    var role = WorkflowPreview.RoleCodes[index];
+
+                                                    <div class="mgv-workflow-role">
+                                                        <span>@(index + 1)</span>
+                                                        <div>
+                                                            <strong>@role</strong>
+                                                            <small>
+                                                                @(index == WorkflowPreview.RoleCodes.Count - 1
+                                                                                                            ? "Final approval and production activation"
+                                                                                                            : "Model governance review")
+                                                            </small>
+                                                        </div>
+                                                    </div>
+
+                                                    @if (index < WorkflowPreview.RoleCodes.Count - 1)
+                                                    {
+                                                        <div class="mgv-workflow-connector"></div>
+                                                    }
+                                                }
+
+                                                <div class="mgv-workflow-role activation">
+                                                    <span class="e-icons e-lock"></span>
+                                                    <div>
+                                                        <strong>System Activation</strong>
+                                                        <small>
+                                                            Activate the approved version and retire
+                                                            the previous Active version atomically.
+                                                        </small>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="mgv-workflow-missing">
+                                                <span class="e-icons e-warning"></span>
+                                                <div>
+                                                    <strong>Workflow not configured</strong>
+                                                    <p>
+                                                        Configure and activate a workflow with flow type
+                                                        <code>modelgovernance</code> before submission.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        }
+
+                                    </article>
+
+                                    <article class="mgv-panel mgv-workflow-details-panel">
+
+                                        <div class="mgv-section-heading">
+                                            <span class="mgv-section-icon e-icons e-settings"></span>
+                                            <div>
+                                                <h3>Workflow Details</h3>
+                                                <p>Resolved routing information for this submission.</p>
+                                            </div>
+                                        </div>
+
+                                        <dl class="mgv-workflow-details">
+                                            <div>
+                                                <dt>Workflow Name</dt>
+                                                <dd>@(WorkflowPreview?.WorkflowName ?? "—")</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Workflow Code</dt>
+                                                <dd>@(WorkflowPreview?.WorkflowCode ?? "—")</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Approval Levels</dt>
+                                                <dd>@(WorkflowPreview?.ApprovalLevels ?? 0)</dd>
+                                            </div>
+                                            <div>
+                                                <dt>First Approval Role</dt>
+                                                <dd>@(WorkflowPreview?.FirstRoleCode ?? "—")</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Status After Submission</dt>
+                                                <dd>
+                                                    <span class="mgv-pending-chip">Pending Approval</span>
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt>Activation Policy</dt>
+                                                <dd>Final approval only</dd>
+                                            </div>
+                                        </dl>
+
+                                        <div class="mgv-activation-control">
+                                            <span class="e-icons e-shield"></span>
+                                            <p>
+                                                Submission does not affect production predictions.
+                                                The existing Active model remains in use until the
+                                                final workflow role approves this version.
+                                            </p>
+                                        </div>
+
+                                    </article>
+
+                                    <aside class="mgv-panel mgv-submission-summary-panel">
+
+                                        <div class="mgv-section-heading">
+                                            <span class="mgv-section-icon e-icons e-document"></span>
+                                            <div>
+                                                <h3>Submission Summary</h3>
+                                                <p>Final governed payload.</p>
+                                            </div>
+                                        </div>
+
+                                        <dl class="mgv-submission-summary">
+                                            <div>
+                                                <dt>Model Code</dt>
+                                                <dd>@Editor.ModelCode</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Base Version</dt>
+                                                <dd class="mgv-success">@($"v{Editor.BaseVersion} ({Editor.BaseStatus})")</dd>
+                                            </div>
+                                            <div>
+                                                <dt>New Version</dt>
+                                                <dd>@($"v{NewVersion}")</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Status</dt>
+                                                <dd><span class="mgv-status-chip">Draft</span></dd>
+                                            </div>
+                                            <div>
+                                                <dt>Feature Schema</dt>
+                                                <dd>@Display(FeatureSchemaVersion)</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Algorithm</dt>
+                                                <dd>@Display(Algorithm)</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Effective From</dt>
+                                                <dd>@EffectiveFromUtc.ToString("dd MMM yyyy HH:mm") UTC</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Weight Total</dt>
+                                                <dd class="mgv-success">
+                                                    @WeightTotal.ToString("0.0000")
+                                                    (@($"{WeightTotal * 100m:0.00}%"))
+                                                </dd>
+                                            </div>
+                                        </dl>
+
+                                        <div class="mgv-summary-thresholds">
+                                            <strong>Risk Thresholds</strong>
+                                            <span class="moderate">Moderate: @ModerateThreshold.ToString("0.0000")</span>
+                                            <span class="high">High: @HighThreshold.ToString("0.0000")</span>
+                                            <span class="critical">Critical: @CriticalThreshold.ToString("0.0000")</span>
+                                        </div>
+
+                                        <div class="mgv-final-note">
+                                            <span class="e-icons e-circle-check"></span>
+                                            <p>
+                                                This creates the new version as Draft and routes it
+                                                through approval. It does not activate the model immediately.
+                                            </p>
+                                        </div>
+
+                                    </aside>
+
+                                </section>
+                            }
+
+                        </main>
+                    }
+
+                    <footer class="mgv-footer">
+
+                        <SfButton CssClass="mgv-footer-button secondary"
+                                  Disabled="@Saving"
+                                  OnClick="CloseAsync">
+                            Cancel
+                        </SfButton>
+
+                        <div class="mgv-footer-actions">
+
+                            @if (CurrentStep > 1)
+                            {
+                                <SfButton CssClass="mgv-footer-button secondary"
+                                          Disabled="@Saving"
+                                          OnClick="PreviousStep">
+                                    Back
+                                </SfButton>
+                            }
+
+                            @if (CurrentStep > 1)
+                            {
+                                <SfButton CssClass="mgv-footer-button secondary"
+                                          Disabled="@(!CanSaveDraft || Saving)"
+                                          OnClick="SaveDraftAsync">
+                                    @(Saving && !Submitting ? "Saving…" : "Save as Draft")
+                                </SfButton>
+                            }
+
+                            @if (CurrentStep < 5)
+                            {
+                                <SfButton CssClass="mgv-footer-button primary"
+                                          IsPrimary="true"
+                                          Disabled="@(!CanAdvanceCurrentStep || Saving)"
+                                          OnClick="NextStep">
+                                    Next: @(Steps.ElementAtOrDefault(CurrentStep)?.Title ?? "Continue")
+                                    <span class="e-icons e-arrow-right"></span>
+                                </SfButton>
+                            }
+                            else
+                            {
+                                <SfButton CssClass="mgv-footer-button primary"
+                                          IconCss="e-icons e-lock"
+                                          IsPrimary="true"
+                                          Disabled="@(!CanSubmit || Saving)"
+                                          OnClick="SubmitForApprovalAsync">
+                                    @(Saving && Submitting
+                                                                ? "Submitting…"
+                                                                : "Submit for Approval")
+                                </SfButton>
+                            }
+
+                        </div>
+
+                    </footer>
+
+                </div>
+            </Content>
+        </DialogTemplates>
+
+    </SfDialog>
+}
+
+<style>
+    .mgv-dialog.e-dialog {
+        min-width: 960px !important;
+        max-width: 1120px !important;
+        border: 0 !important;
+        border-radius: 18px !important;
+        overflow: hidden !important;
+        box-shadow: 0 28px 80px rgba(16, 24, 40, 0.30) !important;
+    }
+
+    .mgv-dialog .e-dlg-content {
+        height: 100% !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .mgv-shell {
+        --mgv-purple: #6418c3;
+        --mgv-purple-strong: #5511ad;
+        --mgv-purple-soft: #f2eaff;
+        --mgv-bg: #f8f9fc;
+        --mgv-panel: #ffffff;
+        --mgv-border: #dde3ee;
+        --mgv-border-soft: #edf0f5;
+        --mgv-text: #172033;
+        --mgv-muted: #667085;
+        --mgv-success: #039855;
+        --mgv-warning: #f79009;
+        --mgv-danger: #d92d20;
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        height: 100%;
+        min-height: 0;
+        color: var(--mgv-text);
+        background: var(--mgv-bg);
+        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+        font-size: 14px;
+    }
+
+    .mgv-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        min-height: 76px;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--mgv-border);
+        background: #ffffff;
+    }
+
+    .mgv-title-area,
+    .mgv-title-line,
+    .mgv-header-context,
+    .mgv-section-heading,
+    .mgv-heading-group {
+        display: flex;
+        align-items: center;
+    }
+
+    .mgv-title-area {
+        min-width: 0;
+        gap: 14px;
+    }
+
+    .mgv-title-icon {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        color: #ffffff;
+        background: linear-gradient(145deg, #7c3aed, #5511ad);
+        box-shadow: 0 10px 24px rgba(100, 24, 195, 0.25);
+        font-size: 22px;
+    }
+
+    .mgv-title-line {
+        gap: 10px;
+    }
+
+        .mgv-title-line h2 {
+            margin: 0;
+            color: #101828;
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+        }
+
+    .mgv-title-copy p {
+        margin: 4px 0 0;
+        color: var(--mgv-muted);
+        font-size: 13px;
+        line-height: 1.45;
+    }
+
+    .mgv-status-chip,
+    .mgv-pending-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 24px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 750;
+        white-space: nowrap;
+    }
+
+    .mgv-status-chip {
+        color: #6d28d9;
+        background: #efe6ff;
+    }
+
+    .mgv-pending-chip {
+        color: #7a2e0e;
+        background: #ffead5;
+    }
+
+    .mgv-header-context {
+        flex: 0 0 auto;
+        gap: 0;
+    }
+
+    .mgv-context-item {
+        display: grid;
+        gap: 3px;
+        min-width: 150px;
+        padding: 0 22px;
+        border-right: 1px solid var(--mgv-border);
+    }
+
+        .mgv-context-item span {
+            color: #7a8699;
+            font-size: 12px;
+        }
+
+        .mgv-context-item strong {
+            color: #101828;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+    .mgv-success {
+        color: var(--mgv-success) !important;
+    }
+
+    .mgv-close-button.e-btn {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        margin-left: 16px;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 10px !important;
+        color: #667085 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+        .mgv-close-button.e-btn:hover {
+            color: #344054 !important;
+            background: #f2f4f7 !important;
+        }
+
+    .mgv-stepper {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0;
+        min-height: 66px;
+        padding: 0 24px;
+        border-bottom: 1px solid var(--mgv-border);
+        background: #ffffff;
+    }
+
+    .mgv-step.e-btn {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 11px !important;
+        min-width: 0 !important;
+        min-height: 66px !important;
+        padding: 10px 12px !important;
+        border: 0 !important;
+        border-bottom: 3px solid transparent !important;
+        border-radius: 0 !important;
+        color: #7b8799 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        text-transform: none !important;
+        white-space: normal !important;
+    }
+
+        .mgv-step.e-btn:hover {
+            background: #fbf9ff !important;
+        }
+
+    .mgv-step-number {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 29px;
+        height: 29px;
+        border-radius: 50%;
+        color: #667085;
+        background: #eef1f6;
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .mgv-step-copy {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+        text-align: left;
+    }
+
+        .mgv-step-copy strong {
+            color: inherit;
+            font-size: 13px;
+            font-weight: 750;
+        }
+
+        .mgv-step-copy small {
+            color: #8a94a6;
+            font-size: 11.5px;
+            line-height: 1.3;
+        }
+
+    .mgv-step.active.e-btn {
+        border-bottom-color: var(--mgv-purple) !important;
+        color: var(--mgv-purple) !important;
+    }
+
+    .mgv-step.active .mgv-step-number {
+        color: #ffffff;
+        background: var(--mgv-purple);
+    }
+
+    .mgv-step.completed .mgv-step-number {
+        color: #027a48;
+        background: #e6f8ef;
+    }
+
+    .mgv-step.e-disabled {
+        opacity: 0.60 !important;
+    }
+
+    .mgv-workspace {
+        min-height: 0;
+        overflow: auto;
+        padding: 13px;
+        background: var(--mgv-bg);
+    }
+
+    .mgv-stage {
+        min-width: 0;
+        min-height: 100%;
+    }
+
+    .mgv-panel {
+        min-width: 0;
+        padding: 18px;
+        border: 1px solid var(--mgv-border);
+        border-radius: 14px;
+        background: var(--mgv-panel);
+        box-shadow: 0 8px 24px rgba(16, 24, 40, 0.035);
+    }
+
+    .mgv-section-heading {
+        gap: 11px;
+        margin-bottom: 18px;
+    }
+
+        .mgv-section-heading h3 {
+            margin: 0;
+            color: #5b21b6;
+            font-size: 17px;
+            font-weight: 800;
+        }
+
+        .mgv-section-heading p {
+            margin: 3px 0 0;
+            color: var(--mgv-muted);
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+
+    .mgv-section-icon {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        color: var(--mgv-purple);
+        background: var(--mgv-purple-soft);
+        font-size: 17px;
+    }
+
+    .mgv-heading-actions {
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .mgv-heading-group {
+        gap: 11px;
+    }
+
+    .mgv-identity-stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1.85fr) minmax(340px, 0.85fr);
+        align-items: start;
+        gap: 16px;
+    }
+
+    .mgv-identity-aside,
+    .mgv-configuration-aside {
+        display: grid;
+        align-content: start;
+        gap: 16px;
+        min-width: 0;
+    }
+
+    .mgv-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .mgv-field {
+        display: grid;
+        gap: 7px;
+        min-width: 0;
+    }
+
+    .mgv-field-full {
+        grid-column: 1 / -1;
+    }
+
+    .mgv-field label {
+        color: #344054;
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+        .mgv-field label b {
+            color: var(--mgv-danger);
+        }
+
+    .mgv-field small {
+        color: #7a8699;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .mgv-field .e-input-group,
+    .mgv-field .e-control-wrapper {
+        min-height: 42px !important;
+        border-radius: 8px !important;
+    }
+
+    .mgv-field input,
+    .mgv-field textarea {
+        font-size: 13.5px !important;
+    }
+
+    .mgv-field textarea {
+        min-height: 96px !important;
+        line-height: 1.5 !important;
+    }
+
+    .mgv-character-count {
+        margin-top: 3px;
+        color: #7a8699;
+        font-size: 12px;
+        text-align: right;
+    }
+
+    .mgv-snapshot-header {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+        .mgv-snapshot-header > div {
+            display: grid;
+            gap: 4px;
+            padding: 12px;
+            border: 1px solid var(--mgv-border-soft);
+            border-radius: 10px;
+            background: #fafbfe;
+        }
+
+        .mgv-snapshot-header span,
+        .mgv-snapshot-metrics span {
+            color: #7a8699;
+            font-size: 12px;
+        }
+
+        .mgv-snapshot-header strong {
+            font-size: 14px;
+        }
+
+    .mgv-snapshot-metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+        .mgv-snapshot-metrics > div {
+            display: grid;
+            gap: 4px;
+            min-height: 72px;
+            padding: 11px;
+            border: 1px solid var(--mgv-border-soft);
+            border-radius: 10px;
+            background: #fafbfe;
+        }
+
+        .mgv-snapshot-metrics strong {
+            color: #101828;
+            font-size: 15px;
+        }
+
+    .mgv-snapshot-note,
+    .mgv-validation-note,
+    .mgv-activation-control,
+    .mgv-final-note,
+    .mgv-workflow-missing {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 14px;
+        padding: 13px;
+        border-radius: 9px;
+        font-size: 12.5px;
+        line-height: 1.5;
+    }
+
+    .mgv-snapshot-note {
+        color: #1849a9;
+        border: 1px solid #b2ddff;
+        background: #eff8ff;
+    }
+
+        .mgv-snapshot-note p,
+        .mgv-validation-note p,
+        .mgv-activation-control p,
+        .mgv-final-note p,
+        .mgv-workflow-missing p {
+            margin: 0;
+        }
+
+    .mgv-guidance-list {
+        display: grid;
+        gap: 12px;
+    }
+
+        .mgv-guidance-list > div {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+            .mgv-guidance-list > div > span {
+                display: grid;
+                place-items: center;
+                flex: 0 0 auto;
+                width: 25px;
+                height: 25px;
+                border-radius: 50%;
+                color: var(--mgv-purple);
+                background: var(--mgv-purple-soft);
+                font-size: 12px;
+                font-weight: 800;
+            }
+
+        .mgv-guidance-list p {
+            margin: 0;
+            color: #475467;
+            font-size: 13px;
+        }
+
+    .mgv-configuration-stage {
+        display: grid;
+        grid-template-columns: minmax(0, 2.15fr) minmax(350px, 0.85fr);
+        align-items: start;
+        gap: 16px;
+    }
+
+    .mgv-outline-button.e-btn {
+        min-height: 38px;
+        border: 1px solid #d4b9fa !important;
+        border-radius: 8px !important;
+        color: var(--mgv-purple) !important;
+        background: #ffffff !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        box-shadow: none !important;
+    }
+
+    .mgv-weight-grid,
+    .mgv-review-table {
+        overflow: auto;
+        border: 1px solid var(--mgv-border);
+        border-radius: 10px;
+    }
+
+    .mgv-weight-header,
+    .mgv-weight-row {
+        display: grid;
+        grid-template-columns: minmax(240px, 1.7fr) 100px 126px 92px minmax(180px, 1fr) 42px;
+        align-items: center;
+        min-width: 920px;
+    }
+
+    .mgv-weight-header {
+        min-height: 44px;
+        padding: 0 14px;
+        color: #5f6b7d;
+        background: #fafbfe;
+        font-size: 12.5px;
+        font-weight: 800;
+    }
+
+    .mgv-weight-row {
+        min-height: 70px;
+        padding: 8px 14px;
+        border-top: 1px solid var(--mgv-border-soft);
+        font-size: 13px;
+    }
+
+    .mgv-feature-editor {
+        display: grid;
+        gap: 5px;
+        padding-right: 14px;
+    }
+
+    .mgv-feature-name.e-input-group,
+    .mgv-feature-code.e-input-group {
+        min-height: 30px !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    .mgv-feature-name input {
+        color: #172033 !important;
+        font-size: 13px !important;
+        font-weight: 750 !important;
+    }
+
+    .mgv-feature-code input {
+        color: #8a94a6 !important;
+        font-size: 11.5px !important;
+    }
+
+    .mgv-number {
+        color: #344054;
+        font-weight: 700;
+    }
+
+    .mgv-numeric.e-control-wrapper {
+        min-height: 38px !important;
+        border-radius: 8px !important;
+    }
+
+    .mgv-change {
+        font-weight: 750;
+    }
+
+        .mgv-change.increase,
+        .increase {
+            color: var(--mgv-success);
+        }
+
+        .mgv-change.decrease,
+        .decrease {
+            color: var(--mgv-danger);
+        }
+
+        .mgv-change.neutral,
+        .neutral {
+            color: #98a2b3;
+        }
+
+    .mgv-distribution {
+        height: 8px;
+        margin-right: 18px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #edf0f5;
+    }
+
+        .mgv-distribution span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #7c3aed, #9b5de5);
+        }
+
+    .mgv-delete-button.e-btn {
+        width: 34px;
+        min-width: 34px;
+        height: 34px;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 8px !important;
+        color: #667085 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+        .mgv-delete-button.e-btn:hover {
+            color: var(--mgv-danger) !important;
+            background: #fff1f0 !important;
+        }
+
+    .mgv-add-feature-button.e-btn {
+        width: 100%;
+        min-height: 42px;
+        margin-top: 10px;
+        border: 1px dashed #9b5de5 !important;
+        border-radius: 8px !important;
+        color: var(--mgv-purple) !important;
+        background: #fbf8ff !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        box-shadow: none !important;
+    }
+
+    .mgv-weight-total {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+        padding: 13px 15px;
+        border-radius: 10px;
+    }
+
+        .mgv-weight-total.valid {
+            color: #027a48;
+            border: 1px solid #abefc6;
+            background: #ecfdf3;
+        }
+
+        .mgv-weight-total.invalid {
+            color: #b42318;
+            border: 1px solid #fecdca;
+            background: #fef3f2;
+        }
+
+        .mgv-weight-total > div {
+            display: grid;
+            gap: 3px;
+        }
+
+        .mgv-weight-total span {
+            font-size: 12px;
+        }
+
+        .mgv-weight-total strong {
+            font-size: 14px;
+        }
+
+    .mgv-balance-status {
+        display: flex !important;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px !important;
+    }
+
+    .mgv-threshold-editor {
+        display: grid;
+        gap: 12px;
+    }
+
+    .mgv-threshold-field {
+        padding: 13px;
+        border: 1px solid var(--mgv-border-soft);
+        border-radius: 10px;
+        background: #fafbfe;
+    }
+
+        .mgv-threshold-field label {
+            display: block;
+            margin-bottom: 8px;
+            color: #344054;
+            font-size: 13px;
+            font-weight: 750;
+        }
+
+            .mgv-threshold-field label::before {
+                display: inline-block;
+                width: 9px;
+                height: 9px;
+                margin-right: 8px;
+                border-radius: 50%;
+                content: "";
+            }
+
+        .mgv-threshold-field.moderate label::before {
+            background: #fdb022;
+        }
+
+        .mgv-threshold-field.high label::before {
+            background: #f97316;
+        }
+
+        .mgv-threshold-field.critical label::before {
+            background: #f04438;
+        }
+
+        .mgv-threshold-field small {
+            display: block;
+            margin-top: 7px;
+            color: #7a8699;
+            font-size: 12px;
+        }
+
+    .mgv-validation-note.valid {
+        color: #175cd3;
+        border: 1px solid #b2ddff;
+        background: #eff8ff;
+    }
+
+    .mgv-validation-note.invalid {
+        color: #b42318;
+        border: 1px solid #fecdca;
+        background: #fef3f2;
+    }
+
+    .mgv-parameter-list,
+    .mgv-workflow-details,
+    .mgv-submission-summary {
+        display: grid;
+        gap: 0;
+        margin: 0;
+    }
+
+        .mgv-parameter-list > div,
+        .mgv-workflow-details > div,
+        .mgv-submission-summary > div {
+            display: grid;
+            gap: 4px;
+            padding: 11px 0;
+            border-bottom: 1px solid var(--mgv-border-soft);
+        }
+
+        .mgv-parameter-list dt,
+        .mgv-workflow-details dt,
+        .mgv-submission-summary dt {
+            color: #7a8699;
+            font-size: 12px;
+        }
+
+        .mgv-parameter-list dd,
+        .mgv-workflow-details dd,
+        .mgv-submission-summary dd {
+            margin: 0;
+            color: #172033;
+            font-size: 13px;
+            font-weight: 750;
+            overflow-wrap: anywhere;
+        }
+
+    .mgv-validation-stage {
+        display: grid;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .mgv-validation-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr);
+        align-items: stretch;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .mgv-validation-left,
+    .mgv-validation-right {
+        display: grid;
+        align-content: start;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .mgv-validation-right {
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .mgv-validation-summary-panel,
+    .mgv-supported-evidence-panel,
+    .mgv-governance-recommendation-panel,
+    .mgv-distribution-panel {
+        padding: 14px;
+    }
+
+    .mgv-validation-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-top: 1px solid var(--mgv-border-soft);
+    }
+
+    .mgv-validation-summary-item {
+        display: grid;
+        gap: 5px;
+        min-width: 0;
+        padding: 12px 13px 4px;
+        border-right: 1px solid var(--mgv-border-soft);
+    }
+
+        .mgv-validation-summary-item:last-child {
+            border-right: 0;
+        }
+
+        .mgv-validation-summary-item > span {
+            color: #667085;
+            font-size: 12px;
+        }
+
+        .mgv-validation-summary-item > strong {
+            color: #172033;
+            font-size: 15px;
+            font-weight: 800;
+        }
+
+        .mgv-validation-summary-item > small {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            font-size: 11.5px;
+            line-height: 1.35;
+        }
+
+            .mgv-validation-summary-item > small.valid {
+                color: #027a48;
+            }
+
+            .mgv-validation-summary-item > small.review {
+                color: #b54708;
+            }
+
+    .mgv-evidence-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .mgv-evidence-card {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 9px;
+        min-height: 62px;
+        padding: 9px 10px;
+        border: 1px solid var(--mgv-border-soft);
+        border-radius: 9px;
+        background: #fafbfe;
+    }
+
+        .mgv-evidence-card.valid {
+            border-color: #d1fadf;
+            background: #f6fef9;
+        }
+
+        .mgv-evidence-card.review {
+            border-color: #fedf89;
+            background: #fffcf5;
+        }
+
+    .mgv-evidence-icon {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        color: var(--mgv-purple);
+        background: var(--mgv-purple-soft);
+        font-size: 14px;
+    }
+
+    .mgv-evidence-card.valid .mgv-evidence-icon {
+        color: #027a48;
+        background: #dcfae6;
+    }
+
+    .mgv-evidence-card.review .mgv-evidence-icon {
+        color: #b54708;
+        background: #fef0c7;
+    }
+
+    .mgv-evidence-card strong {
+        display: block;
+        overflow: hidden;
+        color: #344054;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mgv-evidence-card em {
+        display: block;
+        margin-top: 3px;
+        color: #667085;
+        font-size: 11px;
+        font-style: normal;
+    }
+
+    .mgv-governance-recommendation-panel {
+        height: 100%;
+    }
+
+    .mgv-governance-recommendation-body {
+        display: grid;
+        grid-template-columns: 126px minmax(0, 1fr);
+        align-items: center;
+        gap: 16px;
+        min-height: 170px;
+    }
+
+    .mgv-readiness-ring {
+        --mgv-readiness-angle: 0deg;
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background: conic-gradient( #12b76a 0deg, #12b76a var(--mgv-readiness-angle), #eaecf0 var(--mgv-readiness-angle), #eaecf0 360deg );
+    }
+
+        .mgv-readiness-ring::before {
+            position: absolute;
+            width: 91px;
+            height: 91px;
+            border-radius: 50%;
+            background: #ffffff;
+            content: "";
+        }
+
+        .mgv-readiness-ring > div {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            place-items: center;
+            gap: 1px;
+        }
+
+        .mgv-readiness-ring strong {
+            color: #101828;
+            font-size: 24px;
+            font-weight: 850;
+        }
+
+        .mgv-readiness-ring span {
+            color: #027a48;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+    .mgv-governance-recommendation-copy {
+        display: grid;
+        gap: 11px;
+        min-width: 0;
+    }
+
+        .mgv-governance-recommendation-copy > div > strong {
+            color: #172033;
+            font-size: 14px;
+        }
+
+        .mgv-governance-recommendation-copy > div > p {
+            margin: 5px 0 0;
+            color: #667085;
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+    .mgv-governance-facts {
+        display: grid;
+        gap: 7px;
+        margin: 0;
+    }
+
+        .mgv-governance-facts > div {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            min-height: 34px;
+            padding: 6px 8px;
+            border: 1px solid var(--mgv-border-soft);
+            border-radius: 8px;
+            background: #fafbfe;
+        }
+
+        .mgv-governance-facts dt {
+            color: #667085;
+            font-size: 11.5px;
+        }
+
+        .mgv-governance-facts dd {
+            margin: 0;
+            color: #344054;
+            font-size: 11.5px;
+            font-weight: 750;
+            text-align: right;
+        }
+
+    .mgv-simulation-boundary-panel {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: start;
+        gap: 10px;
+        padding: 12px 13px;
+        border: 1px solid #b2ddff;
+        border-radius: 11px;
+        color: #1849a9;
+        background: #eff8ff;
+    }
+
+    .mgv-simulation-boundary-icon {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: #d1e9ff;
+    }
+
+    .mgv-simulation-boundary-panel strong {
+        font-size: 12.5px;
+    }
+
+    .mgv-simulation-boundary-panel p {
+        margin: 4px 0 0;
+        font-size: 11.5px;
+        line-height: 1.45;
+    }
+
+    .mgv-distribution-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 12px;
+    }
+
+        .mgv-distribution-header .mgv-section-heading {
+            margin-bottom: 0;
+        }
+
+    .mgv-distribution-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(92px, 1fr));
+        flex: 0 0 auto;
+        min-width: 430px;
+        overflow: hidden;
+        border: 1px solid var(--mgv-border-soft);
+        border-radius: 9px;
+        background: #fafbfe;
+    }
+
+        .mgv-distribution-summary > div {
+            display: grid;
+            gap: 3px;
+            min-height: 51px;
+            padding: 8px 10px;
+            border-right: 1px solid var(--mgv-border-soft);
+        }
+
+            .mgv-distribution-summary > div:last-child {
+                border-right: 0;
+            }
+
+        .mgv-distribution-summary span {
+            color: #667085;
+            font-size: 10.5px;
+        }
+
+        .mgv-distribution-summary strong {
+            color: #172033;
+            font-size: 13px;
+        }
+
+    .mgv-distribution-table {
+        overflow: hidden;
+        border: 1px solid var(--mgv-border);
+        border-radius: 10px;
+        background: #ffffff;
+    }
+
+    .mgv-distribution-table-header,
+    .mgv-distribution-table-row {
+        display: grid;
+        grid-template-columns: 28px minmax(150px, 1.25fr) minmax(120px, 1fr) minmax(120px, 1fr) 66px 76px 68px 66px;
+        align-items: center;
+        gap: 9px;
+        min-width: 760px;
+    }
+
+    .mgv-distribution-table-header {
+        min-height: 38px;
+        padding: 0 11px;
+        color: #667085;
+        background: #f8fafc;
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .mgv-distribution-table-body {
+        max-height: 286px;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+
+    .mgv-distribution-table-row {
+        min-height: 48px;
+        padding: 6px 11px;
+        border-top: 1px solid var(--mgv-border-soft);
+        color: #475467;
+        font-size: 11.5px;
+    }
+
+        .mgv-distribution-table-row:hover {
+            background: #fcfbff;
+        }
+
+    .mgv-distribution-index {
+        color: #667085;
+        font-weight: 750;
+        text-align: center;
+    }
+
+    .mgv-distribution-feature {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+    }
+
+        .mgv-distribution-feature strong {
+            overflow: hidden;
+            color: #172033;
+            font-size: 12px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .mgv-distribution-feature small {
+            overflow: hidden;
+            color: #98a2b3;
+            font-size: 10.5px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .mgv-distribution-weight-cell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+    }
+
+    .mgv-distribution-weight-track {
+        height: 7px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #edf0f5;
+    }
+
+        .mgv-distribution-weight-track span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+        }
+
+    .mgv-distribution-weight-cell.base .mgv-distribution-weight-track span {
+        background: #98a2b3;
+    }
+
+    .mgv-distribution-weight-cell.proposed .mgv-distribution-weight-track span {
+        background: linear-gradient(90deg, #6938ef, #8b5cf6);
+    }
+
+    .mgv-distribution-weight-cell em {
+        min-width: 43px;
+        color: #475467;
+        font-size: 10.5px;
+        font-style: normal;
+        text-align: right;
+    }
+
+    .mgv-distribution-change {
+        font-weight: 800;
+    }
+
+        .mgv-distribution-change.up {
+            color: #d92d20;
+        }
+
+        .mgv-distribution-change.down {
+            color: #039855;
+        }
+
+        .mgv-distribution-change.none {
+            color: #98a2b3;
+        }
+
+    .mgv-impact-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        justify-self: start;
+        min-width: 48px;
+        padding: 4px 7px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-style: normal;
+        font-weight: 800;
+    }
+
+        .mgv-impact-chip.none {
+            color: #667085;
+            background: #f2f4f7;
+        }
+
+        .mgv-impact-chip.low {
+            color: #027a48;
+            background: #ecfdf3;
+        }
+
+        .mgv-impact-chip.medium {
+            color: #b54708;
+            background: #fffaeb;
+        }
+
+        .mgv-impact-chip.high {
+            color: #b42318;
+            background: #fef3f2;
+        }
+
+    .mgv-distribution-balance {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) auto minmax(220px, 0.9fr);
+        align-items: center;
+        gap: 14px;
+        min-height: 46px;
+        padding: 8px 11px;
+        border-top: 1px solid var(--mgv-border);
+        font-size: 11.5px;
+    }
+
+        .mgv-distribution-balance.valid {
+            color: #027a48;
+            background: #f6fef9;
+        }
+
+        .mgv-distribution-balance.review {
+            color: #b42318;
+            background: #fef3f2;
+        }
+
+        .mgv-distribution-balance > div:first-child {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        .mgv-distribution-balance em {
+            overflow: hidden;
+            color: #475467;
+            font-style: normal;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .mgv-distribution-balance-values {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        color: #475467;
+    }
+
+        .mgv-distribution-balance-values span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .mgv-distribution-balance-values strong {
+            color: #172033;
+        }
+
+    .mgv-distribution-impact-legend {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+
+        .mgv-distribution-impact-legend span {
+            color: #667085;
+            font-size: 10.5px;
+            white-space: nowrap;
+        }
+
+            .mgv-distribution-impact-legend span::before {
+                display: inline-block;
+                width: 7px;
+                height: 7px;
+                margin-right: 5px;
+                border-radius: 50%;
+                vertical-align: 1px;
+                content: "";
+            }
+
+        .mgv-distribution-impact-legend .high::before {
+            background: #f04438;
+        }
+
+        .mgv-distribution-impact-legend .medium::before {
+            background: #f79009;
+        }
+
+        .mgv-distribution-impact-legend .low::before {
+            background: #12b76a;
+        }
+
+        .mgv-distribution-impact-legend .none::before {
+            background: #98a2b3;
+        }
+
+    .mgv-review-stage {
+        display: grid;
+        grid-template-columns: 140px minmax(0, 1fr);
+        align-items: start;
+        gap: 12px;
+        min-height: 0;
+    }
+
+    .mgv-review-summary {
+        display: grid;
+        align-content: start;
+        gap: 8px;
+        position: sticky;
+        top: 0;
+    }
+
+    .mgv-review-stat {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 82px;
+        padding: 10px;
+        border: 1px solid var(--mgv-border-soft);
+        border-radius: 10px;
+        background: #ffffff;
+        box-shadow: 0 5px 16px rgba(16, 24, 40, 0.025);
+    }
+
+        .mgv-review-stat > span {
+            display: grid;
+            place-items: center;
+            flex: 0 0 auto;
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            font-size: 14px;
+        }
+
+        .mgv-review-stat strong {
+            display: block;
+            color: #172033;
+            font-size: 14px;
+            line-height: 1.1;
+        }
+
+        .mgv-review-stat small {
+            display: block;
+            margin-top: 3px;
+            color: #667085;
+            font-size: 11.5px;
+            line-height: 1.25;
+        }
+
+        .mgv-review-stat.purple > span {
+            color: #6938ef;
+            background: #f4ebff;
+        }
+
+        .mgv-review-stat.amber > span {
+            color: #dc6803;
+            background: #fff4e5;
+        }
+
+        .mgv-review-stat.blue > span {
+            color: #175cd3;
+            background: #eff8ff;
+        }
+
+        .mgv-review-stat.orange > span {
+            color: #e04f16;
+            background: #fff1e7;
+        }
+
+        .mgv-review-stat.green > span {
+            color: #039855;
+            background: #ecfdf3;
+        }
+
+    .mgv-review-main {
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .mgv-review-command-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 13px 15px;
+        border: 1px solid #ddd1f1;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #ffffff 0%, #fbf8ff 100%);
+    }
+
+        .mgv-review-command-bar > div {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+        }
+
+    .mgv-review-command-icon {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        color: var(--mgv-purple);
+        background: var(--mgv-purple-soft);
+        font-size: 17px;
+    }
+
+    .mgv-review-command-bar h3 {
+        margin: 0;
+        color: #4c1d95;
+        font-size: 16px;
+        font-weight: 800;
+    }
+
+    .mgv-review-command-bar p {
+        margin: 3px 0 0;
+        color: #667085;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .mgv-review-readiness {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        flex: 0 0 auto;
+        padding: 7px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+        .mgv-review-readiness.ready {
+            color: #027a48;
+            border: 1px solid #abefc6;
+            background: #ecfdf3;
+        }
+
+        .mgv-review-readiness.review {
+            color: #b54708;
+            border: 1px solid #fedf89;
+            background: #fffaeb;
+        }
+
+    .mgv-review-top,
+    .mgv-review-bottom {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(265px, 0.85fr);
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .mgv-review-weights-panel,
+    .mgv-review-thresholds-panel,
+    .mgv-review-diff-panel,
+    .mgv-review-justification-panel {
+        padding: 14px;
+    }
+
+    .mgv-review-table {
+        overflow: hidden;
+        border: 1px solid var(--mgv-border);
+        border-radius: 10px;
+        background: #ffffff;
+    }
+
+    .mgv-review-table-header,
+    .mgv-review-table-row {
+        display: grid;
+        grid-template-columns: minmax(160px, 1.55fr) repeat(4, minmax(74px, 0.8fr));
+        align-items: center;
+        min-width: 560px;
+    }
+
+    .mgv-review-table-header {
+        min-height: 40px;
+        padding: 0 12px;
+        color: #667085;
+        background: #f8fafc;
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+    .mgv-review-table-body {
+        /* max-height: 238px;. */
+        overflow: auto;
+    }
+
+    .mgv-review-table-row {
+        min-height: 50px;
+        padding: 7px 12px;
+        border-top: 1px solid var(--mgv-border-soft);
+        color: #344054;
+        font-size: 12.5px;
+    }
+
+    .mgv-review-feature {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+    }
+
+        .mgv-review-feature strong {
+            overflow: hidden;
+            color: #172033;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .mgv-review-feature small {
+            overflow: hidden;
+            color: #98a2b3;
+            font-size: 11px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .mgv-impact-chip {
+        display: inline-flex;
+        justify-self: start;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-style: normal;
+        font-weight: 800;
+    }
+
+        .mgv-impact-chip.none {
+            color: #667085;
+            background: #f2f4f7;
+        }
+
+        .mgv-impact-chip.low {
+            color: #027a48;
+            background: #ecfdf3;
+        }
+
+        .mgv-impact-chip.medium {
+            color: #b54708;
+            background: #fffaeb;
+        }
+
+        .mgv-impact-chip.high {
+            color: #b42318;
+            background: #fef3f2;
+        }
+
+    .mgv-review-total {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        align-items: center;
+        gap: 12px;
+        min-height: 42px;
+        padding: 9px 12px;
+        border-top: 1px solid var(--mgv-border);
+        font-size: 12px;
+    }
+
+        .mgv-review-total.valid {
+            color: #027a48;
+            background: #ecfdf3;
+        }
+
+        .mgv-review-total.invalid {
+            color: #b42318;
+            background: #fef3f2;
+        }
+
+        .mgv-review-total em {
+            font-style: normal;
+            font-weight: 800;
+        }
+
+    .mgv-threshold-review-legend {
+        display: flex;
+        justify-content: flex-end;
+        gap: 15px;
+        margin-bottom: 8px;
+        color: #667085;
+        font-size: 11.5px;
+    }
+
+        .mgv-threshold-review-legend span::before {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            margin-right: 6px;
+            border-radius: 50%;
+            vertical-align: -1px;
+            content: "";
+        }
+
+        .mgv-threshold-review-legend .base::before {
+            background: #98a2b3;
+        }
+
+        .mgv-threshold-review-legend .proposed::before {
+            background: #7c3aed;
+        }
+
+    .mgv-threshold-review-list {
+        display: grid;
+        gap: 10px;
+    }
+
+    .mgv-threshold-review-row {
+        padding: 11px;
+        border: 1px solid var(--mgv-border-soft);
+        border-radius: 10px;
+        background: #fafbfe;
+    }
+
+    .mgv-threshold-review-title,
+    .mgv-threshold-review-values {
+        display: flex;
+        align-items: center;
+    }
+
+    .mgv-threshold-review-title {
+        gap: 7px;
+        margin-bottom: 7px;
+    }
+
+        .mgv-threshold-review-title > span {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+        }
+
+    .mgv-threshold-review-row.moderate .mgv-threshold-review-title > span {
+        background: #fdb022;
+    }
+
+    .mgv-threshold-review-row.high .mgv-threshold-review-title > span {
+        background: #f97316;
+    }
+
+    .mgv-threshold-review-row.critical .mgv-threshold-review-title > span {
+        background: #f04438;
+    }
+
+    .mgv-threshold-review-title strong {
+        color: #344054;
+        font-size: 12.5px;
+    }
+
+    .mgv-threshold-review-values {
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 11px;
+        font-size: 12px;
+    }
+
+        .mgv-threshold-review-values span {
+            font-weight: 750;
+        }
+
+        .mgv-threshold-review-values em {
+            color: var(--mgv-success);
+            font-style: normal;
+            font-weight: 800;
+        }
+
+    .mgv-threshold-review-track {
+        position: relative;
+        height: 8px;
+        border-radius: 999px;
+        background: linear-gradient( 90deg, #f2f4f7 0%, #f2f4f7 24.5%, #d0d5dd 25%, #f2f4f7 25.5%, #f2f4f7 49.5%, #d0d5dd 50%, #f2f4f7 50.5%, #f2f4f7 74.5%, #d0d5dd 75%, #f2f4f7 75.5%, #f2f4f7 100% );
+    }
+
+        .mgv-threshold-review-track span {
+            position: absolute;
+            top: 50%;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 2px 7px rgba(16, 24, 40, 0.20);
+        }
+
+            .mgv-threshold-review-track span.base {
+                background: #98a2b3;
+            }
+
+            .mgv-threshold-review-track span.proposed {
+                width: 14px;
+                height: 14px;
+                background: #7c3aed;
+            }
+
+    .mgv-threshold-review-status {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 11px;
+        padding: 10px;
+        border-radius: 9px;
+        font-size: 11.5px;
+        line-height: 1.4;
+    }
+
+        .mgv-threshold-review-status.valid {
+            color: #175cd3;
+            border: 1px solid #b2ddff;
+            background: #eff8ff;
+        }
+
+        .mgv-threshold-review-status.invalid {
+            color: #b42318;
+            border: 1px solid #fecdca;
+            background: #fef3f2;
+        }
+
+        .mgv-threshold-review-status p {
+            margin: 0;
+        }
+
+    .mgv-diff-list {
+        display: grid;
+        gap: 0;
+    }
+
+        .mgv-diff-list > div {
+            display: grid;
+            grid-template-columns: auto 112px 80px minmax(0, 1fr);
+            align-items: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 7px 0;
+            border-bottom: 1px solid var(--mgv-border-soft);
+        }
+
+            .mgv-diff-list > div:last-child {
+                border-bottom: 0;
+            }
+
+            .mgv-diff-list > div > span {
+                color: var(--mgv-success);
+            }
+
+        .mgv-diff-list strong,
+        .mgv-diff-list em,
+        .mgv-diff-list p {
+            font-size: 12px;
+        }
+
+        .mgv-diff-list em {
+            font-style: normal;
+            font-weight: 800;
+        }
+
+            .mgv-diff-list em.changed {
+                color: #b54708;
+            }
+
+            .mgv-diff-list em.unchanged {
+                color: var(--mgv-success);
+            }
+
+        .mgv-diff-list p {
+            margin: 0;
+            overflow: hidden;
+            color: #475467;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+    .mgv-justification-meta {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 9px;
+    }
+
+        .mgv-justification-meta span {
+            display: grid;
+            gap: 3px;
+            padding: 8px 9px;
+            border: 1px solid var(--mgv-border-soft);
+            border-radius: 8px;
+            color: #475467;
+            background: #fafbfe;
+            font-size: 11.5px;
+        }
+
+        .mgv-justification-meta strong {
+            color: #172033;
+            font-size: 11px;
+        }
+
+    .mgv-justification-preview {
+        min-height: 132px;
+        max-height: 158px;
+        overflow: auto;
+        padding: 12px;
+        border: 1px solid var(--mgv-border);
+        border-radius: 9px;
+        color: #475467;
+        background: #fafbfe;
+        font-size: 12.5px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+    }
+
+    .mgv-submit-stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.9fr) minmax(300px, 0.75fr);
+        align-items: start;
+        gap: 14px;
+    }
+
+    .mgv-workflow-name {
+        display: grid;
+        gap: 3px;
+        margin-bottom: 16px;
+        padding: 12px;
+        border: 1px solid var(--mgv-border-soft);
+        border-radius: 10px;
+        background: #fafbfe;
+    }
+
+        .mgv-workflow-name span,
+        .mgv-workflow-name small {
+            color: #7a8699;
+            font-size: 12px;
+        }
+
+        .mgv-workflow-name strong {
+            font-size: 14px;
+        }
+
+    .mgv-workflow-timeline {
+        display: grid;
+        gap: 0;
+    }
+
+    .mgv-workflow-role {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 74px;
+        padding: 11px 12px;
+        border: 1px solid #ded3f1;
+        border-radius: 10px;
+        background: #fbf9ff;
+    }
+
+        .mgv-workflow-role > span {
+            display: grid;
+            place-items: center;
+            flex: 0 0 auto;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            color: #ffffff;
+            background: var(--mgv-purple);
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .mgv-workflow-role strong {
+            display: block;
+            font-size: 13.5px;
+        }
+
+        .mgv-workflow-role small {
+            display: block;
+            margin-top: 3px;
+            color: #667085;
+            font-size: 12px;
+        }
+
+        .mgv-workflow-role.activation > span {
+            color: var(--mgv-purple);
+            background: var(--mgv-purple-soft);
+        }
+
+    .mgv-workflow-connector {
+        width: 2px;
+        height: 22px;
+        margin-left: 29px;
+        background: #cdb6f2;
+    }
+
+    .mgv-workflow-missing {
+        color: #93370d;
+        border: 1px solid #fedf89;
+        background: #fffaeb;
+    }
+
+        .mgv-workflow-missing strong {
+            font-size: 14px;
+        }
+
+    .mgv-workflow-details > div {
+        padding: 13px 0;
+    }
+
+    .mgv-activation-control {
+        color: #1849a9;
+        border: 1px solid #b2ddff;
+        background: #eff8ff;
+    }
+
+    .mgv-summary-thresholds {
+        display: grid;
+        gap: 7px;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--mgv-border-soft);
+    }
+
+        .mgv-summary-thresholds strong {
+            font-size: 13px;
+        }
+
+        .mgv-summary-thresholds span {
+            font-size: 12.5px;
+        }
+
+            .mgv-summary-thresholds span::before {
+                display: inline-block;
+                width: 8px;
+                height: 8px;
+                margin-right: 7px;
+                border-radius: 50%;
+                content: "";
+            }
+
+        .mgv-summary-thresholds .moderate::before {
+            background: #fdb022;
+        }
+
+        .mgv-summary-thresholds .high::before {
+            background: #f97316;
+        }
+
+        .mgv-summary-thresholds .critical::before {
+            background: #f04438;
+        }
+
+    .mgv-final-note {
+        color: #027a48;
+        border: 1px solid #abefc6;
+        background: #ecfdf3;
+    }
+
+    .mgv-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        min-height: 70px;
+        padding: 12px 22px;
+        border-top: 1px solid var(--mgv-border);
+        background: #ffffff;
+    }
+
+    .mgv-footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mgv-footer-button.e-btn {
+        min-height: 42px;
+        padding: 0 18px !important;
+        border-radius: 8px !important;
+        font-size: 13.5px !important;
+        font-weight: 750 !important;
+        text-transform: none !important;
+        box-shadow: none !important;
+    }
+
+    .mgv-footer-button.secondary.e-btn {
+        color: #344054 !important;
+        border: 1px solid #cfd5df !important;
+        background: #ffffff !important;
+    }
+
+    .mgv-footer-button.primary.e-btn {
+        min-width: 210px;
+        color: #ffffff !important;
+        border: 1px solid var(--mgv-purple) !important;
+        background: linear-gradient(135deg, #7c3aed, #5b21b6) !important;
+        box-shadow: 0 8px 18px rgba(100, 24, 195, 0.18) !important;
+    }
+
+        .mgv-footer-button.primary.e-btn .e-icons {
+            margin-left: 8px;
+        }
+
+    .mgv-state-view {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 13px;
+        min-height: 320px;
+        padding: 24px;
+    }
+
+        .mgv-state-view > span {
+            color: var(--mgv-purple);
+            font-size: 26px;
+        }
+
+        .mgv-state-view h3 {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        .mgv-state-view p {
+            margin: 4px 0 0;
+            color: #667085;
+            font-size: 13px;
+        }
+
+    .mgv-state-error {
+        align-items: flex-start;
+        justify-content: flex-start;
+        margin: 18px;
+        min-height: auto;
+        color: #b42318;
+        border: 1px solid #fecdca;
+        border-radius: 10px;
+        background: #fef3f2;
+    }
+
+    .mgv-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    @@media (max-width: 1100px) {
+        .mgv-dialog.e-dialog {
+            width: 92vw !important;
+            min-width: 0 !important;
+            max-width: 92vw !important;
+            height: 90vh !important;
+        }
+
+        .mgv-identity-stage,
+        .mgv-configuration-stage,
+        .mgv-validation-stage,
+        .mgv-submit-stage {
+            grid-template-columns: 1fr;
+        }
+
+        .mgv-validation-summary-panel {
+            grid-column: auto;
+        }
+
+        .mgv-review-top,
+        .mgv-review-bottom {
+            grid-template-columns: 1fr;
+        }
+
+        .mgv-validation-cards {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .mgv-header-context .mgv-context-item {
+            display: none;
+        }
+    }
+
+    @@media (max-width: 850px) {
+        .mgv-header {
+            align-items: flex-start;
+            padding: 14px 16px;
+        }
+
+        .mgv-title-line h2 {
+            font-size: 20px;
+        }
+
+        .mgv-title-copy p {
+            display: none;
+        }
+
+        .mgv-stepper {
+            overflow-x: auto;
+            grid-template-columns: repeat(5, minmax(190px, 1fr));
+            padding: 0 12px;
+        }
+
+        .mgv-form-grid,
+        .mgv-validation-cards,
+        .mgv-evidence-metrics {
+            grid-template-columns: 1fr;
+        }
+
+        .mgv-field-full {
+            grid-column: auto;
+        }
+
+        .mgv-review-stage {
+            grid-template-columns: 1fr;
+        }
+
+        .mgv-review-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .mgv-weight-total {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .mgv-footer {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .mgv-footer-actions {
+            display: grid;
+            grid-template-columns: 1fr;
+        }
+
+        .mgv-footer-button.e-btn {
+            width: 100%;
+        }
+    }
+    .cmv-stepper-shell {
+    border-bottom: 1px solid #e7e9f2;
+    background: #ffffff;
+    padding: 0 28px;
+}
+
+.cmv-stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    align-items: stretch;
+}
+
+.cmv-step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    width: 100%;
+    min-height: 88px;
+    padding: 18px 14px 16px;
+    border: none;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 14px 14px 0 0;
+    transition:
+        background-color 0.18s ease,
+        transform 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.cmv-step:disabled {
+    cursor: default;
+    opacity: 1;
+}
+
+.cmv-step:hover:not(:disabled) {
+    background: #f8f6ff;
+}
+
+.cmv-step::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 999px;
+    background: transparent;
+    transition: background-color 0.18s ease;
+}
+
+.cmv-step-index {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: 1px;
+    background: #eef2f7;
+    color: #4f5d75;
+    box-shadow: inset 0 0 0 1px #e1e6ef;
+}
+
+.cmv-step-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 1px;
+}
+
+.cmv-step-title {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: #26314d;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.cmv-step-subtitle {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #7b879b;
+    white-space: normal;
+    word-break: break-word;
+}
+
+/* ACTIVE STEP */
+.cmv-step.is-active {
+    background: #fcfbff;
+}
+
+.cmv-step.is-active::after {
+    background: linear-gradient(90deg, #6d28d9 0%, #7c3aed 100%);
+}
+
+.cmv-step.is-active .cmv-step-index {
+    background: linear-gradient(180deg, #7c3aed 0%, #6d28d9 100%);
+    color: #ffffff;
+    box-shadow: none;
+}
+
+.cmv-step.is-active .cmv-step-title {
+    color: #5b21b6;
+}
+
+.cmv-step.is-active .cmv-step-subtitle {
+    color: #6b7280;
+}
+
+/* COMPLETED STEP */
+.cmv-step.is-complete .cmv-step-index {
+    background: #dcfce7;
+    color: #15803d;
+    box-shadow: inset 0 0 0 1px #b7ebc6;
+}
+
+.cmv-step.is-complete .cmv-step-title {
+    color: #334155;
+}
+
+.cmv-step.is-complete .cmv-step-subtitle {
+    color: #7b879b;
+}
+
+/* UPCOMING STEP */
+.cmv-step.is-upcoming .cmv-step-index {
+    background: #eef2f7;
+    color: #64748b;
+}
+
+.cmv-step.is-upcoming .cmv-step-title {
+    color: #5f6b7f;
+}
+
+.cmv-step.is-upcoming .cmv-step-subtitle {
+    color: #95a1b2;
+}
+
+/* RESPONSIVE */
+    @@media (max-width: 1400px) {
+    .cmv-stepper {
+        gap: 10px;
+    }
+
+    .cmv-step {
+        grid-template-columns: 34px minmax(0, 1fr);
+        min-height: 82px;
+        padding: 16px 12px 14px;
+    }
+
+    .cmv-step-index {
+        width: 34px;
+        height: 34px;
+        font-size: 15px;
+    }
+
+    .cmv-step-title {
+        font-size: 16px;
+    }
+
+    .cmv-step-subtitle {
+        font-size: 13px;
+    }
+}
+
+@@media (max-width: 1180px) {
+    .cmv-stepper {
+        grid-template-columns: 1fr;
+    }
+
+    .cmv-step {
+        border-radius: 12px;
+        min-height: auto;
+    }
+
+    .cmv-step::after {
+        left: 0;
+        right: 0;
+    }
+}
+</style>

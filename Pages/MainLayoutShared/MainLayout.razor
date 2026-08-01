@@ -1,193 +1,686 @@
-﻿@using SmartHouse.Pages.NavMenuShared
+﻿@using SmartHouse.Modules.Security.Authentication.Dtos
+@using SmartHouse.Modules.Security.Authentication.Notifications.Interface
+@using SmartHouse.Modules.Security.Authentication.State
+@using SmartHouse.Pages.NavMenuShared
+@using SmartHouse.Pages.Projectinitialization.Resources.Pages
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@using SmartHouse.Modules.Security.Common.Services
+@using SmartHouse.Modules.Security.Identity.Claims
 @using MudBlazor
-@using BootstrapBlazor.Components
+@inject ITopBarNotificationService TopBarNotificationService
 @inherits LayoutComponentBase
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IEnvironmentBrandingService Branding
+@inject ICurrentUserService CurrentUserService
+@inject IResourceOnboardingService ResourceOnboardingService
+@* @inject NavigationManager NavigationManager *@
+@inject IJSRuntime JsRuntime
+@inject NavigationManager NavigationManager
+@* @inject SmartHouse.Modules.Security.Identity.Claims.ICurrentUserService CurrentUserService *@
+@inject SmartHouse.Modules.Security.Authentication.Interfaces.IAuthSessionService AuthSessionService
+@implements IDisposable
 
 <PageTitle>PSmartTracker</PageTitle>
 
 <div class="layout-container">
-	<div class="sidebar @(isSidebarVisible ? "" : "hidden")">
-		<NavMenu />
-	</div>
+    <style>
+        @((MarkupString)Branding.GetCssVariables())
+    </style>
 
-	<div class="main-content">
-		<div class="top-row px-4 d-flex justify-content-between align-items-center">
-			<div>
-				<MudIconButton Icon="@Icons.Material.Filled.Menu" Color="MudBlazor.Color.Default" Edge="Edge.Start" OnClick="ToggleSidebar" />
-			</div>
+    <div class="sidebar @(isSidebarVisible ? "" : "hidden")">
+        <NavMenu />
+    </div>
 
-			<div>
+    <div class="main-content">
+        <header class="sh-top-navbar">
+            <div class="sh-top-left">
+                <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                               Class="sh-menu-button"
+                               OnClick="ToggleSidebar" />
 
-				<DropdownWidget>
-					<DropdownWidgetItem Icon="fa-solid fa-bell fa-2xl fa-shake red-bell"
-										HeaderColor="BootstrapBlazor.Components.Color.Primary"
-										BadgeNumber="@count.ToString()"
-										BadgeColor="BootstrapBlazor.Components.Color.Danger"
-										Title="Notifications">
+                <span class="sh-top-title">@Branding.Title</span>
+            </div>
 
+            <div class="sh-top-actions">
+                <MudIconButton Icon="@Icons.Material.Filled.QrCode2"
+                               Class="sh-top-icon-button"
+                               Title="QR Code" />
 
-						<div class="p-2">
-							@if (notifications.Any())
-							{
-								@foreach (var note in notifications)
-								{
-									<div class="alert alert-info mb-1 p-2 rounded">
-										<strong>@note.Title</strong><br />
-										<small>@note.Message</small>
-									</div>
-								}
-							}
-							else
-							{
-								<div class="text-muted text-center">No new notifications</div>
-							}
-						</div>
+                @if (count > 0)
+                {
+                    <MudBadge Content="@NotificationCountText"
+                              Color="Color.Error"
+                              Overlap="true"
+                              Bordered="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.Notifications"
+                                       Class="sh-top-icon-button sh-bell-button"
+                                       OnClick="ToggleNotifications" />
+                    </MudBadge>
+                }
 
-					</DropdownWidgetItem>
-				</DropdownWidget>
-			</div>
+                <MudIconButton Icon="@Icons.Material.Filled.Fullscreen"
+                               Class="sh-top-icon-button"
+                               OnClick="ToggleFullscreenAsync" />
 
-		</div>
+                <MudMenu AnchorOrigin="Origin.BottomRight"
+                         TransformOrigin="Origin.TopRight"
+                         Class="sh-profile-menu">
 
-		<article class="content px-4">
-			<MudThemeProvider />
-			<MudDialogProvider />
-			<MudSnackbarProvider />
-			<MudPopoverProvider />
-			@Body
-		</article>
-	</div>
+                    <ActivatorContent>
+                        <button type="button" class="sh-profile-trigger">
+                            @if (!string.IsNullOrWhiteSpace(ProfileImageSource))
+                            {
+                                <img src="@ProfileImageSource" class="sh-profile-avatar" />
+                            }
+                            else
+                            {
+                                <MudAvatar Icon="@Icons.Material.Filled.Person"
+                                           Size="Size.Medium"
+                                           Class="sh-profile-avatar-placeholder" />
+                            }
+                        </button>
+                    </ActivatorContent>
+
+                    <ChildContent>
+                        <div class="sh-profile-dropdown">
+                            <div class="sh-profile-header">
+                                @if (!string.IsNullOrWhiteSpace(ProfileImageSource))
+                                {
+                                    <img src="@ProfileImageSource" class="sh-profile-dropdown-avatar" />
+                                }
+                                else
+                                {
+                                    <MudAvatar Icon="@Icons.Material.Filled.Person"
+                                               Size="Size.Large"
+                                               Class="sh-profile-dropdown-avatar-placeholder" />
+                                }
+
+                                <div class="sh-profile-name-block">
+                                    <strong>@DisplayName</strong>
+                                    <span>@DisplayRole</span>
+                                </div>
+                            </div>
+
+                            <MudDivider />
+
+                            <MudMenuItem Icon="@Icons.Material.Filled.AccountCircle"
+                                         OnClick="GoToProfile">
+                                View Profile
+                            </MudMenuItem>
+
+                            <MudMenuItem Icon="@Icons.Material.Filled.SwapHoriz"
+                                         OnClick="SwitchProject">
+                                Switch Project
+                            </MudMenuItem>
+
+                            <MudDivider />
+
+                            <MudMenuItem Icon="@Icons.Material.Filled.Logout"
+                                         OnClick="SignOut">
+                                Sign Out
+                            </MudMenuItem>
+                        </div>
+                    </ChildContent>
+                </MudMenu>
+            </div>
+        </header>
+        @if (_showNotifications)
+        {
+            <div class="sh-notification-click-away"
+                 @onclick="CloseNotifications">
+            </div>
+
+            <div class="sh-notification-panel"
+                 @onclick:stopPropagation="true">
+                <div class="sh-notification-header">
+                    Notifications
+                </div>
+
+                <div class="sh-notification-list">
+                    @if (notifications.Any())
+                    {
+                        @foreach (var note in notifications)
+                        {
+                            <div class="sh-notification-item"
+                                 @onclick="@(() => OpenNotificationAsync(note))">
+
+                                <div class="sh-notification-avatar">
+                                    <i class="@note.IconCss"></i>
+                                </div>
+
+                                <div class="sh-notification-text">
+                                    <strong>@note.Title</strong>
+                                    <span>@note.Message</span>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="sh-notification-empty">
+                            No new notifications
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        <article class="content">
+            <MudThemeProvider />
+            <MudDialogProvider />
+            <MudSnackbarProvider />
+            <MudPopoverProvider />
+            <SmartHouse.Modules.AiAssistant.Components.AiAssistantWidget />
+            <ResourceOnboardingGate />
+            @Body
+        </article>
+    </div>
 </div>
 
 @code {
-	private int count => notifications.Count;
-	private List<NotificationModel> notifications = new();
-	private bool isSidebarVisible = true;
+    private bool isSidebarVisible = true;
+    private bool _showNotifications;
+    private PeriodicTimer? _sessionTimer;
+    private CancellationTokenSource? _sessionWatcherCts;
+    private bool _isRedirectingToLogin;
+    private string DisplayName = "User";
+    private string DisplayRole = string.Empty;
+    private string? ProfileImageSource;
+    private PeriodicTimer? _notificationTimer;
+    private CancellationTokenSource? _notificationWatcherCts;
+    // private List<NotificationModel> notifications = new();
 
-	private void ToggleSidebar()
-	{
-		isSidebarVisible = !isSidebarVisible;
-	}
+    // private int count => notifications.Count;
+    private int count => notifications.Sum(x => x.Count);
+    private string NotificationCountText => count.ToString();
+    private List<TopBarNotificationItem> notifications = new();
 
-	public class NotificationModel
-	{
-		public string Title { get; set; }
-		public string Message { get; set; }
-	}
-	private void AddNotification()
-	{
-		notifications.Add(new NotificationModel
-			{
-				Title = $"Message {notifications.Count + 1}",
-				Message = "This is a test notification."
-			});
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTopBarUserAsync();
+        await LoadNotificationsAsync();
 
-		// ToastService.Success("Notification added!");
-	}
+        StartSessionWatcher();
+        StartNotificationWatcher();
+    }
+    private void StartNotificationWatcher()
+    {
+        _notificationWatcherCts = new CancellationTokenSource();
+        _notificationTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+
+        _ = WatchNotificationsAsync(_notificationWatcherCts.Token);
+    }
+
+    private async Task WatchNotificationsAsync(CancellationToken cancellationToken)
+    {
+        if (_notificationTimer is null)
+            return;
+
+        try
+        {
+            while (await _notificationTimer.WaitForNextTickAsync(cancellationToken))
+            {
+                await LoadNotificationsAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal when layout is disposed.
+        }
+        catch
+        {
+            // Keep layout safe. Notification refresh should not crash the UI.
+        }
+    }
+    private void StartSessionWatcher()
+    {
+        _sessionWatcherCts = new CancellationTokenSource();
+        _sessionTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+
+        _ = WatchSessionAsync(_sessionWatcherCts.Token);
+    }
+    private async Task WatchSessionAsync(CancellationToken cancellationToken)
+    {
+        if (_sessionTimer is null)
+            return;
+
+        try
+        {
+            while (await _sessionTimer.WaitForNextTickAsync(cancellationToken))
+            {
+                var currentUser = await CurrentUserService.GetCurrentUserAsync(cancellationToken);
+
+                if (!currentUser.IsAuthenticated)
+                {
+                    await ForceLogoutAsync();
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal when layout is disposed.
+        }
+        catch
+        {
+            await ForceLogoutAsync();
+        }
+    }
+    private async Task ForceLogoutAsync()
+    {
+        if (_isRedirectingToLogin)
+            return;
+
+        _isRedirectingToLogin = true;
+
+        try
+        {
+            await AuthSessionService.LogoutAsync();
+        }
+        catch
+        {
+            // Even if logout cleanup fails, still redirect to login.
+        }
+
+        NavigationManager.NavigateTo("/login", forceLoad: true, replace: true);
+    }
+    private async Task LoadNotificationsAsync()
+    {
+        try
+        {
+            var rows = await TopBarNotificationService.GetCurrentUserNotificationsAsync();
+            notifications = rows.ToList();
+        }
+        catch
+        {
+            notifications = new List<TopBarNotificationItem>();
+        }
+    }
+
+    private async Task LoadTopBarUserAsync()
+    {
+        var currentUser = await CurrentUserService.GetCurrentUserAsync();
+
+        if (!currentUser.IsAuthenticated)
+            return;
+
+        DisplayName = string.IsNullOrWhiteSpace(currentUser.UserId)
+            ? "User"
+            : currentUser.UserId;
+
+        DisplayRole = currentUser.UserType;
+
+        try
+        {
+            var profile = await ResourceOnboardingService.GetCurrentResourceProfileAsync();
+
+            if (profile is not null)
+            {
+                DisplayName = profile.DisplayName;
+                DisplayRole = profile.DisplayRole;
+
+                if (profile.Profile.Picture is { Length: > 0 })
+                {
+                    var contentType = string.IsNullOrWhiteSpace(profile.Profile.PictureContentType)
+                        ? "image/png"
+                        : profile.Profile.PictureContentType;
+
+                    ProfileImageSource = $"data:{contentType};base64,{Convert.ToBase64String(profile.Profile.Picture)}";
+                }
+            }
+        }
+        catch
+        {
+            // Keep navbar safe even when profile is not available.
+        }
+    }
+
+    private void ToggleSidebar()
+    {
+        isSidebarVisible = !isSidebarVisible;
+    }
+
+    private void ToggleNotifications()
+    {
+        _showNotifications = !_showNotifications;
+    }
+
+    private async Task ToggleFullscreenAsync()
+    {
+        await JsRuntime.InvokeVoidAsync("smartHouseLayout.toggleFullscreen");
+    }
+
+    private void GoToProfile()
+    {
+        NavigationManager.NavigateTo("/resource/profile");
+    }
+    private void CloseNotifications()
+    {
+        _showNotifications = false;
+    }
+    private void SwitchProject()
+    {
+        NavigationManager.NavigateTo("/switchProject");
+    }
+
+    private async Task SignOut()
+    {
+        if (AuthenticationStateProvider is JwtAuthenticationStateProvider jwtProvider)
+        {
+            await jwtProvider.MarkUserLoggedOutAsync();
+        }
+        NavigationManager.NavigateTo("/login", forceLoad: true);
+    }
+    public class NotificationModel
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+    }
+
+    private async Task OpenNotificationAsync(TopBarNotificationItem note)
+    {
+        _showNotifications = false;
+
+        var targetUrl = string.IsNullOrWhiteSpace(note.Url)
+            ? "/mainscreen"
+            : note.Url;
+
+        await InvokeAsync(StateHasChanged);
+
+        NavigationManager.NavigateTo(targetUrl);
+    }
+    public void Dispose()
+    {
+        _sessionWatcherCts?.Cancel();
+        _sessionWatcherCts?.Dispose();
+        _sessionTimer?.Dispose();
+
+        _notificationWatcherCts?.Cancel();
+        _notificationWatcherCts?.Dispose();
+        _notificationTimer?.Dispose();
+    }
 }
+
+
 <style>
-	.layout-container {
-		display: flex;
-		height: 100vh;
-		overflow: hidden;
-	}
+    .layout-container {
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+        background: #f7f8fa;
+    }
 
-	.sidebar {
-		width: 250px;
-		min-width: 250px;
-		background-color: #f8f9fa;
-		transition: all 0.3s ease;
-		overflow-y: auto;
-	}
+    .sidebar {
+        width: 250px;
+        min-width: 250px;
+        background-color: #ffffff;
+        transition: all 0.25s ease;
+        overflow-y: auto;
+        border-right: 1px solid #e5e7eb;
+    }
 
-		.sidebar.hidden {
-			display: none;
-		}
+        .sidebar.hidden {
+            display: none;
+        }
 
-	.main-content {
-		flex-grow: 1;
-		overflow-x: hidden;
-		display: flex;
-		flex-direction: column;
-	}
+    .main-content {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        background: #f7f8fa;
+        padding-left: 1.3rem;
+    }
 
-	.top-row {
-		background-color: #ffffff;
-		border-bottom: 1px solid #dee2e6;
-		padding: 0.5rem;
-		height: 50px;
-	}
+    .sh-top-navbar {
+        height: 52px;
+        min-height: 52px;
+        width: 100%;
+        background: var(--sh-title-bg-color, #7c3aed) !important;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 25px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+        z-index: 50;
+    }
 
-	.content {
-		flex-grow: 1;
-		overflow: auto;
-	}
+    .sh-top-left {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-width: 0;
+    }
 
-	.sample_container.badge-default {
-		max-width: 328px;
-		margin: auto;
-		margin-top: 130px;
-		padding-top: 20px;
-		padding-bottom: 20px;
-	}
+    .sh-menu-button {
+        color: var(--sh-fore-color, #ffffff) !important;
+    }
 
-	.badge-default .e-btn {
-		position: relative;
-	}
+    .sh-top-title {
+        color: var(--sh-fore-color, #ffffff);
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
 
-	.badge-default .e-bigger .e-btn {
-		padding: 3px 10px;
-	}
-	/* Group Button Customization */
-	.badge-default .e-btn-group {
-		width: auto;
-		position: relative;
-		left: calc(50% - 164px);
-	}
+    .sh-top-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
 
-	.e-btn-group.e-custom-button {
-		box-shadow: none;
-	}
+    .sh-top-icon-button {
+        color: var(--sh-fore-color, #ffffff) !important;
+    }
 
-	.highcontrast .e-btn-group.e-custom-button .e-btn:focus {
-		outline: 0px;
-		color: white;
-	}
+    .sh-bell-button {
+        color: #9e3636 !important;
+    }
 
-	.fabric .e-btn-group.e-custom-button .e-btn,
-	.material .e-btn-group.e-custom-button .e-btn,
-	.bootstrap .e-btn-group.e-custom-button .e-btn {
-		background: #F6F7F9;
-		box-shadow: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 1px 5px 0 rgba(0, 0, 0, 0.12);
-		text-transform: initial;
-	}
+    .sh-profile-trigger {
+        border: none;
+        background: transparent;
+        padding: 0;
+        margin-left: 4px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+    }
 
-	#update.e-btn {
-		border-bottom-left-radius: 8px;
-		border-top-left-radius: 8px;
-		border-right: 1px dotted #aaa;
-		width: 100px;
-	}
+    .sh-profile-avatar,
+    .sh-profile-avatar-placeholder {
+        width: 42px !important;
+        height: 42px !important;
+        border-radius: 50% !important;
+        object-fit: cover;
+        border: 2px solid rgba(255,255,255,0.85);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
 
-	#task.e-btn {
-		border-right: 1px dotted #aaa;
-		width: 100px;
-	}
+    .sh-profile-dropdown {
+        width: 250px;
+        background: #ffffff;
+    }
 
-	#notify.e-btn {
-		padding-left: 24px;
-		padding-right: 24px;
-		border-bottom-right-radius: 8px;
-		border-top-right-radius: 8px;
-	}
+    .sh-profile-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 18px 16px;
+    }
 
-	.badge-default .e-badge.e-badge-overlap {
-		transform: translateX(-110%);
-		z-index: 100;
-	}
+    .sh-profile-dropdown-avatar,
+    .sh-profile-dropdown-avatar-placeholder {
+        width: 58px !important;
+        height: 58px !important;
+        border-radius: 50% !important;
+        object-fit: cover;
+    }
 
-	.red-bell {
-		color: #9E3636 !important;
-	}
+    .sh-profile-name-block {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
 
+        .sh-profile-name-block strong {
+            color: #006cff;
+            font-size: 17px;
+            font-weight: 700;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sh-profile-name-block span {
+            color: #10b981;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 7px;
+        }
+
+    .sh-notification-panel {
+        position: fixed;
+        top: 54px;
+        right: 16px;
+        width: 290px;
+        max-height: 430px;
+        background: #ffffff;
+        border-radius: 4px;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, 0.28);
+        z-index: 9999;
+        overflow: hidden;
+    }
+
+    .sh-notification-header {
+        background: var(--sh-title-bg-color, #7c3aed);
+        color: var(--sh-fore-color, #ffffff);
+        padding: 9px 12px;
+        font-size: 13px;
+        font-weight: 900;
+    }
+
+    .sh-notification-list {
+        max-height: 380px;
+        overflow-y: auto;
+        background: #ffffff;
+    }
+
+    .sh-notification-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 12px;
+        background: #e5e7eb;
+        border-bottom: 1px solid #d1d5db;
+        border-radius: 0;
+        margin-bottom: 0;
+        cursor: pointer;
+    }
+
+        .sh-notification-item:hover {
+            background: #dbeafe;
+        }
+
+    .sh-notification-avatar {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+        border-radius: 50%;
+        background: #cbd5e1;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .sh-notification-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+        .sh-notification-text strong {
+            font-size: 13px;
+            font-weight: 900;
+            color: #111827;
+        }
+
+        .sh-notification-text span {
+            font-size: 13px;
+            color: #111827;
+        }
+
+    .sh-notification-empty {
+        padding: 18px;
+        text-align: center;
+        color: #64748b;
+        font-weight: 800;
+    }
+
+    .content {
+        flex: 1;
+        overflow: hidden;
+        padding: 0;
+        background: #f7f8fa;
+    }
+
+    .mud-typography-body1 {
+        font-size: 13px !important;
+        font-weight: 600 !important;
+    }
+
+    .mud-icon-button {
+        padding: 8px !important;
+    }
+
+    .sh-notification-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 19px;
+        background: #e5e7eb;
+        cursor: pointer;
+    }
+
+        .sh-notification-item:hover {
+            background: #dbeafe;
+        }
+
+    .sh-notification-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: #cbd5e1;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .sh-notification-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+        .sh-notification-text strong {
+            font-size: 13px;
+            font-weight: 800;
+            color: #111827;
+        }
+
+        .sh-notification-text span {
+            font-size: 13px;
+            color: #111827;
+        }
+
+    .sh-notification-click-away {
+        position: fixed;
+        inset: 0;
+        background: transparent;
+        z-index: 9998;
+    }
 </style>

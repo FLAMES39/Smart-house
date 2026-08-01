@@ -1,664 +1,3765 @@
 ﻿@page "/Resources"
-@using Syncfusion.Blazor
-@using Syncfusion.Blazor.Layouts
+
+@using Microsoft.AspNetCore.Components.Forms
+@using MudBlazor
+@using SmartHouse.Modules.Security.Authorization.Interfaces
+@using SmartHouse.Modules.Security.Authorization.Rights.Interface
+@using SmartHouse.Modules.Security.Authorization.Rights.Models
+@using SmartHouse.Modules.Security.Identity.Claims
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@using SmartHouse.Pages.Projectinitialization.Resources.Pages
 @using Syncfusion.Blazor.Buttons
-@using Syncfusion.Blazor.Charts
-@using Syncfusion.Blazor.Grids
-@using Syncfusion.Blazor.Calendars
-@using Syncfusion.Blazor.Cards
 @using Syncfusion.Blazor.DropDowns
-@using Syncfusion.Blazor.Lists
-@using Syncfusion.Blazor.Navigations
-@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Grids
 @using Syncfusion.Blazor.Inputs
-@using Syncfusion.Blazor.RichTextEditor
 @using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
 @using SmartHouse.Pages.Projectinitialization.Resources
+@using SmartHouse.Modules.Security.Common.Services
+@using Syncfusion.Blazor.SplitButtons
+@inject IEnvironmentBrandingService Branding
 @inject NavigationManager NavigationManager
 @inject ResourceRepository resourcerepository
 @inject IJSRuntime JS
+@inject ICurrentUserService CurrentUserService
+@inject IOnlineUserActionRightsService RightsService
+@inject IResourceLifecycleWorkflowService ResourceLifecycleWorkflowService
+@inject ISecurityScopeService SecurityScopeService
 
-<div class="control-section" CellSpacing="@Spacing" CellAspectRatio="@Ratio">
-    <div>
-<SfCard>
-    <CardHeader Title="Resources" />
-    <CardContent>                       
-               <div class="button-section">
-            <div id="button-control" class="flex-container">
-                <div class="button-group">
+<style>
+    @((MarkupString)Branding.GetCssVariables())  
+</style>
+
+<div class="resources-page">
+    <MudTabs Rounded="true"Elevation="0"PanelClass="resources-tab-panel"Class="resources-tabs">
+        <MudTabPanel Icon="@Icons.Material.Filled.Groups" Style="text-transform: capitalize;" Text="Resources">
+
+            <div class="resources-toolbar-row">
+                <div class="toolbar-filter-item status-filter">
+                    <label class="toolbar-label">Resource Status</label>
+                    <SfDropDownList TItem="string" TValue="string"DataSource="@resourceStatusOptions" @bind-Value="SelectedResourceStatusDisplay" Placeholder="Filter by Status" CssClass="toolbar-dropdown resource-status-ddl" PopupWidth="220px">
+                    </SfDropDownList>
                 </div>
-                <div class="right-group">
-                    <select @onchange="@(e => OnResourceStatusChange(e.Value.ToString()))">
-                        <option value="Active">Active Resources</option>
-                                <option value="Inactive">Inactive Resources</option>
-                                <option value="All Resources">All Resources</option>
-                    </select> 
+                <div class="toolbar-filter-item search-filter">
+                    <label class="toolbar-label">Search</label>
+                    <SfTextBox Placeholder="Search by ID, name, type, location, availability or status" Width="420px"Value="@SearchText" Input="OnSearchInput"CssClass="toolbar-searchbox"></SfTextBox>
+                </div>
+                <div class="resources-toolbar-spacer"></div>
+                <div class="resources-toolbar-right">
+
+                    @if (_canCreateResource)
+                    {
+                        <SfButton CssClass="pm-primary-button"
+                                  IconCss="e-icons e-plus"
+                                  Content="ADD"
+                                  OnClick="@(() => _showResourceDialog = true)" />
+
+                        <ResourceCreateDialog @bind-Visible="_showResourceDialog"
+                                              OnSaved="LoadResourcesAsync" />
+                    }
+
+                    @if (_canSubmitTransfer || _canSubmitOffboarding)
+                    {
+                        <SfDropDownButton CssClass="pm-action-menu-button"
+                                          IconCss="e-icons e-more-vertical-1"
+                                          Content="Actions">
+                            <DropDownMenuItems>
+                                @if (_canSubmitTransfer)
+                                {
+                                    <DropDownMenuItem Text="Transfer Resource"
+                                                      IconCss="e-icons e-repeat" />
+                                }
+
+                                @if (_canSubmitOffboarding)
+                                {
+                                    <DropDownMenuItem Text="Deactivate Resource"
+                                                      IconCss="e-icons e-user-remove" />
+                                }
+                            </DropDownMenuItems>
+
+                            <DropDownButtonEvents ItemSelected="OnResourceActionSelected"></DropDownButtonEvents>
+                        </SfDropDownButton>
+                    }
+
                 </div>
             </div>
-        </div>   
-    </CardContent>
-</SfCard>
-</div>
-    <SfGrid CssClass="datagrid e-rowcell" TValue="ResourceModel" DataSource="@resourcemodel"
-     Toolbar="@(new List<string>() {"Add","Edit" ,"Delete","ExcelExport", "CsvExport", "PdfExport", "Search" })"
-            AllowExcelExport="true" AllowPdfExport="true" AllowResizing="true" AllowSorting="true"
-            EnableHover="false" AllowPaging="false" Height="@ScreenHeight" Width="100%" RowHeight="37" AllowEditing="true" EditMode="Dialog" PersistSelection="true" RowSelected="OnRowSelected">
-        <GridEvents OnToolbarClick="ToolbarClickHandler" TValue="ResourceModel" RowSelected="RowSelectHandler"></GridEvents>
-        <GridEditSettings AllowEditOnDblClick="false" AllowAdding="true" AllowEditing="true" AllowDeleting="true" Mode="@EditMode.Dialog" Dialog="DialogParams"></GridEditSettings>
-        <GridColumns>
-            <GridColumn Field="@nameof(ResourceModel.ResourceId)" HeaderText="Resource ID" Width="50" TextAlign="@TextAlign.Left"></GridColumn>
-            <GridColumn Field="@nameof(ResourceModel.ResourceName)" HeaderText="Resource Name" Width="110" TextAlign="@TextAlign.Left">
-                <Template>
-                    @{
-                        var resourcename = (context as ResourceModel);
-                        <div class="normalRes">
-                            <div class='category-text'>@resourcename.ResourceName</div>
-                        </div>
-                    }
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(ResourceModel.ResourceType)" HeaderText="Type" Width="70" TextAlign="@TextAlign.Left"></GridColumn>
-            <GridColumn Field="@nameof(ResourceModel.ResourceLocation)" HeaderText="Location" Width="70" TextAlign="@TextAlign.Left"></GridColumn>
-            <GridColumn Field="@nameof(ResourceModel.ResourceCost)" Format="C2" TextAlign="TextAlign.Center" HeaderText="Cost" Width="70"></GridColumn>
-            <GridColumn Field="@nameof(ResourceModel.ResourceAvailability)" HeaderText="Availability" Width="70" TextAlign="@TextAlign.Center">
-            <Template>
+            <div class="grid-theme-wrapper" style="--header-color:@Branding.TableBgColor;--header-fore-color:@Branding.ForeColor;">
+
+            <SfGrid @ref="ResourcesGrid" TValue="ResourceModel" DataSource="@resourcemodel"AllowPaging="true" AllowSorting="true"AllowResizing="true"AllowExcelExport="true" AllowPdfExport="true"EnableHover="true"
+                    RowHeight="18"Height="@ScreenHeight"Width="100%">
+                <GridEvents TValue="ResourceModel" RowSelected="RowSelectHandler">
+                </GridEvents>
+                <GridPageSettings PageSize="1000"></GridPageSettings>
+                <GridColumns>
+                    <GridColumn Field="@nameof(ResourceModel.ResourceId)" HeaderText="Resource ID"Width="100"TextAlign="TextAlign.Center" />
+                    <GridColumn Field="@nameof(ResourceModel.ResourceName)"HeaderText="Resource Name"Width="220"TextAlign="TextAlign.Left">
+                        <Template>
                             @{
-                        var catagory = (context as ResourceModel);
-                        @if (catagory.ResourceAvailability == "Available")
-                                {
-                                    <div class="title-temp1">
-                                        <span class="font">@catagory.ResourceAvailability</span>
-                                    </div>
-                                }
-                        @if (catagory.ResourceAvailability == "Booked")
-                                {
-                                    <div class="title-temp2">
-                                        <span class="font">@catagory.ResourceAvailability</span>
-                                    </div>
-                                }
-                        @if (catagory.ResourceAvailability == "Onhold")
-                                {
-                                    <div class="title-temp3">
-                                <span class="font">@catagory.ResourceAvailability</span>
-                                    </div>
-                                }
+                                var resource = context as ResourceModel;
+                            }
+
+                            <div class="resource-name-cell">
+                                @resource?.ResourceName
+                            </div>
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(ResourceModel.ResourceType)" HeaderText="Type"Width="140"TextAlign="TextAlign.Center" />
+                    <GridColumn Field="@nameof(ResourceModel.ResourceLocation)"HeaderText="Location"Width="160"TextAlign="TextAlign.Center" />
+                    <GridColumn Field="@nameof(ResourceModel.ResourceCost)"HeaderText="Cost"Width="140"TextAlign="TextAlign.Center"Format="C2" />
+                    <GridColumn Field="@nameof(ResourceModel.ResourceAvailability)"HeaderText="Availability"Width="140"TextAlign="TextAlign.Center">
+                        <Template>
+                            @{
+                                var resource = context as ResourceModel;
+                            }
+
+                            @if (resource is not null)
+                            {
+                                <div class="@GetAvailabilityChipClass(resource.ResourceAvailability)">
+                                    @resource.ResourceAvailability
+                                </div>
                             }
                         </Template>
                     </GridColumn>
-            <GridColumn Field="@nameof(ResourceModel.ResourceStatus)" HeaderText="Status" Width="50" TextAlign="@TextAlign.Left">
-                <Template>
-                    @{
-                        var status = (context as ResourceModel);
-                        if (status.ResourceStatus == "Active")
-                        {
-                            <div class="statustemp e-activecolor">
-                                <span class="e-completedcolor">@status.ResourceStatus</span>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="statustemp e-inactivecolor">
-                                <span class="e-inactivecolor">@status.ResourceStatus</span>
-                            </div>
-                        }
-                    }
-                </Template>
-            </GridColumn>            
-        </GridColumns>
-    </SfGrid>
+                    <GridColumn Field="@nameof(ResourceModel.ResourceStatus)" HeaderText="Status" Width="120" TextAlign="TextAlign.Center">
+                        <Template>
+                            @{
+                                var resource = context as ResourceModel;
+                            }
+
+                            @if (resource is not null)
+                            {
+                                <div class="@GetStatusChipClass(resource.ResourceStatus)">
+                                    @resource.ResourceStatus
+                                </div>
+                            }
+                        </Template>
+                    </GridColumn>
+                    <GridColumn HeaderText="Actions"Width="110"TextAlign="TextAlign.Center">
+                        <Template>
+                            @{
+                                var resource = context as ResourceModel;
+                            }
+
+                            @if (resource is not null)
+                            {
+                                <div class="actions-cell">
+                                        <MudMenu Dense="true"
+                                                 Icon="@Icons.Material.Filled.MoreVert"
+                                                 AnchorOrigin="Origin.BottomCenter"
+                                                 TransformOrigin="Origin.TopCenter">
+
+                                            <MudMenuItem Icon="@Icons.Material.Filled.Edit" IconColor="Color.Success"
+                                                         OnClick="@(() => OpenEditDialog(resource))">
+                                                Edit
+                                            </MudMenuItem>
+
+                                            <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
+                                                         OnClick="@(() => OpenDeleteDialog(resource))">
+                                                Delete
+                                            </MudMenuItem>
+
+                                            @if (_canSubmitTransfer && !IsOffboarded(resource.ResourceStatus))
+                                            {
+                                                <MudDivider />
+
+                                                <MudMenuItem Icon="@Icons.Material.Filled.SwapHoriz" IconColor="Color.Tertiary"
+                                                             OnClick="@(() => OpenTransferDialogAsync(resource))">
+                                                    Transfer
+                                                </MudMenuItem>
+                                            }
+
+                                            @if (_canSubmitOffboarding && !IsOffboarded(resource.ResourceStatus))
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Filled.PersonOff" IconColor="Color.Info"
+                                                             OnClick="@(() => OpenOffboardingDialogAsync(resource))">
+                                                    Deactivate
+                                                </MudMenuItem>
+                                            }
+                                        </MudMenu>
+                                </div>
+                            }
+                        </Template>
+                    </GridColumn>
+                </GridColumns>
+            </SfGrid>
+            </div>
+        </MudTabPanel>
+    </MudTabs>
 </div>
 
-<SfDialog @bind-Visible="isDialogVisible" IsModal="true" Width="550px" Height="380px" ShowCloseIcon="true" Header="Edit Resource" CssClass="custom-dialog" AllowDragging="true">
-	<DialogEvents OnClose="@OnDialogClose"></DialogEvents>
-	<DialogContent>
-		<div class="form-placeholder">
-			<EditForm Model="@selectedResource" OnValidSubmit="@OnDialogSave">
-				<DataAnnotationsValidator />
-				<div class="form-horizontal">
-					<div class="form-group row mb-3">
-						<div class="col">
-                            <label for="ResourceName">Resource Name</label>
-                            <InputText id="ResourceName" class="form-control" @bind-Value="selectedResource.ResourceName" />
-						</div>
-					</div>
-                    <div class="form-group row mb-3">
-                        <div class="col">
-                            <label class="bold-label">Resource Type</label>
-                            <SfDropDownList TItem="string" TValue="string" Placeholder="Select Resource Type" @bind-Value="@selectedResource.ResourceType" DataSource="@resourcetype"></SfDropDownList>
+<SfDialog @bind-Visible="isDialogVisible"
+          IsModal="true"
+          Width="1100px"
+          Height="92vh"
+          ShowCloseIcon="false"
+          CssClass="resource-profile-workspace-dialog"
+          AllowDragging="false">
+
+    <DialogEvents OnClose="@OnDialogClose"></DialogEvents>
+
+    <DialogTemplates>
+        <Content>
+            @if (selectedResource is not null)
+            {
+                <EditForm Model="@selectedResource" OnValidSubmit="@OnDialogSave">
+                    <DataAnnotationsValidator />
+
+                    <div class="resource-profile-workspace-shell">
+
+                        <!-- TOP BAR -->
+                        <div class="resource-profile-topbar">
+                            <div class="resource-profile-brand">
+                                <div class="resource-profile-brand-icon">
+                                    <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                                </div>
+                                  <span>@CompanyDisplayName</span>
+                            </div>
+
+                            <div class="resource-profile-center-badge">
+                                <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Small" />
+                                <span>Resource Workspace</span>
+                            </div>
+
+                            <button type="button" class="resource-profile-close" @onclick="OnDialogCancel">
+                                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                            </button>
                         </div>
-                        <div class="col">
-                            <label class="bold-label">Resource Status</label>
-                            <SfDropDownList TItem="string" TValue="string" Placeholder="Select Resource Status" @bind-Value="@selectedResource.ResourceStatus" DataSource="@resourcestatus"></SfDropDownList>
+
+                        <!-- HEADER -->
+                        <div class="resource-profile-header">
+                            <div>
+                                <h2>Edit Resource Profile</h2>
+                                <p>Update resource details, cost, availability, and operational status.</p>
+                            </div>
+
+                            <div class="resource-profile-selected-card">
+                                <div class="resource-profile-avatar medium">
+                                    @GetResourceInitials(selectedResource.ResourceName)
+                                </div>
+
+                                <div>
+                                    <strong>@selectedResource.ResourceName</strong>
+                                    <span>Resource ID: @selectedResource.ResourceId</span>
+                                </div>
+
+                                <div class="@GetStatusChipClass(selectedResource.ResourceStatus)">
+                                    @selectedResource.ResourceStatus
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BODY -->
+                        <div class="resource-profile-body">
+
+                            <!-- LEFT SIDE -->
+                            <aside class="resource-profile-left">
+
+                                <div class="resource-profile-card">
+                                    <div class="resource-profile-card-title">
+                                        <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="Size.Small" />
+                                        <span>Resource Snapshot</span>
+                                    </div>
+
+                                    <div class="resource-snapshot-list">
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.Tag" Size="Size.Small" />
+                                            <span>Resource ID</span>
+                                            <strong>@selectedResource.ResourceId</strong>
+                                        </div>
+
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" />
+                                            <span>Name</span>
+                                            <strong>@selectedResource.ResourceName</strong>
+                                        </div>
+
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                                            <span>Type</span>
+                                            <strong>@selectedResource.ResourceType</strong>
+                                        </div>
+
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.Circle" Size="Size.Small" />
+                                            <span>Status</span>
+                                            <div class="@GetStatusChipClass(selectedResource.ResourceStatus)">
+                                                @selectedResource.ResourceStatus
+                                            </div>
+                                        </div>
+
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
+                                            <span>Availability</span>
+                                            <div class="@GetAvailabilityChipClass(selectedResource.ResourceAvailability)">
+                                                @selectedResource.ResourceAvailability
+                                            </div>
+                                        </div>
+
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" />
+                                            <span>Location</span>
+                                            <strong>@DisplayText(selectedResource.ResourceLocation)</strong>
+                                        </div>
+
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Size="Size.Small" />
+                                            <span>Cost</span>
+                                            <strong>@FormatMoney(selectedResource.ResourceCost)</strong>
+                                        </div>
+
+                                        <div class="resource-snapshot-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.Workspaces" Size="Size.Small" />
+                                            <span>Max Units</span>
+                                            <strong>@FormatNumber(selectedResource.MaxUnits)</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="resource-completeness">
+                                        <div>
+                                            <span>Profile Completeness</span>
+                                            <strong>@GetResourceProfileScore(selectedResource)%</strong>
+                                        </div>
+                                        <div class="resource-completeness-bar">
+                                            <span style="width:@GetResourceProfileScore(selectedResource)%"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="resource-profile-card">
+                                    <div class="resource-profile-card-title">
+                                        <MudIcon Icon="@Icons.Material.Filled.PieChart" Size="Size.Small" />
+                                        <span>Operational Summary</span>
+                                    </div>
+
+                                    <div class="resource-operational-box">
+                                        <div class="resource-operational-item">
+                                            <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                                            <div>
+                                                <strong>Current Availability</strong>
+                                                <span>@DisplayText(selectedResource.ResourceAvailability)</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="resource-operational-item">
+                                            <MudIcon Icon="@Icons.Material.Filled.AssignmentTurnedIn" Size="Size.Small" />
+                                            <div>
+                                                <strong>Allocation Note</strong>
+                                                <span>Review this resource before assigning it to critical project work.</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </aside>
+
+                            <!-- MAIN WORKSPACE -->
+                            <section class="resource-profile-main">
+                                <MudTabs Rounded="true"
+                                         Elevation="0"
+                                         Class="resource-profile-tabs"
+                                         PanelClass="resource-profile-tab-panel">
+
+                                    <MudTabPanel Text="General" Icon="@Icons.Material.Filled.EditNote">
+                                        <div class="resource-workspace-grid">
+
+                                            <div class="resource-workspace-content">
+
+                                                <div class="resource-form-block">
+                                                    <div class="resource-block-title">
+                                                        <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" />
+                                                        <span>Basic Information</span>
+                                                    </div>
+
+                                                    <div class="resource-edit-grid three-col">
+                                                        <div class="resource-edit-field">
+                                                            <label>Resource Name <span>*</span></label>
+                                                            <SfTextBox @bind-Value="selectedResource.ResourceName"
+                                                                       Placeholder="Resource name"
+                                                                       CssClass="resource-workspace-input">
+                                                            </SfTextBox>
+                                                        </div>
+
+                                                        <div class="resource-edit-field">
+                                                            <label>Resource Type <span>*</span></label>
+                                                            <SfDropDownList TItem="string"
+                                                                            TValue="string"
+                                                                            DataSource="@resourcetype"
+                                                                            @bind-Value="selectedResource.ResourceType"
+                                                                            Placeholder="Select type"
+                                                                            PopupHeight="220px"
+                                                                            CssClass="resource-workspace-input">
+                                                            </SfDropDownList>
+                                                        </div>
+
+                                                        <div class="resource-edit-field">
+                                                            <label>Resource Status <span>*</span></label>
+                                                            <SfDropDownList TItem="string"
+                                                                            TValue="string"
+                                                                            DataSource="@resourcestatus"
+                                                                            @bind-Value="selectedResource.ResourceStatus"
+                                                                            Placeholder="Select status"
+                                                                            PopupHeight="220px"
+                                                                            CssClass="resource-workspace-input">
+                                                            </SfDropDownList>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="resource-form-block">
+                                                    <div class="resource-block-title">
+                                                        <MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" />
+                                                        <span>Availability & Capacity</span>
+                                                    </div>
+
+                                                    <div class="resource-edit-grid three-col">
+                                                        <div class="resource-edit-field">
+                                                            <label>Resource Availability <span>*</span></label>
+                                                            <SfDropDownList TItem="string"
+                                                                            TValue="string"
+                                                                            DataSource="@resourceavailability"
+                                                                            @bind-Value="selectedResource.ResourceAvailability"
+                                                                            Placeholder="Select availability"
+                                                                            PopupHeight="220px"
+                                                                            CssClass="resource-workspace-input">
+                                                            </SfDropDownList>
+                                                        </div>
+
+                                                        <div class="resource-edit-field">
+                                                            <label>Resource Max Units <span>*</span></label>
+                                                            <SfNumericTextBox TValue="decimal"
+                                                                              Min="0"
+                                                                              Format="N2"
+                                                                              @bind-Value="selectedResource.MaxUnits"
+                                                                              CssClass="resource-workspace-input">
+                                                            </SfNumericTextBox>
+                                                        </div>
+
+                                                        <div class="resource-edit-field">
+                                                            <label>Location</label>
+                                                            <SfTextBox @bind-Value="selectedResource.ResourceLocation"
+                                                                       Placeholder="Resource location"
+                                                                       CssClass="resource-workspace-input">
+                                                            </SfTextBox>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="resource-form-block">
+                                                    <div class="resource-block-title">
+                                                        <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Small" />
+                                                        <span>Financial Details</span>
+                                                    </div>
+
+                                                    <div class="resource-edit-grid two-col">
+                                                        <div class="resource-edit-field">
+                                                            <label>Resource Cost <span>*</span></label>
+                                                            <SfNumericTextBox TValue="decimal"
+                                                                              Min="0"
+                                                                              Format="C2"
+                                                                              @bind-Value="selectedResource.ResourceCost"
+                                                                              CssClass="resource-workspace-input">
+                                                            </SfNumericTextBox>
+                                                        </div>
+
+                                                        <div class="resource-edit-field">
+                                                            <label>Cost Unit</label>
+                                                            <div class="resource-readonly-box">Per Month</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="resource-form-block">
+                                                    <div class="resource-block-title">
+                                                        <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" />
+                                                        <span>Notes / Description</span>
+                                                    </div>
+
+                                                    <SfTextBox Value="@resourceEditNotes"
+                                                               ValueChanged="@((string value) => resourceEditNotes = value)"
+                                                               Multiline="true"
+                                                               Placeholder="Add any additional notes or description about this resource..."
+                                                               CssClass="resource-workspace-textarea">
+                                                    </SfTextBox>
+
+                                                    <div class="resource-character-count">
+                                                        @((resourceEditNotes?.Length ?? 0)) / 500 characters
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <aside class="resource-workspace-insights">
+                                                <div class="resource-insight-card center">
+                                                    <span>Resource Health</span>
+                                                    <div class="resource-health-ring">
+                                                        <strong>@GetResourceHealthScore(selectedResource)%</strong>
+                                                        <small>Healthy</small>
+                                                    </div>
+                                                    <p>This resource is performing well.</p>
+                                                </div>
+
+                                                <div class="resource-insight-card">
+                                                    <div class="resource-insight-title">
+                                                        <MudIcon Icon="@Icons.Material.Filled.Speed" Size="Size.Small" />
+                                                        <span>Capacity Impact</span>
+                                                    </div>
+
+                                                    <div class="resource-impact-row">
+                                                        <span>Utilization</span>
+                                                        <strong>@GetResourceUtilizationText(selectedResource)</strong>
+                                                    </div>
+
+                                                    <div class="resource-mini-progress">
+                                                        <span style="width:@GetResourceUtilizationPercent(selectedResource)%"></span>
+                                                    </div>
+
+                                                    <div class="resource-impact-row">
+                                                        <span>Remaining Capacity</span>
+                                                        <strong>@GetRemainingCapacityText(selectedResource)</strong>
+                                                    </div>
+                                                </div>
+
+                                                <div class="resource-insight-card">
+                                                    <div class="resource-insight-title">
+                                                        <MudIcon Icon="@Icons.Material.Filled.Payments" Size="Size.Small" />
+                                                        <span>Cost Summary</span>
+                                                    </div>
+
+                                                    <div class="resource-impact-row">
+                                                        <span>Cost</span>
+                                                        <strong>@FormatMoney(selectedResource.ResourceCost)</strong>
+                                                    </div>
+
+                                                    <div class="resource-impact-row">
+                                                        <span>Annual Projection</span>
+                                                        <strong>@FormatMoney(selectedResource.ResourceCost * 12)</strong>
+                                                    </div>
+
+                                                    <div class="budget-impact-pill">Budget Impact: Medium</div>
+                                                </div>
+                                            </aside>
+
+                                        </div>
+                                    </MudTabPanel>
+
+                                </MudTabs>
+                            </section>
+                        </div>
+
+                        <!-- FOOTER -->
+                        <div class="resource-profile-footer">
+                            <div class="resource-secure-note">
+                                <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
+                                <span>Your changes are secure and logged.</span>
+                            </div>
+
+                            <div class="resource-footer-buttons">
+                                <button type="button" class="resource-btn secondary" @onclick="OnDialogCancel">
+                                    Cancel
+                                </button>
+
+                                <button type="submit" class="resource-btn primary">
+                                    <MudIcon Icon="@Icons.Material.Filled.Save" Size="Size.Small" />
+                                    Save Changes
+                                </button>
+                            </div>
                         </div>
                     </div>
-                    <div class="form-group row mb-3">
-                        <div class="col">
-                            <label class="bold-label">Resource Availability</label>
-                            <SfDropDownList TItem="string" TValue="string" Placeholder="Select Resource Availability" @bind-Value="@selectedResource.ResourceAvailability" DataSource="@resourceavailability"></SfDropDownList>
-                        </div>
-                        <div class="col">
-                            <label for="ResourceCost">Resource Cost</label>
-                            <SfNumericTextBox Format="C2" TValue="decimal" Min="0" @bind-Value="selectedResource.ResourceCost" />
-                        </div>
-                    </div>
-                    <div class="form-group row mb-3">
-                        <div class="col">
-                            <label class="bold-label">Resource Max Units</label>
-                            <SfNumericTextBox TValue="decimal" Min="0" @bind-Value="selectedResource.MaxUnits" />
-                        </div>
-                        <div class="col">                           
-                        </div>
-                    </div>
-				</div>
-			</EditForm>
-		</div>
-	</DialogContent>
-	<DialogFooter>
-		<div class="dialog-button-container">
-			<SfButton @onclick="OnDialogSave" CssClass="e-primary mx-2">Save</SfButton>
-			<SfButton @onclick="OnDialogCancel" CssClass="e-primary2 mx-2">Cancel</SfButton>
-		</div>
-	</DialogFooter>
+                </EditForm>
+            }
+        </Content>
+    </DialogTemplates>
 </SfDialog>
 
+<SfDialog @bind-Visible="isDeleteDialogVisible"
+          IsModal="true"
+          Width="760px"Height="70vh"
+          ShowCloseIcon="false"
+          AllowDragging="false"
+          CssClass="resource-delete-center-dialog">
+
+    <DialogEvents OnClose="@CloseDeleteDialog"></DialogEvents>
+
+    <DialogTemplates>
+        <Content>
+            @if (resourcePendingDelete is not null)
+            {
+                <div class="resource-delete-center-shell">
+
+                    <div class="resource-delete-center-topbar">
+                        <div class="resource-delete-brand">
+                            <div class="resource-delete-brand-icon">
+                                <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Small" />
+                            </div>
+                            <span>@CompanyDisplayName</span>
+                        </div>
+
+                        <div class="resource-delete-center-badge">
+                            Resource Action Center
+                        </div>
+
+                        <button type="button" class="resource-delete-close" @onclick="CloseDeleteDialog">
+                            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                        </button>
+                    </div>
+
+                    <div class="resource-delete-hero">
+                        <div class="resource-delete-hero-left">
+                            <div class="resource-delete-main-icon">
+                                <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Large" />
+                            </div>
+
+                            <div>
+                                <h2>Delete Resource</h2>
+                                <p>
+                                    This action permanently removes the resource from the active master list.
+                                </p>
+
+                                <div class="resource-high-impact-pill">
+                                    <MudIcon Icon="@Icons.Material.Filled.ReportProblem" Size="Size.Small" />
+                                    High Impact
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="resource-delete-profile-card">
+                            <div class="resource-profile-avatar delete-avatar">
+                                @GetResourceInitials(resourcePendingDelete.ResourceName)
+                            </div>
+
+                            <div>
+                                <strong>@resourcePendingDelete.ResourceName</strong>
+                                <span>Resource ID</span>
+                                <b>@resourcePendingDelete.ResourceId</b>
+                            </div>
+
+                            <div class="@GetStatusChipClass(resourcePendingDelete.ResourceStatus)">
+                                @resourcePendingDelete.ResourceStatus
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="resource-delete-permanent-warning">
+                        <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Medium" />
+                        <div>
+                            <strong>This action is permanent and cannot be undone.</strong>
+                            <span>
+                                Deleting this resource may affect historical references, active assignments,
+                                allocations, and reporting accuracy.
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="resource-delete-two-col">
+                        <div class="resource-delete-info-card">
+                            <div class="resource-delete-card-title">
+                                <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                                <span>Resource Summary</span>
+                            </div>
+
+                            <div class="resource-delete-summary-row">
+                                <span>Name</span>
+                                <strong>@resourcePendingDelete.ResourceName</strong>
+                            </div>
+
+                            <div class="resource-delete-summary-row">
+                                <span>Type</span>
+                                <strong>@resourcePendingDelete.ResourceType</strong>
+                            </div>
+
+                            <div class="resource-delete-summary-row">
+                                <span>Location</span>
+                                <strong>@DisplayText(resourcePendingDelete.ResourceLocation)</strong>
+                            </div>
+
+                            <div class="resource-delete-summary-row">
+                                <span>Status</span>
+                                <div class="@GetStatusChipClass(resourcePendingDelete.ResourceStatus)">
+                                    @resourcePendingDelete.ResourceStatus
+                                </div>
+                            </div>
+
+                            <div class="resource-delete-summary-row">
+                                <span>Cost</span>
+                                <strong>@FormatMoney(resourcePendingDelete.ResourceCost)</strong>
+                            </div>
+                        </div>
+
+                        <div class="resource-delete-info-card">
+                            <div class="resource-delete-card-title">
+                                <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Small" />
+                                <span>Impact Review</span>
+                            </div>
+
+                            <div class="resource-impact-check-row">
+                                <span></span>
+                                <p>Allocation history will remain audit-logged.</p>
+                            </div>
+
+                            <div class="resource-impact-check-row">
+                                <span></span>
+                                <p>Active links should be reviewed before deletion.</p>
+                            </div>
+
+                            <div class="resource-impact-check-row">
+                                <span></span>
+                                <p>This action requires explicit confirmation.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="resource-delete-confirm-panel">
+                        <label class="resource-delete-check-row">
+                            <SfCheckBox @bind-Checked="deleteAcknowledged"></SfCheckBox>
+                            <span>I understand this action cannot be undone</span>
+                        </label>
+
+                        <div class="resource-delete-type-row">
+                            <span>To confirm, type <strong>DELETE</strong> in the field below</span>
+
+                            <SfTextBox @bind-Value="deleteConfirmationText"
+                                       Placeholder="Type DELETE"
+                                       CssClass="resource-delete-confirm-input">
+                            </SfTextBox>
+
+                            @if (CanConfirmResourceDelete)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="delete-confirm-check" />
+                            }
+                        </div>
+                    </div>
+
+                    <div class="resource-delete-actions">
+                        <button type="button" class="resource-delete-btn cancel" @onclick="CloseDeleteDialog">
+                            Cancel
+                        </button>
+
+                        <button type="button" class="resource-delete-btn archive" @onclick="OpenOffboardingInsteadOfDeleteAsync">
+                            <MudIcon Icon="@Icons.Material.Filled.Archive" Size="Size.Small" />
+                            Deactivate Instead
+                        </button>
+
+                        <SfButton CssClass="resource-delete-btn confirm"
+                                  Disabled="@(!CanConfirmResourceDelete)"
+                                  IconCss="e-icons e-delete"
+                                  Content="Confirm Delete"
+                                  @onclick="ConfirmDeleteAsync">
+                        </SfButton>
+                    </div>
+
+                    <div class="resource-delete-footer-note">
+                        <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
+                        <span>All destructive actions are securely logged for compliance.</span>
+                    </div>
+                </div>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+<SfDialog @bind-Visible="isTransferDialogVisible"
+          IsModal="true"
+          Width="950px"
+          ShowCloseIcon="false" Height="85vh"
+          CssClass="resource-lifecycle-dialog resource-transfer-dialog"
+          AllowDragging="true">
+    <DialogEvents OnClose="@CloseTransferDialog"></DialogEvents>
+
+    <div class="lifecycle-modal-shell">
+        <div class="lifecycle-modal-hero transfer-hero">
+            <div class="lifecycle-hero-left">
+                <div class="lifecycle-hero-icon">
+                    <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Size="Size.Medium" />
+                </div>
+
+                <div>
+                    <div class="lifecycle-hero-title">Transfer Resource</div>
+                    <div class="lifecycle-hero-subtitle">
+                        Move a resource to a new parent or project while preserving history.
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="lifecycle-close-button" @onclick="CloseTransferDialog">
+                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+            </button>
+        </div>
+
+        <div class="lifecycle-modal-content">
+            <div class="lifecycle-metric-grid transfer-metrics">
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-purple">
+                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">Selected Resource</div>
+                        <div class="metric-value">@GetTransferResourceName()</div>
+                        <div class="metric-sub">@GetTransferProjectText()</div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-blue">
+                        <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">Current Project</div>
+                        <div class="metric-value">@DisplayText(transferResource?.ProjectCode)</div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-green">
+                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">Current Status</div>
+                        <div class="metric-value">@DisplayText(transferResource?.ResourceStatus)</div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-purple-soft">
+                        <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">New Parent</div>
+                        <div class="metric-value">@GetSelectedTransferParentText()</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lifecycle-two-column-layout">
+                <div class="lifecycle-panel lifecycle-form-panel">
+                    <div class="panel-title-row">
+                        <div>
+                            <div class="panel-title">Transfer Details</div>
+                            <div class="panel-subtitle">Select the resource, target parent, project and reason.</div>
+                        </div>
+                    </div>
+
+                    <div class="lifecycle-divider"></div>
+
+                    <div class="lifecycle-field">
+                        <label class="lifecycle-label">Resource to Transfer <span>*</span></label>
+                        <SfDropDownList TItem="ResourceLifecycleResourceOption"
+                                        TValue="int"
+                                        DataSource="@transferResourceOptions"
+                                        Value="@transferResourceId"
+                                        Placeholder="Select resource to transfer"
+                                        PopupHeight="320px"
+                                        CssClass="lifecycle-control">
+                            <DropDownListFieldSettings Text="DisplayText" Value="ResourceId"></DropDownListFieldSettings>
+
+                            <DropDownListEvents TItem="ResourceLifecycleResourceOption"
+                                                TValue="int"
+                                                ValueChange="OnTransferResourceChangedAsync">
+                            </DropDownListEvents>
+                        </SfDropDownList>
+                    </div>
+
+                    <div class="lifecycle-field">
+                        <label class="lifecycle-label">New Parent Resource <span>*</span></label>
+                        <SfDropDownList TItem="ResourceLifecycleResourceOption"
+                                        TValue="int"
+                                        DataSource="@transferParentOptions"
+                                        @bind-Value="transferNewParentUserPrimaryKey"
+                                        Placeholder="Select new parent resource"
+                                        PopupHeight="320px"
+                                        CssClass="lifecycle-control">
+                            <DropDownListFieldSettings Text="DisplayText" Value="UserPrimaryKey"></DropDownListFieldSettings>
+                        </SfDropDownList>
+                    </div>
+
+                    @if (_hasAccessAll)
+                    {
+                        <div class="lifecycle-field">
+                            <div class="label-with-badge">
+                                <label class="lifecycle-label">New Project</label>
+                                <span class="admin-badge">Admin scope</span>
+                            </div>
+
+                            <SfDropDownList TItem="ResourceLifecycleProjectOption"
+                                            TValue="string"
+                                            DataSource="@transferProjectOptions"
+                                            @bind-Value="transferNewProjectCode"
+                                            Placeholder="Select new project"
+                                            PopupHeight="300px"
+                                            CssClass="lifecycle-control">
+                                <DropDownListFieldSettings Text="DisplayText" Value="ProjectCode"></DropDownListFieldSettings>
+                            </SfDropDownList>
+
+                            <div class="field-help-text">
+                                Access-all users can move resources across projects.
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="lifecycle-field">
+                            <div class="label-with-badge">
+                                <label class="lifecycle-label">New Project</label>
+                                <span class="admin-badge locked">Scoped</span>
+                            </div>
+
+                            <div class="locked-project-box">
+                                <span>@GetTransferProjectText()</span>
+                                <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
+                            </div>
+
+                            <div class="field-help-text">
+                                You can only transfer within your current project scope.
+                            </div>
+                        </div>
+                    }
+
+                    <div class="lifecycle-field">
+                        <label class="lifecycle-label">Transfer Reason <span>*</span></label>
+                        <div class="textarea-wrap">
+                            <SfTextBox @bind-Value="transferReason"
+                                       Multiline="true"
+                                       Placeholder="Enter transfer reason"
+                                       CssClass="lifecycle-textarea premium-textarea">
+                            </SfTextBox>
+                            <div class="char-counter">@((transferReason?.Length ?? 0)) / 500</div>
+                        </div>
+                    </div>
+
+                    <div class="lifecycle-field">
+                        <label class="lifecycle-label">Remarks <small>(optional)</small></label>
+                        <div class="textarea-wrap">
+                            <SfTextBox @bind-Value="transferRemarks"
+                                       Multiline="true"
+                                       Placeholder="Add any additional remarks"
+                                       CssClass="lifecycle-textarea premium-textarea">
+                            </SfTextBox>
+                            <div class="char-counter">@((transferRemarks?.Length ?? 0)) / 500</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-side-column">
+                    <div class="lifecycle-panel info-panel">
+                        <div class="info-panel-title">
+                            <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                            <span>What you should know</span>
+                        </div>
+
+                        <div class="impact-list">
+                            <div class="impact-item">
+                                <div class="impact-icon blue">
+                                    <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <strong>This transfer stays within your project scope.</strong>
+                                    <span>No cross-project changes will occur unless you have access-all.</span>
+                                </div>
+                            </div>
+
+                            <div class="impact-item">
+                                <div class="impact-icon blue">
+                                    <MudIcon Icon="@Icons.Material.Filled.Article" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <strong>History will be preserved.</strong>
+                                    <span>Past activity and records remain intact.</span>
+                                </div>
+                            </div>
+
+                            <div class="impact-item">
+                                <div class="impact-icon purple">
+                                    <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <strong>Approval workflow will be triggered.</strong>
+                                    <span>The transfer takes effect only after approval.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lifecycle-panel workflow-panel">
+                        <div class="panel-title compact">Transfer Workflow</div>
+
+                        <div class="workflow-steps">
+                            <div class="workflow-step active">
+                                <div class="workflow-circle">1</div>
+                                <MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Small" />
+                                <strong>Request Submitted</strong>
+                                <span>You submit the transfer request</span>
+                            </div>
+
+                            <div class="workflow-line"></div>
+
+                            <div class="workflow-step active">
+                                <div class="workflow-circle">2</div>
+                                <MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Small" />
+                                <strong>Pending Approval</strong>
+                                <span>Approvers review the request</span>
+                            </div>
+
+                            <div class="workflow-line muted"></div>
+
+                            <div class="workflow-step">
+                                <div class="workflow-circle muted">3</div>
+                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                                <strong>Applied</strong>
+                                <span>Transfer is applied after approval</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lifecycle-modal-footer">
+            <div class="footer-note">
+                <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Small" />
+                <span>
+                    You will be able to view the status of this request in the
+                    <strong>Resource Transfer Requests</strong> section.
+                </span>
+            </div>
+
+            <div class="footer-actions">
+                <SfButton CssClass="lifecycle-secondary-button"
+                          Disabled="@_isLifecycleSubmitting"
+                          @onclick="CloseTransferDialog">
+                    Cancel
+                </SfButton>
+
+                <SfButton CssClass="lifecycle-primary-button transfer-submit-button"
+                          Disabled="@_isLifecycleSubmitting"
+                          @onclick="SubmitTransferRequestAsync">
+                    Submit Transfer Request
+                    <span class="button-arrow">→</span>
+                </SfButton>
+            </div>
+        </div>
+    </div>
+</SfDialog>
+<SfDialog @bind-Visible="isOffboardingDialogVisible"
+          IsModal="true"
+          Width="980px"
+          ShowCloseIcon="false" Height="85vh"
+          CssClass="resource-lifecycle-dialog resource-offboarding-dialog"
+          AllowDragging="true">
+    <DialogEvents OnClose="@CloseOffboardingDialog"></DialogEvents>
+
+    <div class="lifecycle-modal-shell">
+        <div class="lifecycle-modal-hero offboarding-hero">
+            <div class="lifecycle-hero-left">
+                <div class="lifecycle-hero-icon">
+                    <MudIcon Icon="@Icons.Material.Filled.PersonOff" Size="Size.Medium" />
+                </div>
+
+                <div>
+                    <div class="lifecycle-hero-title">Deactivate / Offboard Resource</div>
+                    <div class="lifecycle-hero-subtitle">
+                        Submit an offboarding request to deactivate access and preserve resource history.
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" class="lifecycle-close-button" @onclick="CloseOffboardingDialog">
+                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+            </button>
+        </div>
+
+        <div class="lifecycle-modal-content">
+            <div class="approval-warning-banner">
+                <div class="warning-icon">
+                    <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" />
+                </div>
+                <div>
+                    <strong>Offboarding requires approval</strong>
+                    <span>
+                        Selected resource(s) will not be deactivated immediately. A workflow approval request will be created for each selected resource.
+                    </span>
+                </div>
+            </div>
+
+            <div class="lifecycle-metric-grid offboarding-metrics">
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-purple">
+                        <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">Selected Resource(s)</div>
+                        <div class="metric-value">@GetSelectedOffboardingCountText()</div>
+                        <div class="metric-sub">Workflow request per resource</div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-blue">
+                        <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">Current Project</div>
+                        <div class="metric-value">@GetOffboardingProjectSummary()</div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-green">
+                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">Current Status</div>
+                        <div class="metric-value">@GetOffboardingStatusSummary()</div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-metric-card">
+                    <div class="metric-icon metric-purple-soft">
+                        <MudIcon Icon="@Icons.Material.Filled.Security" Size="Size.Small" />
+                    </div>
+                    <div>
+                        <div class="metric-label">Login Access</div>
+                        <div class="metric-value">@GetLoginAccessSummary()</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lifecycle-two-column-layout">
+                <div class="lifecycle-panel lifecycle-form-panel">
+                    <div class="panel-title-row">
+                        <div>
+                            <div class="panel-title">Offboarding Details</div>
+                            <div class="panel-subtitle">Select one or more resources and give the reason for offboarding.</div>
+                        </div>
+                    </div>
+
+                    <div class="lifecycle-divider"></div>
+
+                    <div class="lifecycle-field">
+                        <label class="lifecycle-label">Resource(s) to Deactivate <span>*</span></label>
+                        <SfMultiSelect TItem="ResourceLifecycleResourceOption"
+                                       TValue="int[]"
+                                       DataSource="@offboardingResourceOptions"
+                                       @bind-Value="offboardingSelectedResourceIds"
+                                       Placeholder="Select one or more resources"
+                                       Mode="VisualMode.Box"
+                                       PopupHeight="320px"
+                                       CssClass="lifecycle-control premium-multiselect">
+                            <MultiSelectFieldSettings Text="DisplayText" Value="ResourceId"></MultiSelectFieldSettings>
+                        </SfMultiSelect>
+                        <div class="field-help-text">
+                            Each selected resource will create a separate workflow request.
+                        </div>
+                    </div>
+
+                    <div class="lifecycle-checkbox-card">
+                        <SfCheckBox @bind-Checked="offboardingDeactivateLogin"
+                                    Label="Deactivate login account and revoke active sessions">
+                        </SfCheckBox>
+                        <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                    </div>
+
+                    <div class="lifecycle-field">
+                        <label class="lifecycle-label">Offboarding Reason <span>*</span></label>
+                        <div class="textarea-wrap">
+                            <SfTextBox @bind-Value="offboardingReason"
+                                       Multiline="true"
+                                       Placeholder="Enter offboarding reason"
+                                       CssClass="lifecycle-textarea premium-textarea">
+                            </SfTextBox>
+                            <div class="char-counter">@((offboardingReason?.Length ?? 0)) / 500</div>
+                        </div>
+                    </div>
+
+                    <div class="lifecycle-field">
+                        <label class="lifecycle-label">Remarks <small>(optional)</small></label>
+                        <div class="textarea-wrap">
+                            <SfTextBox @bind-Value="offboardingRemarks"
+                                       Multiline="true"
+                                       Placeholder="Add any additional remarks"
+                                       CssClass="lifecycle-textarea premium-textarea">
+                            </SfTextBox>
+                            <div class="char-counter">@((offboardingRemarks?.Length ?? 0)) / 500</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lifecycle-side-column">
+                    <div class="lifecycle-panel info-panel">
+                        <div class="info-panel-title">
+                            <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+                            <span>What you should know</span>
+                        </div>
+
+                        <div class="impact-list">
+                            <div class="impact-item">
+                                <div class="impact-icon blue">
+                                    <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <strong>Login access will be revoked after approval.</strong>
+                                    <span>User will be prevented from signing in and active sessions will be terminated.</span>
+                                </div>
+                            </div>
+
+                            <div class="impact-item">
+                                <div class="impact-icon blue">
+                                    <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <strong>Future availability will be updated.</strong>
+                                    <span>Resource will be marked inactive and removed from active assignments.</span>
+                                </div>
+                            </div>
+
+                            <div class="impact-item">
+                                <div class="impact-icon blue">
+                                    <MudIcon Icon="@Icons.Material.Filled.Article" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <strong>Historical tasks and records remain preserved.</strong>
+                                    <span>All past activity, files and records will be securely retained.</span>
+                                </div>
+                            </div>
+
+                            <div class="impact-item">
+                                <div class="impact-icon purple">
+                                    <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                                </div>
+                                <div>
+                                    <strong>Approval workflow is required.</strong>
+                                    <span>A request will be sent for review and approval before changes take effect.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lifecycle-panel workflow-panel">
+                        <div class="panel-title compact">Offboarding Workflow</div>
+
+                        <div class="workflow-steps">
+                            <div class="workflow-step active">
+                                <div class="workflow-circle">1</div>
+                                <MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Small" />
+                                <strong>Request Submitted</strong>
+                                <span>You submit the offboarding request</span>
+                            </div>
+
+                            <div class="workflow-line"></div>
+
+                            <div class="workflow-step active">
+                                <div class="workflow-circle">2</div>
+                                <MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Small" />
+                                <strong>Pending Approval</strong>
+                                <span>Approvers review the request</span>
+                            </div>
+
+                            <div class="workflow-line muted"></div>
+
+                            <div class="workflow-step">
+                                <div class="workflow-circle muted">3</div>
+                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                                <strong>Deactivated</strong>
+                                <span>Access is revoked after approval</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lifecycle-modal-footer">
+            <div class="footer-note">
+                <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Small" />
+                <span>
+                    You will be able to view the status of this request in the
+                    <strong>Offboarding Requests</strong> section.
+                </span>
+            </div>
+
+            <div class="footer-actions">
+                <SfButton CssClass="lifecycle-secondary-button"
+                          Disabled="@_isLifecycleSubmitting"
+                          @onclick="CloseOffboardingDialog">
+                    Cancel
+                </SfButton>
+
+                <SfButton CssClass="lifecycle-danger-button"
+                          Disabled="@_isLifecycleSubmitting"
+                          @onclick="SubmitOffboardingRequestAsync">
+                    Submit Deactivation Request
+                    <span class="button-arrow">→</span>
+                </SfButton>
+            </div>
+        </div>
+    </div>
+</SfDialog>
 <div class="col-lg-4 control-section">
     <SfToast @ref="ToastObj" ID="toast_type">
         <ToastPosition X="@ToastPosition"></ToastPosition>
     </SfToast>
 </div>
 
-@code {
-    private double[] Spacing = new double[] { 15, 15 };
-    private double Ratio = 160 / 100;
-    private bool isDialogVisible = false;
-    private ResourceModel selectedResource = new ResourceModel(); // This will hold the selected Resource
-    private DialogSettings DialogParams = new DialogSettings { MinHeight = "400px", Width = "450px" };
-    private List<ResourceModel> resourcemodel;
-    private List<string>resources = new List<string> { "All", "Active", "Inactive" };
-    private List<string> resourcestatus = new List<string> { "Active", "Inactive" };
-    private List<string> resourcetype = new List<string> { "Human", "Material", "Financial" };
-    private List<string> resourceavailability = new List<string> { "Available", "Booked", "Onhold" };
-    private string selectedResourceStatus = "Active"; // Default value
-    private bool isDeleteDialogVisible = false;
-    SfToast ToastObj;
-    private string ToastPosition = "Right";
-    private string ScreenHeight = "520px"; // default
 
-    private List<ToastModel> Toast = new List<ToastModel>
-    {
-        new ToastModel{ Title = "Warning!", Content="Fill mantatory fields with correct information", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
-        new ToastModel{ Title = "Success!", Content="Submitted successfully.", CssClass="e-toast-success", Icon="e-success toast-icons" },
-        new ToastModel{ Title = "Error!", Content="Start Date cannot be later than End Date", CssClass="e-toast-danger", Icon="e-error toast-icons" },
-        new ToastModel{ Title = "Information!", Content="...............", CssClass="e-toast-info", Icon="e-info toast-icons" }
-    };
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            var height = await JS.InvokeAsync<int>("getViewportHeight");
-            // Subtract header/footer or adjust margin as needed (e.g., 100px buffer)
-            int adjustedHeight = height - 260;
-            ScreenHeight = $"{adjustedHeight}px";
-            StateHasChanged(); // re-render component with new height
+<style>
+    .resources-tabs {
+        background: transparent;
+    }
+
+    .e-dropdown-popup ul {
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        box-shadow: none;
+        box-sizing: border-box;
+        font-size: 14px;
+        font-weight: 400;
+        list-style-image: none;
+        list-style-position: outside;
+        list-style-type: none;
+        margin: 0;
+        min-width: 120px;
+        overflow: hidden;
+        padding: 4px 0;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+        white-space: nowrap;
+        background: white;
+    }
+
+    .top-row[b-f64xr4cdcw],
+    article[b-f64xr4cdcw] {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+
+    .resources-tab-panel {
+        padding-top: 8px;
+    }
+
+    .resources-toolbar-row {
+        display: grid;
+        grid-template-columns: 220px 420px 1fr auto;
+        column-gap: 16px;
+        align-items: end;
+        margin-bottom: 10px;
+        margin-top: 1rem;
+    }
+
+    .toolbar-filter-item {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .toolbar-label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #344054;
+        line-height: 1.2;
+        margin: 0;
+    }
+
+    .status-filter,
+    .search-filter {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .toolbar-dropdown,
+    .toolbar-searchbox {
+        width: 100% !important;
+    }
+
+    .resource-status-ddl {
+        width: 220px !important;
+    }
+
+        .resource-status-ddl.e-control.e-dropdownlist,
+        .resource-status-ddl .e-input-group {
+            width: 220px !important;
+        }
+
+    .resources-toolbar-right {
+        display: flex;
+        align-items: end;
+        justify-content: flex-end;
+        gap: 10px;
+        white-space: nowrap;
+    }
+
+        .resources-toolbar-right .mud-button-root {
+            height: 36px;
+            min-width: 86px;
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+
+    .pm-primary-button {
+        min-width: 90px !important;
+        height: 36px !important;
+    }
+
+    .pm-action-menu-button {
+        height: 36px !important;
+        min-width: 118px !important;
+        background: #ffffff !important;
+        border: 1px solid #d0d5dd !important;
+        color: #344054 !important;
+        font-weight: 700 !important;
+        border-radius: 7px !important;
+    }
+
+        .pm-action-menu-button:hover {
+            background: #f8fafc !important;
+            border-color: var(--sh-table-bg-color) !important;
+            color: var(--sh-table-bg-color) !important;
+        }
+    .grid-theme-wrapper .e-grid .e-gridheader,
+    .grid-theme-wrapper .e-grid .e-headercontent {
+        background: var(--header-color) !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-headercell {
+        height: 28px !important;
+        min-height: 28px !important;
+        background: var(--header-color) !important;
+        color: var(--header-fore-color) !important;
+        border-color: rgba(255, 255, 255, 0.12) !important;
+        padding: 0 6px !important;
+        vertical-align: middle !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-headercelldiv {
+        height: 28px !important;
+        line-height: 28px !important;
+        padding: 0 !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        color: var(--header-fore-color) !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-headertext {
+        color: var(--header-fore-color) !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        padding-left: 8px;
+    }
+
+    .grid-theme-wrapper .e-grid .e-row {
+        height: 24px !important;
+        min-height: 24px !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-rowcell {
+        height: 37px !important;
+        min-height: 24px !important;
+        line-height: 24px !important;
+        padding: 6PX 6px !important;
+        font-size: 12px !important;
+        font-weight: 500;
+        color: #212529;
+        vertical-align: middle !important;
+        white-space: nowrap;
+        border-color: #edf1f7 !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-row:hover {
+        background-color: #f8fafc !important;
+    }
+
+    .grid-theme-wrapper .e-grid .e-selectionbackground {
+        background-color: #eef4ff !important;
+    }
+
+    .resource-name-cell {
+        font-size: 13px;
+        font-weight: 600;
+        color: #111827;
+        line-height: 24px;
+    }
+
+    .resource-chip,
+    .resource-status-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 56px;
+        height: 17px;
+        padding: 0 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 17px;
+        white-space: nowrap;
+    }
+
+    .resource-available {
+        background-color: #ecfdf3;
+        color: #027a48;
+    }
+
+    .resource-booked {
+        background-color: #fff7ed;
+        color: #ea580c;
+    }
+
+    .resource-onhold {
+        background-color: #eff8ff;
+        color: #026aa2;
+    }
+
+    .resource-status-active {
+        background-color: #ecfdf3;
+        color: #027a48;
+    }
+
+    .resource-status-inactive {
+        background-color: #fef2f2;
+        color: #dc2626;
+    }
+
+    .actions-cell {
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .actions-cell .mud-icon-button {
+            width: 22px !important;
+            height: 22px !important;
+            padding: 1px !important;
+        }
+
+    .form-placeholder {
+        border-radius: 1px;
+        padding: 1px;
+        background-color: #f9f9f9;
+        max-height: 210px;
+        overflow-y: auto;
+        margin: 1px auto;
+    }
+
+    .dialog-button-container {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .delete-dialog-content {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 0;
+    }
+
+    .delete-dialog-text {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .delete-resource-name {
+        color: #475467;
+    }
+    .pm-primary-button {
+        min-width: 90px !important;
+    }
+
+    .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+        margin-top: 1rem !important;
+    }
+
+    .resource-status-offboarded {
+        background-color: #f3f4f6;
+        color: #4b5563;
+    }
+
+    .resource-lifecycle-dialog.e-dialog {
+        border-radius: 14px !important;
+        overflow: hidden !important;
+        box-shadow: 0 24px 80px rgba(15, 23, 42, 0.35) !important;
+        border: 1px solid rgba(226, 232, 240, 0.9) !important;
+    }
+
+    .resource-lifecycle-dialog .e-dlg-header-content {
+        display: none !important;
+    }
+
+    .resource-lifecycle-dialog .e-dlg-content {
+        padding: 0 !important;
+        border-radius: 14px !important;
+        background: #ffffff !important;
+    }
+
+    .lifecycle-modal-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 640px;
+        background: #ffffff;
+    }
+
+    .lifecycle-modal-hero {
+        min-height: 96px;
+        padding: 8px 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #ffffff;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .lifecycle-modal-hero::after {
+            content: "";
+            position: absolute;
+            width: 520px;
+            height: 180px;
+            right: -150px;
+            top: -70px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.10);
+            transform: rotate(-8deg);
+        }
+
+    .transfer-hero,
+    .offboarding-hero {
+        background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 48%, #4c1d95 100%);
+    }
+
+    .lifecycle-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        position: relative;
+        z-index: 1;
+    }
+
+    .lifecycle-hero-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.10);
+        backdrop-filter: blur(8px);
+    }
+
+    .lifecycle-hero-title {
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+    }
+
+    .lifecycle-hero-subtitle {
+        font-size: 13px;
+        font-weight: 600;
+        opacity: 0.95;
+        margin-top: 4px;
+    }
+
+    .lifecycle-close-button {
+        position: relative;
+        z-index: 2;
+        border: 0;
+        background: transparent;
+        color: #ffffff;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+        .lifecycle-close-button:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+    .lifecycle-modal-content {
+        padding: 10px 24px 10px;
+        background: linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+        flex: 1;
+    }
+
+    .lifecycle-metric-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 10px;
+    }
+
+    .lifecycle-metric-card {
+        min-height: 88px;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid #e5e7eb;
+        background: #ffffff;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.035);
+        display: flex;
+        align-items: center;
+        gap: 13px;
+    }
+
+    .metric-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+    }
+
+    .metric-purple {
+        background: #f3e8ff;
+        color: #6d28d9;
+    }
+
+    .metric-purple-soft {
+        background: #ede9fe;
+        color: #5b21b6;
+    }
+
+    .metric-blue {
+        background: #eff6ff;
+        color: #2563eb;
+    }
+
+    .metric-green {
+        background: #dcfce7;
+        color: #16a34a;
+    }
+
+    .metric-label {
+        font-size: 10px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #667085;
+        margin-bottom: 5px;
+    }
+
+    .metric-value {
+        font-size: 14px;
+        font-weight: 900;
+        color: #111827;
+        line-height: 1.25;
+    }
+
+    .metric-sub {
+        font-size: 11px;
+        font-weight: 700;
+        color: #667085;
+        margin-top: 3px;
+    }
+
+    .lifecycle-two-column-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(330px, 0.85fr);
+        gap: 16px;
+    }
+
+    .lifecycle-side-column {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .lifecycle-panel {
+        border: 1px solid #e5e7eb;
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.035);
+    }
+
+    .lifecycle-form-panel {
+        padding: 14px;
+    }
+
+    .panel-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+    }
+
+    .panel-title {
+        font-size: 16px;
+        font-weight: 900;
+        color: #111827;
+        letter-spacing: -0.01em;
+    }
+
+        .panel-title.compact {
+            font-size: 15px;
+        }
+
+    .panel-subtitle {
+        font-size: 12px;
+        font-weight: 600;
+        color: #667085;
+        margin-top: 4px;
+    }
+
+    .lifecycle-divider {
+        height: 1px;
+        background: #e5e7eb;
+        margin: 14px 0 16px;
+    }
+
+    .lifecycle-field {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin-bottom: 14px;
+    }
+
+    .lifecycle-label {
+        font-size: 12px;
+        font-weight: 800;
+        color: #344054;
+        margin: 0;
+    }
+
+        .lifecycle-label span {
+            color: #dc2626;
+        }
+
+        .lifecycle-label small {
+            color: #667085;
+            font-weight: 700;
+        }
+
+    .label-with-badge {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .admin-badge {
+        display: inline-flex;
+        align-items: center;
+        height: 19px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: #e0e7ff;
+        color: #3730a3;
+        font-size: 10px;
+        font-weight: 900;
+    }
+
+        .admin-badge.locked {
+            background: #f3f4f6;
+            color: #475467;
+        }
+
+    .lifecycle-control.e-control,
+    .lifecycle-control .e-control,
+    .lifecycle-control .e-input-group,
+    .lifecycle-control.e-input-group {
+        min-height: 38px !important;
+        border-radius: 8px !important;
+    }
+
+    .locked-project-box {
+        min-height: 38px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid #d0d5dd;
+        background: #f8fafc;
+        color: #667085;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .field-help-text {
+        font-size: 11px;
+        font-weight: 700;
+        color: #667085;
+        line-height: 1.35;
+    }
+
+    .textarea-wrap {
+        position: relative;
+    }
+
+    .premium-textarea textarea {
+        min-height: 78px !important;
+        resize: vertical;
+        border-radius: 8px !important;
+    }
+
+    .char-counter {
+        position: absolute;
+        right: 10px;
+        bottom: 7px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #98a2b3;
+        background: rgba(255, 255, 255, 0.85);
+        padding-left: 6px;
+    }
+
+    .info-panel {
+        padding: 16px;
+        background: linear-gradient(180deg, #f8fbff 0%, #f1f7ff 100%);
+        border-color: #bfdbfe;
+    }
+
+    .info-panel-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #1d4ed8;
+        font-size: 13px;
+        font-weight: 900;
+        margin-bottom: 12px;
+    }
+
+    .impact-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .impact-item {
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px dashed rgba(37, 99, 235, 0.22);
+    }
+
+        .impact-item:last-child {
+            border-bottom: 0;
+        }
+
+    .impact-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .impact-icon.blue {
+            background: #dbeafe;
+            color: #2563eb;
+        }
+
+        .impact-icon.purple {
+            background: #ede9fe;
+            color: #6d28d9;
+        }
+
+    .impact-item strong {
+        display: block;
+        color: #111827;
+        font-size: 12px;
+        font-weight: 900;
+        line-height: 1.35;
+    }
+
+    .impact-item span {
+        display: block;
+        color: #475467;
+        font-size: 12px;
+        font-weight: 600;
+        margin-top: 3px;
+        line-height: 1.4;
+    }
+
+    .workflow-panel {
+        padding: 16px;
+    }
+
+    .workflow-steps {
+        display: grid;
+        grid-template-columns: 1fr 34px 1fr 34px 1fr;
+        align-items: start;
+        margin-top: 14px;
+    }
+
+    .workflow-step {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        color: #667085;
+        gap: 5px;
+    }
+
+    .workflow-circle {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        background: #6d28d9;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .workflow-circle.muted {
+            background: #ffffff;
+            border: 1px solid #98a2b3;
+            color: #667085;
+        }
+
+    .workflow-step.active {
+        color: #6d28d9;
+    }
+
+    .workflow-step strong {
+        font-size: 10px;
+        font-weight: 900;
+        color: #344054;
+        line-height: 1.2;
+    }
+
+    .workflow-step span {
+        font-size: 10px;
+        font-weight: 600;
+        color: #667085;
+        line-height: 1.25;
+    }
+
+    .workflow-line {
+        height: 2px;
+        margin-top: 14px;
+        border-top: 2px dashed #7c3aed;
+    }
+
+        .workflow-line.muted {
+            border-color: #cbd5e1;
+        }
+
+    .approval-warning-banner {
+        padding: 7px 16px;
+        border-radius: 10px;
+        background: #fff7ed;
+        border: 1px solid #fed7aa;
+        color: #9a3412;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        margin-bottom: 16px;
+    }
+
+    .warning-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #f59e0b;
+        flex: 0 0 auto;
+    }
+
+    .approval-warning-banner strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 900;
+        margin-bottom: 3px;
+    }
+
+    .approval-warning-banner span {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+
+    .lifecycle-checkbox-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #fbfcff;
+        margin-bottom: 14px;
+        color: #667085;
+    }
+
+    .lifecycle-modal-footer {
+        min-height: 74px;
+        padding: 14px 24px;
+        border-top: 1px solid #e5e7eb;
+        background: #fbfcff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+    }
+
+    .footer-note {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #5b21b6;
+        max-width: 430px;
+    }
+
+        .footer-note span {
+            font-size: 12px;
+            font-weight: 600;
+            color: #475467;
+            line-height: 1.4;
+        }
+
+        .footer-note strong {
+            color: #111827;
+            font-weight: 900;
+        }
+
+    .footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .lifecycle-secondary-button {
+        min-width: 118px !important;
+        height: 42px !important;
+        border-radius: 8px !important;
+        background: #ffffff !important;
+        border: 1px solid #d0d5dd !important;
+        color: #344054 !important;
+        font-weight: 800 !important;
+    }
+
+    .lifecycle-primary-button,
+    .lifecycle-danger-button {
+        min-width: 245px !important;
+        height: 42px !important;
+        border-radius: 8px !important;
+        color: #ffffff !important;
+        font-weight: 900 !important;
+        border: none !important;
+    }
+
+    .transfer-submit-button {
+        background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%) !important;
+    }
+
+    .lifecycle-danger-button {
+        background: linear-gradient(135deg, #e11d48 0%, #be123c 100%) !important;
+    }
+
+    .button-arrow {
+        font-size: 18px;
+        margin-left: 10px;
+        line-height: 1;
+    }
+    /* =========================================================
+       RESOURCE LIFECYCLE DIALOG - 85VH FIT FIX
+       Keep this at the very bottom of the style block
+       ========================================================= */
+
+    .resource-lifecycle-dialog.e-dialog {
+        height: 85vh !important;
+        max-height: 85vh !important;
+        width: min(980px, calc(100vw - 48px)) !important;
+        overflow: hidden !important;
+    }
+
+    .resource-lifecycle-dialog .e-dlg-content {
+        height: 100% !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .lifecycle-modal-shell {
+        height: 100% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    .lifecycle-modal-hero {
+        height: 60px !important;
+        min-height: 68px !important;
+        flex: 0 0 60px !important;
+        padding: 6px 22px !important;
+    }
+
+    .lifecycle-hero-icon {
+        width: 38px !important;
+        height: 38px !important;
+        border-radius: 12px !important;
+    }
+
+    .lifecycle-hero-title {
+        font-size: 18px !important;
+        line-height: 1.1 !important;
+    }
+
+    .lifecycle-hero-subtitle {
+        font-size: 11.5px !important;
+        margin-top: 2px !important;
+    }
+
+    .lifecycle-modal-content {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        padding: 10px 16px !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    .lifecycle-metric-grid {
+        flex: 0 0 auto !important;
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        margin-bottom: 8px !important;
+    }
+
+    .lifecycle-metric-card {
+        min-height: 52px !important;
+        padding: 7px 9px !important;
+        gap: 8px !important;
+    }
+
+    .metric-icon {
+        width: 30px !important;
+        height: 30px !important;
+    }
+
+    .metric-label {
+        font-size: 8.5px !important;
+        margin-bottom: 2px !important;
+    }
+
+    .metric-value {
+        font-size: 11.5px !important;
+        line-height: 1.12 !important;
+    }
+
+    .metric-sub {
+        font-size: 9.5px !important;
+        margin-top: 1px !important;
+    }
+
+    .lifecycle-two-column-layout {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr) !important;
+        gap: 10px !important;
+        overflow: hidden !important;
+    }
+
+    .lifecycle-side-column {
+        min-height: 0 !important;
+        gap: 8px !important;
+        overflow: hidden !important;
+    }
+
+    .lifecycle-form-panel {
+        padding: 24px !important;
+        overflow: hidden !important;
+    }
+
+    .panel-title {
+        font-size: 13px !important;
+    }
+
+    .panel-subtitle {
+        font-size: 10.5px !important;
+        margin-top: 1px !important;
+    }
+
+    .lifecycle-divider {
+        margin: 7px 0 8px !important;
+    }
+
+    .lifecycle-field {
+        gap: 4px !important;
+        margin-bottom: 14px !important;
+    }
+
+    .lifecycle-label {
+        font-size: 10.5px !important;
+    }
+
+    .lifecycle-control.e-control,
+    .lifecycle-control .e-control,
+    .lifecycle-control .e-input-group,
+    .lifecycle-control.e-input-group {
+        min-height: 32px !important;
+    }
+
+    .locked-project-box {
+        min-height: 32px !important;
+        font-size: 11px !important;
+    }
+
+    .field-help-text {
+        font-size: 9.5px !important;
+        line-height: 1.2 !important;
+    }
+
+    .premium-textarea textarea {
+        min-height: 46px !important;
+        resize: none !important;
+        font-size: 12px !important;
+    }
+
+    .char-counter {
+        font-size: 9.5px !important;
+        right: 8px !important;
+        bottom: 4px !important;
+    }
+
+    .approval-warning-banner {
+        flex: 0 0 auto !important;
+        padding: 8px 11px !important;
+        margin-bottom: 8px !important;
+    }
+
+        .approval-warning-banner strong {
+            font-size: 11.5px !important;
+        }
+
+        .approval-warning-banner span {
+            font-size: 10.5px !important;
+            line-height: 1.3 !important;
+        }
+
+    .warning-icon {
+        width: 26px !important;
+        height: 26px !important;
+    }
+
+    .info-panel {
+        padding: 10px !important;
+    }
+
+    .info-panel-title {
+        font-size: 13.5px !important;
+        margin-bottom: 5px !important;
+        margin-left: 0.5rem;
+    }
+
+    .impact-item {
+        grid-template-columns: 30px 1fr !important;
+        gap: 8px !important;
+        padding: 14px 0 !important;
+    }
+
+    .impact-icon {
+        width: 26px !important;
+        height: 26px !important;
+    }
+
+    .impact-item strong {
+        font-size: 10.3px !important;
+        line-height: 1.15 !important;
+    }
+
+    .impact-item span {
+        font-size: 9.5px !important;
+        line-height: 1.18 !important;
+        margin-top: 1px !important;
+    }
+
+    .workflow-panel {
+        padding: 8px 10px !important;
+    }
+
+    .workflow-steps {
+        display: grid !important;
+        grid-template-columns: 1fr 28px 1fr 28px 1fr !important;
+        margin-top: 6px !important;
+    }
+
+    .workflow-circle {
+        width: 21px !important;
+        height: 21px !important;
+        font-size: 10px !important;
+    }
+
+    .workflow-step {
+        gap: 2px !important;
+    }
+
+        .workflow-step strong,
+        .workflow-step span {
+            font-size: 8.5px !important;
+            line-height: 1.1 !important;
+        }
+
+    .workflow-line {
+        margin-top: 10px !important;
+    }
+
+    .lifecycle-checkbox-card {
+        padding: 7px 9px !important;
+        margin-bottom: 7px !important;
+    }
+
+    .lifecycle-modal-footer {
+        height: 50px !important;
+        /* min-height: 50px !important; */
+        flex: 0 0 50px !important;
+        padding: 20px 16px !important;
+    }
+
+    .footer-note span {
+        font-size: 10px !important;
+        line-height: 1.2 !important;
+    }
+
+    .lifecycle-secondary-button,
+    .lifecycle-primary-button,
+    .lifecycle-danger-button {
+        height: 32px !important;
+        font-size: 12px !important;
+    }
+
+    .lifecycle-primary-button,
+    .lifecycle-danger-button {
+        min-width: 205px !important;
+    }
+
+    .lifecycle-secondary-button {
+        min-width: 100px !important;
+    }
+
+    @@media (max-width: 980px) {
+        .resource-lifecycle-dialog.e-dialog {
+            width: calc(100vw - 32px) !important;
+        }
+
+        .lifecycle-metric-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .lifecycle-two-column-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .lifecycle-modal-footer {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .footer-actions {
+            justify-content: flex-end;
+        }
+    }
+    /* Make the blue "What you should know" panel taller */
+    .resource-lifecycle-dialog .info-panel {
+        min-height: 260px !important;
+        padding: 14px !important;
+    }
+
+    /* Make the right column balance better */
+    .resource-lifecycle-dialog .lifecycle-side-column {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+    }
+
+    /* Keep the workflow panel below it compact */
+    .resource-lifecycle-dialog .workflow-panel {
+        min-height: 120px !important;
+        padding: 14px 18px !important;
+    }
+    /* Slightly increase dialog font size without breaking the 85vh height */
+    .resource-lifecycle-dialog .lifecycle-hero-title {
+        font-size: 20px !important;
+    }
+
+    .resource-lifecycle-dialog .lifecycle-hero-subtitle {
+        font-size: 12.5px !important;
+    }
+
+    .resource-lifecycle-dialog .panel-title {
+        font-size: 15px !important;
+    }
+
+    .resource-lifecycle-dialog .panel-subtitle {
+        font-size: 12px !important;
+    }
+
+    .resource-lifecycle-dialog .lifecycle-label {
+        font-size: 12px !important;
+    }
+
+    .resource-lifecycle-dialog .field-help-text {
+        font-size: 10.5px !important;
+    }
+
+    .resource-lifecycle-dialog .metric-label {
+        font-size: 9.5px !important;
+    }
+
+    .resource-lifecycle-dialog .metric-value {
+        font-size: 13px !important;
+    }
+
+    .resource-lifecycle-dialog .impact-item strong {
+        font-size: 11.5px !important;
+    }
+
+    .resource-lifecycle-dialog .impact-item span {
+        font-size: 10.5px !important;
+    }
+
+    .resource-lifecycle-dialog .workflow-step strong {
+        font-size: 9.5px !important;
+    }
+
+    .resource-lifecycle-dialog .workflow-step span {
+        font-size: 9px !important;
+    }
+
+    .resource-lifecycle-dialog .footer-note span {
+        font-size: 13.8px !important;
+    }
+
+    @@media (max-width: 720px) {
+        .lifecycle-metric-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .footer-actions {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .lifecycle-secondary-button,
+        .lifecycle-primary-button,
+        .lifecycle-danger-button {
+            width: 100% !important;
         }
     }
 
-    protected override void OnInitialized()
-    {
-    }
-
-    private async Task OnResourceStatusChange(string value)
-    {
-        try
-        {
-            if (value == "Active")
-                selectedResourceStatus = "Active";
-            else if (value == "Inactive")
-                selectedResourceStatus = "Inactive";
-            else
-                selectedResourceStatus = null;
-
-            resourcemodel = (await resourcerepository.GetResourcesAsync(selectedResourceStatus)).ToList();
+    @@media (max-width: 720px) {
+        .lifecycle-summary-card {
+            grid-template-columns: 1fr;
         }
-        catch (Exception ex)
-        {
-        }     
-    }
 
-
-    protected override async Task OnInitializedAsync()
-    {
-        resourcemodel = (await resourcerepository.GetResourcesAsync(selectedResourceStatus)).ToList();
-    }
-
-    private void OnNewClick()
-    {
-        // Handle the New button click event here
-        NavigationManager.NavigateTo("/Newresource");
-    }
-
-    public void ToolbarClickHandler(Syncfusion.Blazor.Navigations.ClickEventArgs args)
-    {
-        if (args.Item.Text == "Add")
-        {
-            // Cancel the Add action to prevent the dialog from opening
-            args.Cancel = true;
-            OnNewClick();
-        }
-        if (args.Item.Text == "Edit")
-        {
-            args.Cancel = true;
-            OnEditResource();
-        }
-        if (args.Item.Text == "Delete")
-        {
-            args.Cancel = true;
-            OnDeleteConfirmed();
+        .lifecycle-form-grid {
+            grid-template-columns: 1fr;
         }
     }
+    /* =========================================================
+   RESOURCE PROFILE WORKSPACE - EDIT RESOURCE
+   ========================================================= */
 
-    public void RowSelectHandler(RowSelectEventArgs<ResourceModel> args)
-    {
-        selectedResource = args.Data;
-        isDialogVisible = false;
+.resource-profile-workspace-dialog.e-dialog,
+.resource-delete-center-dialog.e-dialog {
+    border-radius: 22px !important;
+    overflow: hidden !important;
+    border: 1px solid #e9e2fb !important;
+    box-shadow: 0 30px 90px rgba(15, 23, 42, 0.28) !important;
+}
+
+.resource-profile-workspace-dialog .e-dlg-header-content,
+.resource-delete-center-dialog .e-dlg-header-content {
+    display: none !important;
+}
+
+.resource-profile-workspace-dialog .e-dlg-content,
+.resource-delete-center-dialog .e-dlg-content {
+    padding: 0 !important;
+    overflow: hidden !important;
+    border-radius: 22px !important;
+    background: #ffffff !important;
+}
+
+.resource-profile-workspace-shell {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+}
+
+.resource-profile-topbar {
+    height: 64px;
+    padding: 0 22px;
+    border-bottom: 1px solid #edf0f6;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+}
+
+.resource-profile-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 900;
+    color: #111827;
+}
+
+.resource-profile-brand-icon,
+.resource-delete-brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    box-shadow: 0 10px 24px rgba(124, 58, 237, 0.25);
+}
+
+.resource-profile-center-badge,
+.resource-delete-center-badge {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 18px;
+    border-radius: 999px;
+    color: #6d28d9;
+    background: #f3e8ff;
+    border: 1px solid #e9d5ff;
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.resource-profile-close,
+.resource-delete-close {
+    justify-self: end;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.resource-profile-close:hover,
+.resource-delete-close:hover {
+    background: #f8fafc;
+    color: #111827;
+}
+
+.resource-profile-header {
+    @* min-height: 126px; *@
+    padding: 0px 24px 0px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: center;
+    border-bottom: 1px solid #edf0f6;
+}
+
+.resource-profile-header h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 950;
+    color: #111827;
+    line-height: 1.05;
+}
+
+.resource-profile-header p {
+    margin: 8px 0 0;
+    color: #667085;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.resource-profile-selected-card {
+    min-width: 330px;
+    padding: 16px;
+    border: 1px solid #e5e7eb;
+    border-radius: 18px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+    align-items: center;
+    background: #ffffff;
+}
+
+.resource-profile-selected-card strong {
+    display: block;
+    color: #111827;
+    font-size: 15px;
+    font-weight: 950;
+}
+
+.resource-profile-selected-card span {
+    display: block;
+    color: #667085;
+    font-size: 12px;
+    margin-top: 3px;
+}
+
+.resource-profile-avatar {
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 950;
+    color: #6d28d9;
+    background: linear-gradient(135deg, #ede9fe, #f5f3ff);
+}
+
+.resource-profile-avatar.medium {
+    width: 52px;
+    height: 52px;
+    font-size: 18px;
+}
+
+.resource-profile-avatar.delete-avatar {
+    width: 72px;
+    height: 72px;
+    font-size: 26px;
+}
+
+.resource-profile-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 3px 24px;
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 18px;
+        overflow: hidden;
+        height: 39rem;
+}
+
+.resource-profile-left {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.resource-profile-card {
+    border: 1px solid #e9e4f8;
+    border-radius: 16px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.resource-profile-card-title {
+    height: 44px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: black;
+    font-weight: 950;
+    border-bottom: 1px solid #edf0f6;
+    background: #fcfbff;
+}
+
+.resource-snapshot-list {
+    padding: 10px 12px;
+}
+
+.resource-snapshot-row {
+    min-height: 30px;
+    display: grid;
+    grid-template-columns: 22px 1fr auto;
+    gap: 8px;
+    align-items: center;
+    border-bottom: 1px solid #f0f2f6;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.resource-snapshot-row:last-child {
+    border-bottom: 0;
+}
+
+.resource-snapshot-row .mud-icon-root {
+    color: #7c3aed;
+}
+
+.resource-snapshot-row strong {
+    color: #111827;
+    font-weight: 950;
+    text-align: right;
+}
+
+.resource-completeness {
+    padding: 12px 14px 14px;
+    border-top: 1px solid #edf0f6;
+}
+
+.resource-completeness > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #667085;
+    font-weight: 800;
+    margin-bottom: 7px;
+}
+
+.resource-completeness strong {
+    color: #6d28d9;
+}
+
+.resource-completeness-bar,
+.resource-mini-progress {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #edf0f6;
+    overflow: hidden;
+}
+
+.resource-completeness-bar span,
+.resource-mini-progress span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7c3aed, #22c55e);
+}
+
+.resource-operational-box {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.resource-operational-item {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: 10px;
+    align-items: start;
+    padding: 12px;
+    border: 1px solid #edf0f6;
+    border-radius: 13px;
+    background: #ffffff;
+}
+
+.resource-operational-item .mud-icon-root {
+    color: #7c3aed;
+}
+
+.resource-operational-item strong {
+    display: block;
+    font-size: 12px;
+    color: #111827;
+    margin-bottom: 3px;
+}
+
+.resource-operational-item span {
+    color: #667085;
+    font-size: 11.5px;
+    line-height: 1.35;
+}
+
+.resource-profile-main {
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid #e9e4f8;
+    border-radius: 16px;
+    background: #ffffff;
+}
+
+.resource-profile-tabs {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.resource-profile-tabs .mud-tabs-toolbar {
+    min-height: 54px;
+    border-bottom: 1px solid #edf0f6;
+    padding: 0 12px;
+}
+
+.resource-profile-tabs .mud-tab {
+    min-height: 54px;
+    font-weight: 950;
+    text-transform: none;
+    color: #475467;
+}
+
+.resource-profile-tabs .mud-tab.mud-tab-active {
+    color: #6d28d9;
+}
+
+.resource-profile-tabs .mud-tab-slider {
+    background: #7c3aed !important;
+    height: 3px;
+}
+
+.resource-profile-tabs .mud-tabs-panels,
+.resource-profile-tabs .mud-tab-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.resource-profile-tab-panel {
+    height: 100%;
+    overflow: hidden;
+}
+
+.resource-workspace-grid {
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 18px;
+    padding: 18px;
+    overflow: hidden;
+}
+
+.resource-workspace-content {
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.resource-form-block {
+    padding: 0 0 1px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #edf0f6;
+}
+
+.resource-form-block:last-child {
+    border-bottom: 0;
+}
+
+.resource-block-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #111827;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.resource-block-title .mud-icon-root {
+    color: black;
+}
+
+.resource-edit-grid {
+    display: grid;
+    gap: 14px;
+}
+
+.resource-edit-grid.two-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.resource-edit-grid.three-col {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.resource-edit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.resource-edit-field label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: math-auto;
+    color: green;
+    letter-spacing: 0.04em;
+}
+
+.resource-edit-field label span {
+    color: #ef4444;
+}
+
+.resource-workspace-input.e-control-wrapper,
+.resource-workspace-input.e-input-group,
+.resource-workspace-input .e-control-wrapper,
+.resource-workspace-input .e-input-group {
+    min-height: 36px !important;
+    border-radius: 8px !important;
+}
+
+.resource-workspace-textarea textarea {
+    min-height: 78px !important;
+    border-radius: 10px !important;
+    resize: vertical;
+}
+
+.resource-readonly-box {
+    min-height: 36px;
+    border: 1px solid #d9dee8;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: #f8fafc;
+    color: #111827;
+    font-weight: 700;
+}
+
+.resource-character-count {
+    margin-top: 6px;
+    text-align: right;
+    color: #667085;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.resource-workspace-insights {
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.resource-insight-card {
+    border: 1px solid #e9e4f8;
+    border-radius: 15px;
+    padding: 14px;
+    background: #ffffff;
+}
+
+.resource-insight-card.center {
+    text-align: center;
+}
+
+.resource-insight-card > span {
+    display: block;
+    text-transform: uppercase;
+    color: #667085;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    font-weight: 950;
+    margin-bottom: 10px;
+}
+
+.resource-health-ring {
+    width: 108px;
+    height: 108px;
+    border: 9px solid #22c55e;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.resource-health-ring strong {
+    font-size: 24px;
+    color: #111827;
+    font-weight: 950;
+}
+
+.resource-health-ring small {
+    color: #16a34a;
+    font-weight: 900;
+}
+
+.resource-insight-card p {
+    color: #667085;
+    font-size: 12px;
+    margin: 0;
+    font-weight: 700;
+}
+
+.resource-insight-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #475467;
+    font-weight: 950;
+    margin-bottom: 12px;
+}
+
+.resource-insight-title .mud-icon-root {
+    color: #7c3aed;
+}
+
+.resource-impact-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: #667085;
+    font-size: 12px;
+    font-weight: 800;
+    margin: 8px 0;
+}
+
+.resource-impact-row strong {
+    color: #111827;
+}
+
+.budget-impact-pill {
+    margin-top: 12px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: #f3e8ff;
+    color: #6d28d9;
+    font-size: 12px;
+    font-weight: 900;
+}
+
+.resource-empty-tab {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #667085;
+    text-align: center;
+    padding: 40px;
+}
+
+.resource-empty-tab .mud-icon-root {
+    color: #7c3aed;
+    margin-bottom: 12px;
+}
+
+.resource-empty-tab h3 {
+    margin: 0 0 8px;
+    color: #111827;
+    font-weight: 950;
+}
+
+.resource-review-grid {
+    padding: 18px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.resource-review-card {
+    border: 1px solid #e9e4f8;
+    border-radius: 14px;
+    padding: 14px;
+    background: #ffffff;
+}
+
+.resource-review-card span {
+    display: block;
+    color: #667085;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.resource-review-card strong {
+    display: block;
+    margin-top: 6px;
+    color: #111827;
+    font-weight: 950;
+}
+
+.resource-profile-footer {
+    height: 50px;
+    border-top: 1px solid #edf0f6;
+    padding: 0 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.resource-secure-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #667085;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.resource-footer-buttons {
+    display: flex;
+    gap: 12px;
+}
+
+.resource-btn {
+    height: 42px;
+    min-width: 130px;
+    border-radius: 10px;
+    font-weight: 900;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.resource-btn.secondary {
+    background: #ffffff;
+    border-color: #d9dee8;
+    color: #344054;
+}
+
+.resource-btn.primary {
+    min-width: 170px;
+    color: #ffffff;
+    background: linear-gradient(135deg, #7c3aed, #9333ea);
+    box-shadow: 0 12px 26px rgba(124, 58, 237, 0.25);
+}
+
+/* =========================================================
+   RESOURCE DELETE ACTION CENTER
+   ========================================================= */
+
+.resource-delete-center-shell {
+    background: #ffffff;
+    padding: 22px 26px 18px;
+}
+
+.resource-delete-center-topbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #edf0f6;
+}
+
+.resource-delete-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #6d28d9;
+    font-weight: 950;
+}
+
+.resource-delete-hero {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 24px;
+    align-items: center;
+    padding: 22px 0;
+}
+
+.resource-delete-hero-left {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+}
+
+.resource-delete-main-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 16px;
+    background: #fee2e2;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.resource-delete-hero h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 950;
+    color: #111827;
+}
+
+.resource-delete-hero p {
+    color: #475467;
+    font-size: 15px;
+    line-height: 1.45;
+    margin: 8px 0 14px;
+}
+
+.resource-high-impact-pill {
+    width: fit-content;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    background: #fee2e2;
+    color: #dc2626;
+    font-weight: 950;
+}
+
+.resource-delete-profile-card {
+    padding: 18px;
+    border: 1px solid #e9e4f8;
+    border-radius: 16px;
+    background: #ffffff;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+    align-items: center;
+}
+
+.resource-delete-profile-card strong {
+    display: block;
+    color: #111827;
+    font-weight: 950;
+}
+
+.resource-delete-profile-card span {
+    display: block;
+    color: #667085;
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.resource-delete-profile-card b {
+    display: block;
+    color: #111827;
+    margin-top: 3px;
+}
+
+.resource-delete-permanent-warning {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px solid #fca5a5;
+    background: #fff1f2;
+    color: #991b1b;
+    margin-bottom: 16px;
+}
+
+.resource-delete-permanent-warning strong {
+    display: block;
+    font-weight: 950;
+    margin-bottom: 6px;
+}
+
+.resource-delete-permanent-warning span {
+    color: #475467;
+    line-height: 1.5;
+}
+
+.resource-delete-two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.resource-delete-info-card {
+    border: 1px solid #e9e4f8;
+    border-radius: 14px;
+    padding: 16px;
+    background: #ffffff;
+}
+
+.resource-delete-card-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #6d28d9;
+    font-weight: 950;
+    margin-bottom: 14px;
+}
+
+.resource-delete-summary-row {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    gap: 12px;
+    align-items: center;
+    padding: 6px 0;
+    color: #667085;
+    font-size: 13px;
+}
+
+.resource-delete-summary-row strong {
+    color: #111827;
+    font-weight: 900;
+}
+
+.resource-impact-check-row {
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    gap: 10px;
+    align-items: start;
+    margin: 13px 0;
+}
+
+.resource-impact-check-row span {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #7c3aed;
+    margin-top: 6px;
+}
+
+.resource-impact-check-row p {
+    margin: 0;
+    color: #475467;
+    font-weight: 700;
+    line-height: 1.45;
+}
+
+.resource-delete-confirm-panel {
+    padding: 14px 18px;
+    border-radius: 14px;
+    border: 1px solid #d8b4fe;
+    background: #faf5ff;
+    margin-bottom: 16px;
+}
+
+.resource-delete-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 950;
+    color: #111827;
+    margin-bottom: 12px;
+}
+
+.resource-delete-type-row {
+    position: relative;
+}
+
+.resource-delete-type-row span {
+    display: block;
+    color: #475467;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.resource-delete-confirm-input.e-input-group,
+.resource-delete-confirm-input.e-control-wrapper {
+    border-radius: 8px !important;
+}
+
+.delete-confirm-check {
+    position: absolute;
+    right: 12px;
+    bottom: 9px;
+    color: #16a34a !important;
+}
+
+.resource-delete-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.25fr;
+    gap: 14px;
+}
+
+.resource-delete-btn {
+    height: 44px;
+    border-radius: 10px;
+    font-weight: 950;
+    border: 1px solid transparent;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.resource-delete-btn.cancel {
+    background: #ffffff;
+    border-color: #d9dee8;
+    color: #344054;
+}
+
+.resource-delete-btn.archive {
+    background: #ffffff;
+    border-color: #7c3aed;
+    color: #6d28d9;
+}
+
+.resource-delete-btn.confirm {
+    background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 10px !important;
+    font-weight: 950 !important;
+    box-shadow: 0 14px 28px rgba(220, 38, 38, 0.22) !important;
+}
+
+.resource-delete-btn.confirm:disabled {
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+}
+
+.resource-delete-footer-note {
+    margin-top: 16px;
+    min-height: 34px;
+    border: 1px solid #e9d5ff;
+    border-radius: 8px;
+    background: #faf5ff;
+    color: #6d28d9;
+    font-weight: 800;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+    @@media (max-width: 1200px) {
+    .resource-profile-body {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
     }
 
-    private async void OnDeleteConfirmed()
-    {
-        if (selectedResource != null)
-        {
-            resourcemodel.Remove(selectedResource);
-            await resourcerepository.DeleteResourceAsync(selectedResource.ResourceId);
-            Console.WriteLine("Resource deleted.");
-        }
-        else
-        {
-            Console.WriteLine("No task selected.");
-        }
-        isDeleteDialogVisible = false;
-        // Re-fetch the resource list and update the grid's DataSource
-        resourcemodel = (await resourcerepository.GetResourcesAsync(selectedResourceStatus)).ToList();
-        StateHasChanged();
+    .resource-profile-left {
+        overflow: visible;
     }
 
-    private async Task OnEditResource()
-    {
-        if (selectedResource != null && !string.IsNullOrEmpty(selectedResource.ResourceId))
-        {
-            isDialogVisible = true;  // Show the edit dialog
-            resourcemodel = (await resourcerepository.GetResourcesAsync(selectedResourceStatus)).ToList();
-            StateHasChanged(); // Ensure UI updates
-        }
+    .resource-workspace-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
     }
 
-    private async Task OnDialogSave()
-    {
-        Console.WriteLine("Empty Fields");
-        if ((string.IsNullOrWhiteSpace(selectedResource.ResourceName)))
-        {
-            await this.ToastObj.ShowAsync(Toast[0]);
-        }
-        else
-        {
-            await resourcerepository.UpdateResourceAsync(selectedResource);
-            resourcemodel = (await resourcerepository.GetResourcesAsync(selectedResourceStatus)).ToList();
-            isDialogVisible = false;
-            StateHasChanged();
-        }
+    .resource-workspace-insights {
+        overflow: visible;
     }
 
-    private async Task OnDialogCancel()
-    {
-        isDialogVisible = false;  // Hide the dialog without saving changes
-        // Re-fetch the updated task list and update the grid's DataSource
-        resourcemodel = (await resourcerepository.GetResourcesAsync(selectedResourceStatus)).ToList();
-        StateHasChanged();
-    }
-
-    private async Task OnDialogClose()
-    {
-        isDialogVisible = false;  // Ensure overlay is hidden when "X" is clicked
-        // Re-fetch the updated task list and update the grid's DataSource
-        resourcemodel = (await resourcerepository.GetResourcesAsync(selectedResourceStatus)).ToList();
-        StateHasChanged();
+    .resource-delete-hero,
+    .resource-delete-two-col {
+        grid-template-columns: 1fr;
     }
 }
-<style>
-    .form-placeholder {
-        border-radius: 1px; /* Rounded corners */
-        padding: 1px; /* Padding inside the placeholder */
-        background-color: #f9f9f9; /* Light background color */
-        / max-width: 600px; /* Optional: Limit the width */
-        max-height: 210px; /* Limit the height of the placeholder */
-        overflow-y: auto; /* Add vertical scrollbar when content overflows */
-        margin: 1px auto; /* Center the placeholder */
+/* =========================================================
+   RESOURCE DELETE ACTION CENTER - COMPACT FIT FIX
+   Keeps reduced-height delete dialog professional
+   ========================================================= */
+
+.resource-delete-center-dialog.e-dialog {
+    width: min(760px, calc(100vw - 56px)) !important;
+    height: 78vh !important;
+    max-height: 78vh !important;
+    border-radius: 22px !important;
+    overflow: hidden !important;
+}
+
+.resource-delete-center-dialog .e-dlg-content {
+    height: 100% !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+}
+
+.resource-delete-center-shell {
+    height: 100% !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: hidden !important;
+}
+
+/* top bar */
+.resource-delete-center-topbar {
+    height: 52px !important;
+    min-height: 52px !important;
+    flex: 0 0 52px !important;
+    padding: 0 22px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+    align-items: center !important;
+    border-bottom: 1px solid #edf0f6 !important;
+}
+
+.resource-delete-brand {
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+.resource-delete-brand span {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* body area must scroll, not clip */
+.resource-delete-hero,
+.resource-delete-permanent-warning,
+.resource-delete-two-col,
+.resource-delete-confirm-panel {
+    flex: 0 0 auto !important;
+}
+
+.resource-delete-center-shell {
+    position: relative !important;
+}
+
+/* compact hero */
+.resource-delete-hero {
+    padding: 16px 26px 12px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 260px !important;
+    gap: 18px !important;
+}
+
+.resource-delete-main-icon {
+    width: 58px !important;
+    height: 58px !important;
+    border-radius: 15px !important;
+}
+
+.resource-delete-hero h2 {
+    font-size: 24px !important;
+    line-height: 1.1 !important;
+    margin: 0 !important;
+}
+
+.resource-delete-hero p {
+    font-size: 13.5px !important;
+    line-height: 1.35 !important;
+    margin: 6px 0 10px !important;
+}
+
+.resource-high-impact-pill {
+    padding: 7px 12px !important;
+    font-size: 12.5px !important;
+}
+
+/* profile card compact */
+.resource-delete-profile-card {
+    padding: 14px !important;
+    border-radius: 15px !important;
+    grid-template-columns: auto 1fr auto !important;
+}
+
+.resource-profile-avatar.delete-avatar {
+    width: 58px !important;
+    height: 58px !important;
+    font-size: 22px !important;
+}
+
+/* warning compact */
+.resource-delete-permanent-warning {
+    margin: 0 26px 12px !important;
+    padding: 13px 15px !important;
+    border-radius: 13px !important;
+}
+
+.resource-delete-permanent-warning strong {
+    font-size: 14px !important;
+}
+
+.resource-delete-permanent-warning span {
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+}
+
+/* cards compact */
+.resource-delete-two-col {
+    margin: 0 26px 12px !important;
+    gap: 12px !important;
+}
+
+.resource-delete-info-card {
+    padding: 13px !important;
+    border-radius: 13px !important;
+}
+
+.resource-delete-card-title {
+    margin-bottom: 10px !important;
+    font-size: 13px !important;
+}
+
+.resource-delete-summary-row {
+    padding: 4px 0 !important;
+    font-size: 12.5px !important;
+}
+
+.resource-impact-check-row {
+    margin: 9px 0 !important;
+}
+
+.resource-impact-check-row p {
+    font-size: 12.5px !important;
+    line-height: 1.35 !important;
+}
+
+/* confirmation compact */
+.resource-delete-confirm-panel {
+    margin: 0 26px 12px !important;
+    padding: 12px 15px !important;
+    border-radius: 13px !important;
+}
+
+.resource-delete-check-row {
+    margin-bottom: 9px !important;
+    font-size: 13px !important;
+}
+
+.resource-delete-type-row span {
+    font-size: 12.5px !important;
+    margin-bottom: 6px !important;
+}
+
+/* footer/actions fixed at bottom */
+.resource-delete-actions {
+    height: 60px !important;
+    min-height: 60px !important;
+    flex: 0 0 60px !important;
+    padding: 8px 26px !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr 1.25fr !important;
+    gap: 12px !important;
+    border-top: 1px solid #edf0f6 !important;
+    background: #ffffff !important;
+}
+
+.resource-delete-btn {
+    height: 40px !important;
+    border-radius: 10px !important;
+    font-size: 13px !important;
+}
+
+/* compliance note */
+.resource-delete-footer-note {
+    height: 34px !important;
+    min-height: 34px !important;
+    flex: 0 0 34px !important;
+    margin: 0 26px 12px !important;
+    font-size: 11.5px !important;
+}
+
+/* fallback for smaller screens */
+    @@media (max-height: 760px) {
+    .resource-delete-center-dialog.e-dialog {
+        height: 84vh !important;
+        max-height: 84vh !important;
     }
 
-    .e-dashboardlayout {
-        padding: 10px;
+    .resource-delete-hero {
+        padding-top: 12px !important;
+        padding-bottom: 8px !important;
     }
 
-    .header-container {
-        text-align:inherit;
-        margin-bottom: 20px; /* Add spacing below the title */
+    .resource-delete-permanent-warning,
+    .resource-delete-two-col,
+    .resource-delete-confirm-panel {
+        margin-bottom: 8px !important;
     }
 
-    .title {
-        font-size: 16px;
-        font-weight: 400;
+    .resource-delete-footer-note {
+        display: none !important;
     }
-
-    .category-text {
-        float: left;
-        line-height: 30px;
-    }
-
-    .category-icon {
-        float: left;
-        background-repeat: no-repeat;
-        background-position-x: center;
-        background-size: 100%;
-        height: 30px;
-        width: 30px;
-        display: inline-block;
-        margin-right: 10px;
-    }
-
-    .item-container {
-        display: flex;
-        text-align: center;
-        height: 70%;
-        padding: 2rem;
-        font-size: 22px;
-        font-weight: 400;
-    }
-
-        .item-container.income {
-            color: #17a00e;
-        }
-
-        .item-container.balance {
-            color: #008cff;
-        }
-
-        .item-container.transaction {
-            color: #f41127;
-        }
-
-        .item-container.expense {
-            color: #ca765a;
-        }
-
-    .bottom-container {
-        text-align: center;
-        font-weight: 400;
-        font-size: 16px;
-    }
-
-    .mobile .bottom-container {
-        font-size: 30px;
-    }
-
-    .material .bottom-container,
-    .fabric .bottom-container,
-    .bootstrap .bottom-container,
-    .bootstrap4 .bottom-container,
-    .tailwind .bottom-container,
-    .bootstrap5 .bottom-container {
-        color: #4c5258;
-    }
-
-    .amt-payment.expense-payment {
-        font-weight: bold;
-        color: #ff5e65;
-    }
-
-    .amt-payment.income-payment {
-        font-weight: bold;
-        color: #04cd93;
-    }
-
-    .auto-left {
-        margin-left: auto;
-    }
-
-    .e-panel-cotent {
-        padding: 1rem;
-    }
-
-
-	@@font-face {
-		font-family: 'e-sb-icons';
-		src: url(data:application/x-font-ttf;charset=utf-8;base64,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) format("truetype");
-		font-weight: normal;
-		font-style: normal;
-	}
-
-	.balance:after {
-		content: "\e900";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
-
-	.expense:after {
-		content: "\e901";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
-
-	.income:after {
-		content: "\e902";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
-
-	.transaction:after {
-		content: "\e903";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
-
-	.e-headercelldiv span.e-headertext {
-		font-size: 14px;
-		font-weight: 500;
-	}
-
-	.mobile .e-control.e-lib.e-dashboardlayout.e-responsive {
-		z-index: 0;
-		overflow: scroll;
-	}
-
-	.mobile .item-container {
-		padding: 40px;
-		font-size: 40px;
-	}
-
-	.mobile .balance:after {
-		content: "\e900";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
-    
-	.mobile .expense:after {
-		content: "\e901";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
-
-	.mobile .income:after {
-		content: "\e902";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
-
-	.mobile .transaction:after {
-		content: "\e903";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
-
-	.e-control.e-lib.e-dashboardlayout.e-responsive {
-		z-index: 0;
-	}
-
-	.e-dashboardlayout.e-control .e-panel .e-panel-container .e-grid.sf-grid .e-gridcontent .e-content.e-yscroll {
-		overflow: auto;
-	}
-
-	body.tailwind-dark .e-dashboardlayout.e-control .e-panel {
-		border: 1px #435266 solid;
-	}
-
-	.e-gridheader {
-		padding-right: 0px !important;
-	}
-
-    .pbar {
-        width: 100%;
-        align-items: center;
-    }
-
-    .bar {
-        background-color: #4caf50;
-        color: #f44336;
-        flex: 1; /* Take up the remaining space */
-        height: 20px; /* Set a specific height */
-        position: relative; /* Positioning context for label */
-    }
-
-    .barprogressdisable {
-        background-color: #f44336;
-        color: #4caf50;
-        flex: 1; /* Take up the remaining space */
-        height: 20px; /* Set a specific height */
-        position: relative; /* Positioning context for label */
-    }
-
-    .barlabelprogressdisable {
-        position: absolute; /* Position label absolutely inside the bar */
-        left:50%; /* Center label horizontally */
-        top:50%; /* Center label vertically */
-        transform: translate(-50%, -50%); /* Center label precisely */
-        padding: 5px; /* Padding for label */
-        color: white; /* Label text color */
-        font-weight: bold; /* Bold text */
-    }
-
-    .barlabel {
-        position: absolute; /* Position label absolutely inside the bar */
-        left:50%; /* Center label horizontally */
-        top:50%; /* Center label vertically */
-        transform: translate(-50%, -50%); /* Center label precisely */
-        padding: 5px; /* Padding for label */
-        color: white; /* Label text color */
-        font-weight: bold; /* Bold text */
-    }
-
-    .statustemp {
-        display: inline-block;
-        padding: 1px;
-        border-radius: 5px;
-        text-align: center;
-        font-weight: bold;
-    }
-
-    .e-completedcolor {
-        /* background-color: #BADDB8;*/
-        color: #5cb85c; /* White text color for active status */
-    }
-
-    .e-activecolor {
-        /* background-color: #BADDB8;*/
-        color: #f0ad4e; /* White text color for active status */
-    }
-
-    .e-inactivecolor {
-        /* background-color: #E1CCCA;*/
-        color: #f44336; /* White text color for inactive status */
-    }
-
-    .button {
-        max-height: 30px;
-        min-width: 60px;
-        max-width: 70px; /* Adjust the width as needed */
-        display: inline-block;
-        text-align: center;
-        border: none; /* Remove border if desired */
-        border-radius: 5px; /* Add border radius if desired */
-        cursor: pointer; /* Change cursor to pointer */
-        margin-right: 30px; /* Add margin to create space between buttons */
-        margin-bottom: 10px; /* Add margin to create space below buttons */
-        background-color: #ccd1d1; /* Make background colorless */
-        color: #000; /* Default text color */
-        transition: background-color 0.3s, color 0.3s; /* Smooth transition for hover effect */
-    }
-
-
-    .title-temp2 {
-        background-color: #f0ad4e; /* Amber color for "In Progress" */
-        color: white;
-        padding: 10px; /* Reduced padding */
-        border-radius: 5px; /* Slightly smaller border radius */
-        text-align: center;
-        display: inline-block; /* Shrink width to fit content */
-        max-width: 100px; /* Optional: set a max width if needed */
-        white-space: nowrap; /* Prevents text from wrapping */
-        min-height: 25px;
-    }
-
-    .title-temp1 {
-        background-color: #5cb85c; /* Green color for "Completed" */
-        color: white;
-        padding: 10px; /* Reduced padding */
-        border-radius: 5px; /* Slightly smaller border radius */
-        text-align: center;
-        display: inline-block; /* Shrink width to fit content */
-        max-width: 100px; /* Optional: set a max width if needed */
-        white-space: nowrap; /* Prevents text from wrapping */
-        min-height: 25px;
-    }
-
-    .title-temp3 {
-        background-color: #5bc0de; /* Cyan color for "Cannot Reproduce" */
-        color: white;
-        padding: 10px; /* Reduced padding */
-        border-radius: 5px; /* Slightly smaller border radius */
-        text-align: center;
-        display: inline-block; /* Shrink width to fit content */
-        max-width: 100px; /* Optional: set a max width if needed */
-        white-space: nowrap; /* Prevents text from wrapping */
-        min-height: 25px;
-    }
-
-    .font {
-        font-size: 12px;
-    }
-
-    .button-section {
-        margin-left: 10px;
-    }
-
-    .right-group {
-        display: flex;
-        gap: 10px;
-        flex-direction: row; /* Arrange items in one row */
-        align-items: center; /* Align items vertically centered */
-    }
-
-    .flex-container {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        width: 100%;
-        flex-wrap: wrap; /* Allow wrapping for mobile */
-    }
-
-    @@font-face {
-        font-family: 'Toast_icons';
-        src: url(data:application/x-font-ttf;charset=utf-8;base64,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) format('truetype');
-        font-weight: normal;
-        font-style: normal;
-    }
-
+}
 </style>

@@ -1,0 +1,418 @@
+﻿@using MudBlazor
+@using SmartHouse.Modules.Security.Authentication.Notifications.Dtos
+@using SmartHouse.Pages.Project_Notification.Dtos
+@using Syncfusion.Blazor.DataForm
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.RichTextEditor
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Buttons
+
+<MudDialog>
+    <DialogContent>
+        <div class="create-notification-dialog">
+
+            <div class="create-notification-titlebar">
+                <div class="create-notification-title-left">
+                    <div class="create-notification-icon">
+                        <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" />
+                    </div>
+
+                    <div>
+                        <h3>Create Project Notification</h3>
+                        <span>Create system notices, emails, and SMS messages for resources, projects, or tasks.</span>
+                    </div>
+                </div>
+
+                <MudIconButton Icon="@Icons.Material.Filled.Close"
+                               Size="Size.Small"
+                               OnClick="Cancel" />
+            </div>
+
+            @if (IsLoading)
+            {
+                <div class="create-notification-loading">
+                    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                    <span>Preparing notification form...</span>
+                </div>
+            }
+            else
+            {
+                <SfDataForm Model="@Model"
+                            ColumnCount="3"
+                            Width="100%"
+                            ID="CreateNotificationForm">
+
+                    <FormValidator>
+                        <DataAnnotationsValidator />
+                    </FormValidator>
+
+                    <FormButtons>
+                    </FormButtons>
+
+                    <FormItems>
+
+                        <FormItem Field="@nameof(Model.CategoryCode)" ColumnSpan="1">
+                            <Template>
+                                <label class="form-label">Notice Category</label>
+                                <SfDropDownList TValue="string"
+                                                TItem="NotificationCategoryDto"
+                                                DataSource="@Categories"
+                                                Placeholder="Select category"
+                                                @bind-Value="Model.CategoryCode"
+                                                AllowFiltering="true">
+                                    <DropDownListFieldSettings Text="CategoryName" Value="CategoryCode" />
+                                </SfDropDownList>
+                                <ValidationMessage For="@(() => Model.CategoryCode)" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(Model.TargetScopeCode)" ColumnSpan="1">
+                            <Template>
+                                <label class="form-label">Audience Scope</label>
+                                <SfDropDownList TValue="string"
+                                                TItem="NotificationTargetScopeDto"
+                                                DataSource="@TargetScopes"
+                                                Placeholder="Select audience scope"
+                                                Value="@Model.TargetScopeCode"
+                                                ValueChanged="OnTargetScopeChangedAsync"
+                                                AllowFiltering="true">
+                                    <DropDownListFieldSettings Text="ScopeName" Value="ScopeCode" />
+                                </SfDropDownList>
+                                <ValidationMessage For="@(() => Model.TargetScopeCode)" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(Model.DeliveryChannelCodes)" ColumnSpan="1">
+                            <Template>
+                                <label class="form-label">Delivery Channels</label>
+                                <SfMultiSelect TValue="List<string>"
+                                               TItem="NotificationDeliveryChannelDto"
+                                               DataSource="@DeliveryChannels"
+                                               Placeholder="Select delivery channels"
+                                               @bind-Value="Model.DeliveryChannelCodes"
+                                               Mode="VisualMode.CheckBox"
+                                               ShowSelectAll="true"
+                                               ShowDropDownIcon="true">
+                                    <MultiSelectFieldSettings Text="ChannelName" Value="ChannelCode" />
+                                </SfMultiSelect>
+                                <ValidationMessage For="@(() => Model.DeliveryChannelCodes)" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(Model.ExpiryDate)" ColumnSpan="1">
+                            <Template>
+                                <label class="form-label">Expiry Date</label>
+                                <SfDatePicker TValue="DateTime ?"
+                                              Placeholder="Select expiry date"
+                                              @bind-Value="Model.ExpiryDate"
+                                              Format="dd/MM/yyyy" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(Model.Subject)" ColumnSpan="1">
+                            <Template>
+                                <label class="form-label">Subject</label>
+                                <SfTextBox Placeholder="Enter notification subject"
+                                           @bind-Value="Model.Subject" />
+                                <ValidationMessage For="@(() => Model.Subject)" />
+                            </Template>
+                        </FormItem>
+
+                        @* Dynamic field: always occupies column 3 on the same row as Subject *@
+                        <FormItem Field="@nameof(Model.ProjectId)" ColumnSpan="1">
+                            <Template>
+                                @if (RequiresProject)
+                                {
+                                    <label class="form-label">Project</label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="ProjectNotificationLookupDto"
+                                                    DataSource="@Projects"
+                                                    Placeholder="Select project"
+                                                    Value="@Model.ProjectId"
+                                                    ValueChanged="OnProjectChangedAsync"
+                                                    AllowFiltering="true">
+                                        <DropDownListFieldSettings Text="Name" Value="Code" />
+                                    </SfDropDownList>
+                                    <ValidationMessage For="@(() => Model.ProjectId)" />
+                                }
+                                else if (RequiresTask)
+                                {
+                                    <label class="form-label">Task</label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="ProjectNotificationLookupDto"
+                                                    DataSource="@Tasks"
+                                                    Placeholder="Select task"
+                                                    @bind-Value="Model.TaskId"
+                                                    AllowFiltering="true">
+                                        <DropDownListFieldSettings Text="Name" Value="Code" />
+                                    </SfDropDownList>
+                                    <ValidationMessage For="@(() => Model.TaskId)" />
+                                }
+                                else if (RequiresResource)
+                                {
+                                    <label class="form-label">Resource</label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="ProjectNotificationLookupDto"
+                                                    DataSource="@Resources"
+                                                    Placeholder="Select resource"
+                                                    @bind-Value="Model.ResourceId"
+                                                    AllowFiltering="true">
+                                        <DropDownListFieldSettings Text="Name" Value="Code" />
+                                    </SfDropDownList>
+                                    <ValidationMessage For="@(() => Model.ResourceId)" />
+                                }
+                                else
+                                {
+                                    <div></div>
+                                }
+                            </Template>
+                        </FormItem>
+
+                        @if (RequiresProject && RequiresTask)
+                        {
+                            <FormItem Field="@nameof(Model.TaskId)" ColumnSpan="1">
+                                <Template>
+                                    <label class="form-label">Task</label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="ProjectNotificationLookupDto"
+                                                    DataSource="@Tasks"
+                                                    Placeholder="Select task"
+                                                    @bind-Value="Model.TaskId"
+                                                    AllowFiltering="true">
+                                        <DropDownListFieldSettings Text="Name" Value="Code" />
+                                    </SfDropDownList>
+                                    <ValidationMessage For="@(() => Model.TaskId)" />
+                                </Template>
+                            </FormItem>
+                        }
+
+                        @if (RequiresProject && RequiresResource)
+                        {
+                            <FormItem Field="@nameof(Model.ResourceId)" ColumnSpan="1">
+                                <Template>
+                                    <label class="form-label">Resource</label>
+                                    <SfDropDownList TValue="string"
+                                                    TItem="ProjectNotificationLookupDto"
+                                                    DataSource="@Resources"
+                                                    Placeholder="Select resource"
+                                                    @bind-Value="Model.ResourceId"
+                                                    AllowFiltering="true">
+                                        <DropDownListFieldSettings Text="Name" Value="Code" />
+                                    </SfDropDownList>
+                                    <ValidationMessage For="@(() => Model.ResourceId)" />
+                                </Template>
+                            </FormItem>
+                        }
+
+                        <FormItem Field="@nameof(Model.BodyHtml)" ColumnSpan="3">
+                            <Template>
+                                <div class="message-body-header">
+                                    <label class="form-label">Message Body</label>
+                                    <span>Use <strong>@@</strong> to insert dynamic tokens like resource name, project name, or task name.</span>
+                                </div>
+
+                                <div class="notification-rte-wrap">
+                                    <SfRichTextEditor ID="NotificationBodyEditor"
+                                                      CssClass="notification-body-editor"
+                                                      @bind-Value="Model.BodyHtml"
+                                                      Height="280px"
+                                                      Placeholder="@BodyEditorPlaceholder">
+                                        <RichTextEditorToolbarSettings Items="@ToolbarItems" />
+                                    </SfRichTextEditor>
+                                    <SfMention TItem="ProjectNotificationMentionTokenItem"
+                                               Target=".notification-body-editor .e-rte-content .e-content"
+                                               DataSource="@MentionTokens"
+                                               MentionChar="@MentionCharacter"
+                                               AllowSpaces="true"
+                                               ShowMentionChar="false"
+                                               PopupWidth="320px"
+                                               PopupHeight="260px">
+
+                                        <ChildContent>
+                                            <MentionFieldSettings Text="Text" Value="Text" />
+                                        </ChildContent>
+
+                                        <DisplayTemplate Context="tokenContext">
+                                            <span class="mention-selected-token">@tokenContext.Text</span>
+                                        </DisplayTemplate>
+
+                                        <ItemTemplate Context="tokenContext">
+                                            <div class="mention-token-item">
+                                                <strong>@tokenContext.Description</strong>
+                                                <span>@tokenContext.Text</span>
+                                            </div>
+                                        </ItemTemplate>
+                                    </SfMention>
+                                </div>
+
+                                <ValidationMessage For="@(() => Model.BodyHtml)" />
+                            </Template>
+                        </FormItem>
+
+                        <FormItem Field="@nameof(Model.AttachmentName)" ColumnSpan="3">
+                            <Template>
+                                <label class="form-label">Attachment</label>
+
+                                <SfUploader AutoUpload="true"
+                                            AllowedExtensions=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                                            MaxFileSize="10485760">
+                                    <UploaderEvents ValueChange="OnAttachmentSelectedAsync" />
+                                </SfUploader>
+
+                                @* @if (Model.HasAttachment)
+                                {
+                                    <div class="attachment-preview">
+                                        <MudIcon Icon="@Icons.Material.Filled.AttachFile" />
+                                        <span>@Model.AttachmentName</span>
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                       Size="Size.Small"
+                                                       OnClick="RemoveAttachment" />
+                                    </div>
+                                } *@
+                            </Template>
+                        </FormItem>
+
+                    </FormItems>
+                </SfDataForm>
+            }
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <SfButton CssClass="dialog-cancel-button" OnClick="Cancel">
+            Cancel
+        </SfButton>
+
+        <SfButton CssClass="dialog-submit-button"
+                  Disabled="@IsSaving"
+                  OnClick="CreateAsync">
+            @(IsSaving ? "Creating..." : "Create Notification")
+        </SfButton>
+    </DialogActions>
+</MudDialog>
+
+<style>
+    .create-notification-dialog {
+        padding: 4px 8px 0 8px;
+    }
+
+    .create-notification-titlebar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 0 18px 0;
+        border-bottom: 1px solid #e5e7eb;
+        margin-bottom: 18px;
+    }
+
+    .create-notification-title-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .create-notification-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--sh-table-bg-color, #7c3aed);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .create-notification-titlebar h3 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .create-notification-titlebar span {
+        display: block;
+        margin-top: 3px;
+        color: #64748b;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .form-label {
+        display: block;
+        color: #374151;
+        font-size: 12px;
+        font-weight: 800;
+        margin-bottom: 6px;
+    }
+
+    .message-body-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+        .message-body-header span {
+            font-size: 12px;
+            color: red;
+            font-weight: 600;
+        }
+
+    .notification-rte-wrap {
+        position: relative;
+    }
+
+    .mention-token-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 4px;
+    }
+
+        .mention-token-item strong {
+            font-size: 13px;
+            color: #111827;
+            font-weight: 900;
+        }
+
+        .mention-token-item span {
+            font-size: 12px;
+            color: #7c3aed;
+            font-weight: 700;
+        }
+
+    .attachment-preview {
+        margin-top: 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 8px 10px;
+        background: #f8fafc;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: #111827;
+        font-weight: 700;
+    }
+
+    .dialog-cancel-button {
+        background: #64748b !important;
+        color: #ffffff !important;
+        border-radius: 7px !important;
+        font-weight: 800 !important;
+    }
+
+    .dialog-submit-button {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: #ffffff !important;
+        border-radius: 7px !important;
+        font-weight: 900 !important;
+    }
+
+    #CreateNotificationForm .e-form-layout {
+        gap: 16px 20px !important;
+    }
+
+    .mud-dialog .mud-dialog-title {
+        padding: 2px 2px;
+    }
+</style>

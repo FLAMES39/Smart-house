@@ -1,84 +1,798 @@
 ﻿@inherits LayoutComponentBase
 @using MudBlazor
+@using SmartHouse.Modules.Security.Authorization.Rights.Models
+@using SmartHouse.Modules.Security.Authorization.Rights.Services
+@using SmartHouse.Modules.Security.Identity.Claims
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@inject ICurrentUserService CurrentUserService
+@inject IResourceOnboardingService ResourceOnboardingService
+@inject PermissionHelper _permissionHelper
+@using SmartHouse.Pages.Projectinitialization.Projects.Interface;
+@using SmartHouse.Pages.Projectinitialization.Tasks.Interfaces
+@inject IProjectSwitchingService ProjectSwitchingService
+@inject IResourceLifecycleWorkflowService ResourceLifecycleWorkflowService
+@inject ITaskBreakdownService TaskBreakdownService
 
-<MudLayout>
-    <!-- Sidebar / Drawer -->
+<MudLayout Class="main-layout-shell">
+
+    <!-- Sidebar -->
     <MudDrawer Variant="DrawerVariant.Persistent"
                Anchor="Anchor.Left"
                Elevation="1"
-               Class="mud-width-250"
-               Open="true">
-        <MudNavMenu class="mt-appbar">
-            <MudMenu AnchorOrigin="Origin.CenterCenter" TransformOrigin="Origin.CenterCenter">
-                <ActivatorContent>
-                    <MudAvatar Image="images/avatar.jpeg"
-                               Style="width: 80px; height: 80px; position: absolute; top: 100%;transform: translateY(-100%);left: 70px;  "
-                               Class="me-2" />
-                </ActivatorContent>
+               Open="true"
+               Width="260"
+               Class="app-sidebar">
 
+        <div class="sidebar-container">
 
+            <!-- Logo -->
+            <div class="sidebar-logo-section">
+                <img src="images/smarthouse.png" alt="Logo" class="sidebar-logo" />
+            </div>
 
-            </MudMenu>
-            <MudNavLink Href="/mainscreen" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+            <div class="sidebar-profile-section">
+                @if (!string.IsNullOrWhiteSpace(_sidebarProfileImage))
+                {
+                    <img src="@_sidebarProfileImage"
+                         alt="Profile"
+                         class="sidebar-avatar-img" />
+                }
+                else
+                {
+                    <MudAvatar Icon="@Icons.Material.Filled.Person"
+                               Size="Size.Large"
+                               Class="sidebar-avatar" />
+                }
 
-            <MudNavGroup Title="Project Initialization" Icon="@Icons.Material.Filled.Storage">
-                <MudNavLink Href="/projects">Projects</MudNavLink>
-                <MudNavLink Href="/tasks">Tasks</MudNavLink>
-                <MudNavLink Href="/resources">Resources</MudNavLink>
-                <MudNavLink Href="/resourceallocation">Resource Allocation</MudNavLink>
-            </MudNavGroup>
+                <div class="sidebar-profile-info">
+                    <div class="sidebar-profile-name">
+                        <NavLink href="/resource/profile"
+                                 class="sidebar-profile-name-link">
+                            @_sidebarDisplayName
+                        </NavLink>
+                        <div class="sidebar-profile-status">
+                            <div class="@GetSidebarStatusCssClass()">
+                                @GetSidebarStatusText()
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
-            <MudNavGroup Title="Progress Tracking" Icon="@Icons.Material.Filled.TrackChanges">
-                <MudNavLink Href="/taskstatus">Task Status</MudNavLink>
-                <MudNavLink Href="/milestones">Milestones</MudNavLink>
-                <MudNavLink Href="/updatesandlogs">Updates and Logs</MudNavLink>
-            </MudNavGroup>
+            <!-- Navigation -->
+            <MudNavMenu Class="sidebar-nav-menu">
 
-            <MudNavGroup Title="Progress Reporting" Icon="@Icons.Material.Filled.BarChart">
-                <MudNavLink Href="/ganntcharts">Gantt Charts</MudNavLink>
-                <MudNavLink Href="/progressreports">Progress Reports</MudNavLink>
-                <MudNavLink Href="/analytics">Analytics</MudNavLink>
-            </MudNavGroup>
+                <MudNavLink Href="/mainscreen"
+                            Match="NavLinkMatch.All"
+                            Icon="@Icons.Material.Filled.Dashboard"
+                            Class="dashboard-link">
+                    Dashboard
+                </MudNavLink>
+                @if (_canViewApprovalWorkflow)
+                {
+                    <MudNavGroup Title="Approvals & Workflow"
+                                 Icon="@Icons.Material.Filled.Approval"
+                                 Expanded="false"
+                                 IconColor="Color.Info"
+                                 Class="approval-group">
 
-            <MudNavGroup Title="Realtime Notifications" Icon="@Icons.Material.Filled.Notifications">
-                <MudNavLink Href="/notifications">Notifications</MudNavLink>
-                <MudNavLink Href="/documentsharing">Document Sharing</MudNavLink>
-                <MudNavLink Href="/commentsanddiscussions">Comments and Discussions</MudNavLink>
-            </MudNavGroup>
+                        @if (_canViewResourceOnboardingApprovals)
+                        {
+                            <MudNavLink Href="/resource/onboarding-approvals"
+                                        Match="NavLinkMatch.Prefix"
+                                        Class="sidebar-sublink">
+                                Resource Onboarding
+                            </MudNavLink>
+                        }
 
-            <MudNavGroup Title="Custom Integration" Icon="@Icons.Material.Filled.IntegrationInstructions">
-                <MudNavLink Href="/integrationwithothertools">Integration with Other Tools</MudNavLink>
-                <MudNavLink Href="/customization">Customization</MudNavLink>
-            </MudNavGroup>
+                        @if (_canViewResourceCreationApprovals)
+                        {
+                            <MudNavLink Href="/resource/child-creation-approvals"
+                                        Match="NavLinkMatch.Prefix"
+                                        Class="sidebar-sublink">
+                                Resource Requests
+                            </MudNavLink>
+                        }
 
-            <MudNavLink Href="/switchProject" Icon="@Icons.Material.Filled.SwapVert">Switch Project</MudNavLink>
-        </MudNavMenu>
+                        @if (_canViewResourceLifecycleApprovals)
+                        {
+                            <MudNavLink Href="/resource/lifecycle-requests"
+                                        Match="NavLinkMatch.Prefix"
+                                        Class="sidebar-sublink lifecycle-approval-link">
+                                Resource Lifecycle
+                            </MudNavLink>
+                        }
+
+                        @if (_canViewTaskBreakdownApprovals)
+                        {
+                            <MudNavLink Href="/task/breakdown-approvals"
+                                        Match="NavLinkMatch.Prefix"
+                                        Class="sidebar-sublink task-breakdown-approval-link">
+                                        Task Breakdown
+                            </MudNavLink>
+                        }
+
+                    </MudNavGroup>
+                }
+                <MudNavGroup Title="Project Initialization"
+                             Icon="@Icons.Material.Filled.FolderOpen"
+                             Expanded="true"
+                             Class="init-group">
+                    <MudNavLink Href="/projects" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Projects
+                    </MudNavLink>
+                    <MudNavLink Href="/tasks" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Tasks
+                    </MudNavLink>
+                    <MudNavLink Href="/resources" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Resources
+                    </MudNavLink>
+                    <MudNavLink Href="/resourceallocation" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Resource Allocation
+                    </MudNavLink>
+                    @* <MudNavLink Href="/resource/onboarding-approvals" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Approvals
+                    </MudNavLink> *@
+                </MudNavGroup>
+
+                <MudNavGroup Title="Progress Tracking"
+                             Icon="@Icons.Material.Filled.TrackChanges" IconColor="Color.Success"
+                             Class="tracking-group">
+
+                    @if (_canViewMyTasks)
+                    {
+                        <MudNavLink Href="/my-tasks"
+                                    Match="NavLinkMatch.Prefix"
+                                    Class="sidebar-sublink my-tasks-link">
+                            My Tasks
+                        </MudNavLink>
+                    }
+
+                    <MudNavGroup Title="Task Overview"
+                                 Icon="@Icons.Material.Filled.Task" IconColor="Color.Warning"
+                                 Expanded="false"
+                                 Class="task-status-group">
+
+                        <MudNavLink Href="/taskstatus" Style="font-size:12px;"
+                                    Match="NavLinkMatch.Prefix"
+                                    Class="sidebar-sublink">
+                            Task Status
+                        </MudNavLink>
+
+                        @if (_canApproveTaskManagement)
+                        {
+                            <MudNavLink Href="/task-completion-verification"
+                                        Match="NavLinkMatch.Prefix" Style="font-size:12px;"
+                                        Class="sidebar-sublink task-completion-verification-link">
+                                Verification
+                            </MudNavLink>
+
+                            <MudNavLink Href="/task-reopen-approval" Style="font-size:12px;"
+                                        Match="NavLinkMatch.Prefix"
+                                        Class="sidebar-sublink task-reopen-approval-link">
+                                Reopen Approval
+                            </MudNavLink>
+                        }
+                    </MudNavGroup>
+
+                    <MudNavLink Href="/milestones" 
+                                Match="NavLinkMatch.Prefix"
+                                Class="sidebar-sublink">
+                        Milestones
+                    </MudNavLink>
+
+                    <MudNavLink Href="/updatesandlogs"
+                                Match="NavLinkMatch.Prefix"
+                                Class="sidebar-sublink">
+                        Updates and Logs
+                    </MudNavLink>
+                </MudNavGroup>
+                @if (_canViewExecutionControl)
+                {
+                    <MudNavGroup Title="Execution Control" IconColor="Color.Tertiary"
+                                 Icon="@Icons.Material.Filled.Psychology"
+                                 Expanded="false"
+                                 Class="execution-group">
+
+                        <MudNavLink Href="/execution/operations" Match="NavLinkMatch.Prefix" Class="sidebar-sublink task-reopen-approval-link">
+                            Operations
+                        </MudNavLink>
+
+                        <MudNavLink Href="/execution/intelligence" Match="NavLinkMatch.Prefix" Class="sidebar-sublink task-reopen-approval-link">
+                            Intelligence
+                        </MudNavLink>
+
+                        <MudNavLink Href="/execution/model-governance" Match="NavLinkMatch.Prefix" Class="sidebar-sublink task-reopen-approval-link">
+                            Model Governance
+                        </MudNavLink>
+
+                    </MudNavGroup>
+                }
+                <MudNavGroup Title="Progress Reporting"
+                             Icon="@Icons.Material.Filled.BarChart"
+                             Class="reporting-group">
+                    <MudNavLink Href="/ganntcharts" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Gantt Charts
+                    </MudNavLink>
+                    <MudNavLink Href="/progressreports" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Progress Reports
+                    </MudNavLink>
+                    <MudNavLink Href="/analytics" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Analytics
+                    </MudNavLink>
+                </MudNavGroup>
+
+                <MudNavGroup Title="Realtime Notifications"
+                             Icon="@Icons.Material.Filled.NotificationsActive"
+                             Class="notifications-group">
+                    <MudNavLink Href="/project-notifications" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Notifications
+                    </MudNavLink>
+                    <MudNavLink Href="/documentsharing" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Document Sharing
+                    </MudNavLink>
+                    <MudNavLink Href="/commentsanddiscussions" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Comments and Discussions
+                    </MudNavLink>
+                </MudNavGroup>
+
+                <MudNavGroup Title="Custom Integration"
+                             Icon="@Icons.Material.Filled.IntegrationInstructions"
+                             Class="integration-group">
+                    <MudNavLink Href="/integrationwithothertools" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Integration with Other Tools
+                    </MudNavLink>
+                    <MudNavLink Href="/customization" Match="NavLinkMatch.Prefix" Class="sidebar-sublink">
+                        Customization
+                    </MudNavLink>
+                </MudNavGroup>
+
+                @if (_canSwitchProject)
+                {
+                    <MudNavGroup Title="System Controls"
+                                 Icon="@Icons.Material.Filled.SwapHoriz" IconColor="Color.Tertiary"
+                                 Expanded="false"
+                                 Class="switchproject-group">
+
+                        <MudNavLink Href="/switchProject"
+                                    Match="NavLinkMatch.Prefix"
+                                    Class="sidebar-sublink">
+                            Switch Project
+                        </MudNavLink>
+
+                    </MudNavGroup>
+                }
+            </MudNavMenu>
+        </div>
     </MudDrawer>
 
     <!-- Main Content -->
-    <MudMainContent>
-        <div class="p-4">
+    <MudMainContent Class="main-content-area">
+        <div class="page-content-wrapper">
             @Body
         </div>
     </MudMainContent>
 
-
 </MudLayout>
-
 
 <style>
     html, body, .mud-layout, .mud-main-content {
-        background-color: white !important;
+        margin: 0;
+        padding: 0;
+        background-color: #f7f8fa !important;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
     }
 
-    .mud-drawer {
-        box-shadow: 2px 0 5px rgba(0,0,0,0.1); /* thin vertical shadow on the right side */
+    .main-layout-shell {
+        min-height: 100vh;
     }
 
+    .app-sidebar {
+        background: #ffffff !important;
+        border-right: 1px solid #e8e8e8;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+    }
 
+    .sidebar-container {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
 
-    .mt-appbar {
-        margin-top: 64px; /* or 56px depending on AppBar height */
+    .sidebar-logo-section {
+        height: 82px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-bottom: 1px solid #eeeeee;
+        padding: 10px 16px;
+    }
+
+    .sidebar-logo {
+        max-height: 52px;
+        width: auto;
+        object-fit: contain;
+    }
+
+    .sidebar-profile-section {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 22px 18px 18px 18px;
+        border-bottom: 1px solid #f0f0f0;
+        background-color: #fcfcfc;
+    }
+
+    .sidebar-avatar,
+    .sidebar-avatar-img {
+        width: 58px !important;
+        height: 58px !important;
+        min-width: 58px !important;
+        border-radius: 50% !important;
+        object-fit: cover;
+        border: 2px solid #f1f1f1;
+        background: #cfcfcf;
+    }
+
+    .sidebar-profile-info {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    .sidebar-profile-name {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #111827;
+        line-height: 1.2;
+        max-width: 135px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .sidebar-profile-status {
+        display: flex;
+        align-items: center;
+        margin-top: 6px;
+    }
+
+    .sidebar-status-chip {
+        height: 22px;
+        padding: 0 10px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+    }
+
+        .sidebar-status-chip.active {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+
+        .sidebar-status-chip.pending {
+            background: #fff7ed;
+            color: #ea580c;
+        }
+
+        .sidebar-status-chip.rejected {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .sidebar-status-chip.draft {
+            background: #e5e7eb;
+            color: #4b5563;
+        }
+
+    .sidebar-nav-menu {
+        padding-top: 8px;
+        padding-bottom: 20px;
+    }
+
+    /* Top-level links */
+    .sidebar-link {
+        margin: 2px 10px;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    /* Group container */
+    .sidebar-group {
+        /* margin: 2px 10px; */
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    /* Common text/icon appearance */
+    .app-sidebar .mud-nav-link,
+    .app-sidebar .mud-nav-group .mud-nav-link,
+    .app-sidebar .mud-nav-group button {
+        min-height: 44px;
+        font-size: 0.96rem;
+        font-weight: 500;
+        color: #4b5563 !important;
+    }
+
+    /* KEEP SIZE ONLY HERE - REMOVE GLOBAL ICON COLOR */
+    .app-sidebar .mud-nav-link .mud-nav-link-icon,
+    .app-sidebar .mud-nav-group .mud-nav-link-icon,
+    .app-sidebar .mud-nav-group button .mud-nav-link-icon {
+        font-size: 22px !important;
+    }
+
+    /* Hover */
+    .app-sidebar .mud-nav-link:hover,
+    .app-sidebar .mud-nav-group button:hover {
+        background-color: #f4f6fb !important;
+        color: #111827 !important;
+    }
+
+    /* Active link */
+    .app-sidebar .mud-nav-link.active,
+    .app-sidebar .mud-nav-link.mud-nav-link-active {
+        background-color: #f1efff !important;
+        color: #4f46e5 !important;
+        font-weight: 600;
+    }
+
+    .app-sidebar .mud-nav-link.active .mud-nav-link-icon,
+    .app-sidebar .mud-nav-link.mud-nav-link-active .mud-nav-link-icon {
+        color: #4f46e5 !important;
+    }
+
+    /* Sub links */
+    .sidebar-sublink {
+        /* margin-left: 14px;
+        padding-left: 14px !important; */
+        border-left: 2px solid #efefef;
+        font-size: 0.93rem !important;
+    }
+
+    .sidebar-sublink .mud-nav-link-text {
+        color: #5b6472 !important;
+    }
+
+    .sidebar-sublink:hover {
+        background-color: #f8f9fc !important;
+    }
+
+    /* Arrow styling for nav groups */
+    .app-sidebar .mud-nav-group .mud-nav-group-expand-icon {
+        color: #7c8594 !important;
+        font-size: 20px !important;
+    }
+
+    /* Main content */
+    .main-content-area {
+        background-color: #f7f8fa !important;
+    }
+
+    .page-content-wrapper {
+        padding: 20px;
+    }
+
+    .sidebar-sublink .mud-nav-link-text::before {
+        content: "▶";
+        font-size: 10px;
+        margin-right: 10px;
+        color: #6b7280;
+        display: inline-block;
+        transform: scale(0.9);
+    }
+
+    .sidebar-sublink .mud-nav-link-text::before {
+        content: "▸";
+        font-size: 12px;
+        margin-right: 10px;
+        color: #7a7a7a;
+        display: inline-block;
+    }
+
+    /* ONLY MODULE ICON COLORS */
+    .dashboard-link .mud-nav-link-icon {
+        color: #7c3aed !important;
+    }
+
+    .init-group > .mud-nav-link .mud-nav-link-icon,
+    .init-group > button .mud-nav-link-icon {
+        color: #2563eb !important;
+    }
+
+    .tracking-group > .mud-nav-link .mud-nav-link-icon,
+    .tracking-group > button .mud-nav-link-icon {
+        color: #06b6d4 !important;
+    }
+
+    .reporting-group > .mud-nav-link .mud-nav-link-icon,
+    .reporting-group > button .mud-nav-link-icon {
+        color: #f59e0b !important;
+    }
+
+    .notifications-group > .mud-nav-link .mud-nav-link-icon,
+    .notifications-group > button .mud-nav-link-icon {
+        color: #ef4444 !important;
+    }
+
+    .integration-group > .mud-nav-link .mud-nav-link-icon,
+    .integration-group > button .mud-nav-link-icon {
+        color: #10b981 !important;
+    }
+
+    .switchproject-link .mud-nav-link-icon {
+        color: #8b5cf6 !important;
+    }
+
+    .approval-group > .mud-nav-link .mud-nav-link-icon,
+    .approval-group > button .mud-nav-link-icon {
+        color: #0ea5e9 !important;
+    }
+
+    .sidebar-link-with-count {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        gap: 8px;
+    }
+
+    .sidebar-count-badge {
+        min-width: 18px;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 900;
+        line-height: 18px;
+        text-align: center;
+    }
+
+    .lifecycle-approval-link .mud-nav-link-text {
+        width: 100%;
+    }
+
+    .task-breakdown-approval-link .mud-nav-link-text,
+    .lifecycle-approval-link .mud-nav-link-text {
+        width: 100%;
+    }
+
+    .my-tasks-link .mud-nav-link-text {
+        font-weight: 700;
     }
 </style>
 
+@code {
+    private string _sidebarDisplayName = "User";
+    private string? _sidebarProfileImage;
+    private bool _canViewApprovalWorkflow;
+    private bool _canViewResourceOnboardingApprovals;
+    private bool _canViewResourceCreationApprovals;
+    private bool _hasPendingApproval;
+    private bool _isApproved;
+    private bool _isRejected;
+    [Inject] protected NavigationManager NavigationManager { get; set; } = default!;
+    private bool _canSwitchProject;
+    private bool _canViewResourceLifecycleApprovals;
+    private bool _canViewResourceTransferLifecycle;
+    private bool _canViewResourceOffboardingLifecycle;
+    private int _resourceLifecyclePendingCount;
+    private bool _canViewMyTasks;
+    private bool _canViewTaskBreakdownApprovals;
+    private bool _canApproveTaskBreakdown;
+    private int _taskBreakdownPendingCount;
+    private bool _canApproveTaskManagement;
+    private bool _canViewExecutionControl;
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _canSwitchProject = await ProjectSwitchingService.CanCurrentUserSwitchProjectAsync();
+        }
+        catch
+        {
+            _canSwitchProject = false;
+        }
+        await LoadSidebarPermissionsAsync();
+        await LoadSidebarProfileAsync();
+    }
+    private async Task LoadSidebarPermissionsAsync()
+    {
+        _canViewResourceOnboardingApprovals =
+            await _permissionHelper.HasPermissionAsync(
+                "resourceonboarding",
+                UserAccessRight.Approve);
+
+        _canViewResourceCreationApprovals =
+            await _permissionHelper.HasPermissionAsync(
+                "resourcecreation",
+                UserAccessRight.Approve);
+        _canViewExecutionControl =
+            await _permissionHelper.HasPermissionAsync(
+                "executioncontrol",
+                UserAccessRight.View);
+        var canViewTransfer =
+            await _permissionHelper.HasPermissionAsync(
+                "resourcetransfer",
+                UserAccessRight.View);
+
+        var canApproveTransfer =
+            await _permissionHelper.HasPermissionAsync(
+                "resourcetransfer",
+                UserAccessRight.Approve);
+
+        var canViewOffboarding =
+            await _permissionHelper.HasPermissionAsync(
+                "resourceoffboarding",
+                UserAccessRight.View);
+
+        var canApproveOffboarding =
+            await _permissionHelper.HasPermissionAsync(
+                "resourceoffboarding",
+                UserAccessRight.Approve);
+
+        _canViewResourceTransferLifecycle =
+            canViewTransfer || canApproveTransfer;
+
+        _canViewResourceOffboardingLifecycle =
+            canViewOffboarding || canApproveOffboarding;
+
+        _canViewResourceLifecycleApprovals =
+            _canViewResourceTransferLifecycle ||
+            _canViewResourceOffboardingLifecycle;
+
+        _resourceLifecyclePendingCount = 0;
+
+        if (canApproveTransfer || canApproveOffboarding)
+        {
+            try
+            {
+                if (canApproveTransfer)
+                {
+                    var pendingTransfers =
+                        await ResourceLifecycleWorkflowService.GetPendingTransferRequestsForCurrentApproverAsync();
+
+                    _resourceLifecyclePendingCount += pendingTransfers.Count;
+                }
+
+                if (canApproveOffboarding)
+                {
+                    var pendingOffboarding =
+                        await ResourceLifecycleWorkflowService.GetPendingOffboardingRequestsForCurrentApproverAsync();
+
+                    _resourceLifecyclePendingCount += pendingOffboarding.Count;
+                }
+            }
+            catch
+            {
+                _resourceLifecyclePendingCount = 0;
+            }
+        }
+
+        var canCreateTaskBreakdown =
+            await _permissionHelper.HasPermissionAsync(
+                "taskbreakdown",
+                UserAccessRight.Create);
+
+        var canViewTaskBreakdown =
+            await _permissionHelper.HasPermissionAsync(
+                "taskbreakdown",
+                UserAccessRight.View);
+
+        _canApproveTaskBreakdown =
+            await _permissionHelper.HasPermissionAsync(
+                "taskbreakdown",
+                UserAccessRight.Approve);
+        _canApproveTaskManagement =
+            await _permissionHelper.HasPermissionAsync(
+                "taskmanagement",
+                UserAccessRight.Approve);
+
+        _canViewMyTasks = canCreateTaskBreakdown;
+
+        _canViewTaskBreakdownApprovals =
+            canViewTaskBreakdown ||
+            _canApproveTaskBreakdown;
+
+        _taskBreakdownPendingCount = 0;
+
+        if (_canApproveTaskBreakdown)
+        {
+            try
+            {
+                var pendingTaskBreakdowns =
+                    await TaskBreakdownService.GetPendingRequestsForCurrentApproverAsync();
+
+                _taskBreakdownPendingCount = pendingTaskBreakdowns.Count;
+            }
+            catch
+            {
+                _taskBreakdownPendingCount = 0;
+            }
+        }
+
+        _canViewApprovalWorkflow =
+            _canViewResourceOnboardingApprovals ||
+            _canViewResourceCreationApprovals ||
+            _canViewResourceLifecycleApprovals ||
+            _canViewTaskBreakdownApprovals;
+    }
+    private async Task LoadSidebarProfileAsync()
+    {
+        var currentUser = await CurrentUserService.GetCurrentUserAsync();
+        // _canViewApprovalWorkflow = await _permissionHelper.HasPermissionAsync("resourceonboarding", UserAccessRight.Approve);
+        if (!currentUser.IsAuthenticated)
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+        _sidebarDisplayName = string.IsNullOrWhiteSpace(currentUser.UserId)
+            ? "User"
+            : currentUser.UserId;
+
+        try
+        {
+            var profile = await ResourceOnboardingService.GetCurrentResourceProfileAsync();
+
+            if (profile is null)
+                return;
+
+            _sidebarDisplayName = string.IsNullOrWhiteSpace(profile.DisplayName)
+                ? _sidebarDisplayName
+                : profile.DisplayName;
+
+            _hasPendingApproval = profile.HasPendingApproval;
+            _isApproved = !_hasPendingApproval;
+            _isRejected = false;
+
+            if (profile.Profile.Picture is { Length: > 0 })
+            {
+                var contentType = string.IsNullOrWhiteSpace(profile.Profile.PictureContentType)
+                    ? "image/png"
+                    : profile.Profile.PictureContentType;
+
+                _sidebarProfileImage =
+                    $"data:{contentType};base64,{Convert.ToBase64String(profile.Profile.Picture)}";
+            }
+        }
+        catch
+        {
+            // Keep sidebar safe if resource profile is not available.
+        }
+    }
+
+    private string GetSidebarStatusText()
+    {
+        if (_isRejected)
+            return "Rejected";
+
+        if (_hasPendingApproval)
+            return "Pending Approval";
+
+        if (_isApproved)
+            return "Active";
+
+        return "Draft";
+    }
+
+    private string GetSidebarStatusCssClass()
+    {
+        if (_isRejected)
+            return "sidebar-status-chip rejected";
+
+        if (_hasPendingApproval)
+            return "sidebar-status-chip pending";
+
+        if (_isApproved)
+            return "sidebar-status-chip active";
+
+        return "sidebar-status-chip draft";
+    }
+}

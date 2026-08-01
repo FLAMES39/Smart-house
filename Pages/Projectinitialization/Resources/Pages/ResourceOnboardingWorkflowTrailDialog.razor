@@ -1,0 +1,262 @@
+﻿@using MudBlazor
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using SmartHouse.Pages.Projectinitialization.Resources.Interfaces
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Spinner
+
+@inject IResourceOnboardingApprovalService ApprovalService
+@inject ILogger<ResourceOnboardingWorkflowTrailDialog> Logger
+
+<MudDialog>
+    <DialogContent>
+        <div class="workflow-trail-dialog">
+            <div class="workflow-trail-title">
+                Approvers Workflow Trail
+            </div>
+
+            @if (_isLoading)
+            {
+                <div class="workflow-trail-loader">
+                    <SfSpinner Visible="true"></SfSpinner>
+                    <span>Loading workflow trail...</span>
+                </div>
+            }
+            else if (!string.IsNullOrWhiteSpace(_errorMessage))
+            {
+                <div class="workflow-trail-error">
+                    @_errorMessage
+                </div>
+            }
+            else
+            {
+                <div class="resource-themed-grid resource-approval-grid">
+                <SfGrid TValue="ResourceWorkflowTrailItem"
+                        DataSource="@_trailItems"
+                        AllowPaging="false"
+                        AllowSorting="false"
+                        AllowTextWrap="true"
+                        GridLines="GridLine.Both"
+                        Width="100%">
+
+                    <GridColumns>
+                        <GridColumn Field="@nameof(ResourceWorkflowTrailItem.DisplayName)"
+                                    HeaderText="Name"
+                                    Width="190" />
+
+                        <GridColumn Field="@nameof(ResourceWorkflowTrailItem.RoleName)"
+                                    HeaderText="Role"
+                                    Width="190" />
+
+                        <GridColumn Field="@nameof(ResourceWorkflowTrailItem.Level)"
+                                    HeaderText="Level"
+                                    Width="80"
+                                    TextAlign="TextAlign.Center" />
+
+                        <GridColumn HeaderText="Response"
+                                    Width="110"
+                                    TextAlign="TextAlign.Center">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceWorkflowTrailItem)context;
+                                }
+
+                                @if (row.IsApproved || row.Response == "Submitted")
+                                {
+                                    <span class="workflow-response approved">
+                                        <i class="fa-solid fa-check"></i>
+                                    </span>
+                                }
+                                else if (row.IsRejected)
+                                {
+                                    <span class="workflow-response rejected">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="workflow-response pending">
+                                        <i class="fa-solid fa-ellipsis"></i>
+                                    </span>
+                                }
+                            </Template>
+                        </GridColumn>
+
+                        <GridColumn HeaderText="Time"
+                                    Width="160">
+                            <Template Context="context">
+                                @{
+                                    var row = (ResourceWorkflowTrailItem)context;
+                                }
+
+                                @if (row.ActionTime.HasValue)
+                                {
+                                    <span>@row.ActionTime.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                                }
+                                else
+                                {
+                                    <span class="workflow-not-approved">Not Approved</span>
+                                }
+                            </Template>
+                        </GridColumn>
+                    </GridColumns>
+                </SfGrid>
+                </div>
+
+            }
+
+            <div class="workflow-trail-actions">
+                <SfButton CssClass="resource-env-button"
+                          OnClick="Close">
+                    Close
+                </SfButton>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string RequestNo { get; set; } = string.Empty;
+    [Parameter] public int ResourceId { get; set; }
+    [Parameter] public string WorkflowCode { get; set; } = string.Empty;
+
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private List<ResourceWorkflowTrailItem> _trailItems = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _isLoading = true;
+
+            var rows = await ApprovalService.GetWorkflowTrailAsync(
+                RequestNo,
+                ResourceId,
+                WorkflowCode);
+
+            _trailItems = rows.ToList();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Failed to load workflow trail. RequestNo: {RequestNo}, ResourceId: {ResourceId}, WorkflowCode: {WorkflowCode}",
+                RequestNo,
+                ResourceId,
+                WorkflowCode);
+
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void Close()
+    {
+        MudDialog.Close();
+    }
+}
+<style>
+    .workflow-trail-dialog {
+        min-width: 650px;
+        padding: 3px;
+    }
+    .mud-dialog .mud-dialog-title {
+        padding: 1px 1px !important;
+
+    }
+
+    .workflow-trail-title {
+        text-align: center;
+        color: var(--sh-table-bg-color, #7c3aed);
+        font-weight: 900;
+        font-size: 16px;
+        margin-bottom: 16px;
+    }
+
+    .workflow-trail-loader {
+        height: 140px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+    }
+
+    .workflow-trail-error {
+        min-height: 120px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #dc2626;
+        font-weight: 900;
+    }
+
+    .workflow-trail-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 18px;
+    }
+
+    .workflow-close-button {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        border-color: var(--sh-table-bg-color, #7c3aed) !important;
+        font-weight: 800 !important;
+        min-width: 90px;
+    }
+
+    .workflow-response {
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        font-size: 12px;
+    }
+
+        .workflow-response.approved {
+            background: #10b981;
+        }
+
+        .workflow-response.rejected {
+            background: #ef4444;
+        }
+
+        .workflow-response.pending {
+            background: #2563eb;
+        }
+
+    .workflow-not-approved {
+        color: #6b7280;
+        font-style: italic;
+        font-weight: 700;
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 900 !important;
+        height: 34px !important;
+        padding: 5px 8px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 900 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        color: #111827 !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        padding: 7px 8px !important;
+    }
+</style>

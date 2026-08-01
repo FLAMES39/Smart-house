@@ -1,0 +1,1492 @@
+@namespace SmartHouse.Pages.Progresstracking.TaskStatus.Views
+
+@page "/task-completion-verification"
+
+@using SmartHouse.Modules.Execution.Models
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+
+<PageTitle>Task Completion Verification</PageTitle>
+
+<SfToast @ref="_toast"
+         Timeout="4500"
+         ShowCloseButton="true"
+         NewestOnTop="true"
+         CssClass="execution-toast">
+    <ToastPosition X="Right" Y="Top"></ToastPosition>
+</SfToast>
+
+<div class="verification-center">
+    <section class="verification-command-center">
+        <header class="verification-hero">
+            <div class="verification-hero-title">
+                <div class="verification-hero-icon" aria-hidden="true">
+                    <span>✓</span>
+                </div>
+                <div>
+                    <span>EXECUTION VERIFICATION</span>
+                    <h1>Task Completion Verification Center</h1>
+                    <p>Review submitted work, validate delivery evidence, approve task closure, or return incomplete work to delivery.</p>
+                </div>
+            </div>
+
+            <div class="verification-command-context" aria-label="Verification governance status">
+                <span class="live"><i></i> Live Review Queue</span>
+                <span><b>◇</b> Governed Decisions</span>
+            </div>
+
+            <div class="verification-hero-actions">
+                <div class="verification-global-search">
+                    <span aria-hidden="true">⌕</span>
+                    <SfTextBox Value="@_searchText"
+                               Placeholder="Search task, project, submitter or ID..."
+                               Input="OnSearchInput">
+                    </SfTextBox>
+                </div>
+
+                <SfButton CssClass="verification-secondary-button"
+                          Disabled="@(_isLoading || _isProcessing)"
+                          OnClick="ClearFiltersAsync">
+                    Reset
+                </SfButton>
+
+                <SfButton CssClass="verification-primary-button"
+                          Disabled="@(_isLoading || _isProcessing)"
+                          OnClick="LoadAsync">
+                    <span aria-hidden="true">↻</span>
+                    Refresh
+                </SfButton>
+            </div>
+        </header>
+
+        <section class="verification-kpis" aria-label="Verification summary">
+            <article class="verification-kpi purple">
+                <div class="verification-kpi-icon">✓</div>
+                <div>
+                    <span>Awaiting Verification</span>
+                    <strong>@PendingCount</strong>
+                    <small>Tasks currently in review</small>
+                </div>
+                <i></i>
+            </article>
+
+            <article class="verification-kpi green">
+                <div class="verification-kpi-icon">◇</div>
+                <div>
+                    <span>Review Ready</span>
+                    <strong>@ReadyForDecisionCount</strong>
+                    <small>Core controls satisfied</small>
+                </div>
+                <i></i>
+            </article>
+
+            <article class="verification-kpi orange">
+                <div class="verification-kpi-icon">!</div>
+                <div>
+                    <span>Past Finish Date</span>
+                    <strong>@OverdueCount</strong>
+                    <small>Schedule attention required</small>
+                </div>
+                <i></i>
+            </article>
+
+            <article class="verification-kpi violet">
+                <div class="verification-kpi-icon">◷</div>
+                <div>
+                    <span>Average Review Age</span>
+                    <strong>@AverageReviewAge.ToString("N1") days</strong>
+                    <small>Across the active queue</small>
+                </div>
+                <i></i>
+            </article>
+
+            <article class="verification-kpi teal">
+                <div class="verification-kpi-icon">◇</div>
+                <div>
+                    <span>SLA Compliance</span>
+                    <strong>@SlaCompliance.ToString("N1")%</strong>
+                    <small>Reviews within two days</small>
+                </div>
+                <i></i>
+            </article>
+
+            <article class="verification-kpi blue">
+                <div class="verification-kpi-icon">⚑</div>
+                <div>
+                    <span>High Priority</span>
+                    <strong>@HighPriorityCount</strong>
+                    <small>Priority review queue</small>
+                </div>
+                <i></i>
+            </article>
+        </section>
+    </section>
+
+    @if (_isAllProjects)
+    {
+        <section class="verification-context-banner" role="status">
+            <span class="verification-context-icon">!</span>
+            <div>
+                <strong>All Projects is a review-only scope.</strong>
+                <span>Select the task's specific project before approving completion or returning it for rework.</span>
+            </div>
+        </section>
+    }
+
+    <section class="verification-workspace">
+        <aside class="verification-ledger-panel">
+            <header class="verification-ledger-header">
+                <div>
+                    <span>VERIFICATION LEDGER</span>
+                    <strong>@(_queueView == VerificationQueueView.All ? $"{AllCount} visible case(s)" : $"{PendingCount} open case(s)")</strong>
+                </div>
+            </header>
+
+            <nav class="verification-queue-views" aria-label="Verification queue views">
+                <button type="button"
+                        class="@GetQueueViewCss(VerificationQueueView.AssignedToMe)"
+                        @onclick="@(() => SelectQueueViewAsync(VerificationQueueView.AssignedToMe))">
+                    Assigned to me
+                    <span>@PendingCount</span>
+                </button>
+                <button type="button"
+                        class="@GetQueueViewCss(VerificationQueueView.AtRisk)"
+                        @onclick="@(() => SelectQueueViewAsync(VerificationQueueView.AtRisk))">
+                    At risk
+                    <span>@AtRiskCount</span>
+                </button>
+                <button type="button"
+                        class="@GetQueueViewCss(VerificationQueueView.All)"
+                        @onclick="@(() => SelectQueueViewAsync(VerificationQueueView.All))">
+                    All
+                    <span>@AllCount</span>
+                </button>
+            </nav>
+
+            <div class="verification-ledger-tools">
+                <div class="verification-ledger-search">
+                    <span aria-hidden="true">⌕</span>
+                    <SfTextBox Value="@_searchText"
+                               Placeholder="Search ledger..."
+                               Input="OnSearchInput">
+                    </SfTextBox>
+                </div>
+
+                <button type="button"
+                        class="@GetRefineButtonCss()"
+                        aria-expanded="@_showRefinePanel"
+                        @onclick="ToggleRefinePanel">
+                    <span>▽</span>
+                    Refine
+                </button>
+            </div>
+
+            @if (_showRefinePanel)
+            {
+                <section class="verification-refine-panel">
+                    <div>
+                        <label>Project</label>
+                        <SfDropDownList TValue="string"
+                                        TItem="VerificationFilterOption"
+                                        DataSource="@ProjectOptions"
+                                        Value="@_projectFilter"
+                                        ValueChange="OnProjectFilterChanged"
+                                        Placeholder="Project">
+                            <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+                        </SfDropDownList>
+                    </div>
+
+                    <div>
+                        <label>Priority</label>
+                        <SfDropDownList TValue="string"
+                                        TItem="VerificationFilterOption"
+                                        DataSource="@PriorityOptions"
+                                        Value="@_priorityFilter"
+                                        ValueChange="OnPriorityFilterChanged"
+                                        Placeholder="Priority">
+                            <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+                        </SfDropDownList>
+                    </div>
+
+                    <div>
+                        <label>Review Age</label>
+                        <SfDropDownList TValue="string"
+                                        TItem="VerificationFilterOption"
+                                        DataSource="@AgeOptions"
+                                        Value="@_ageFilter"
+                                        ValueChange="OnAgeFilterChanged"
+                                        Placeholder="Review age">
+                            <DropDownListFieldSettings Text="Text" Value="Value"></DropDownListFieldSettings>
+                        </SfDropDownList>
+                    </div>
+                </section>
+            }
+
+            <div class="verification-query-summary">
+                <span>Project: <strong>@ProjectFilterSummary</strong></span>
+                <i></i>
+                <span>Priority: <strong>@PriorityFilterSummary</strong></span>
+                <i></i>
+                <span>Age: <strong>@AgeFilterSummary</strong></span>
+                <button type="button" title="Clear filters" @onclick="ClearFiltersAsync">⌫</button>
+            </div>
+
+            <div class="verification-ledger-scroll">
+                @if (_isLoading && !_hasLoaded)
+                {
+                    @for (var index = 0; index < 5; index++)
+                    {
+                        <div class="verification-ledger-skeleton"></div>
+                    }
+                }
+                else if (_visibleItems.Count == 0)
+                {
+                    <div class="verification-ledger-empty">
+                        <div>✓</div>
+                        <strong>No verification cases</strong>
+                        <span>@(_queueView == VerificationQueueView.All ? "No current or role-governed completion requests match these filters." : "The current view and refinement criteria have no pending completion work.")</span>
+                    </div>
+                }
+                else
+                {
+                    @if (OverdueVisibleItems.Count > 0)
+                    {
+                        <div class="verification-ledger-group danger">
+                            <span>OVERDUE</span>
+                            <strong>@OverdueVisibleItems.Count</strong>
+                        </div>
+
+                        @foreach (var item in OverdueVisibleItems)
+                        {
+                            <button type="button"
+                                    class="@GetQueueRowCss(item)"
+                                    @onclick="@(() => SelectSubmissionAsync(item))">
+                                <div class="verification-ledger-row-heading">
+                                    <span>TASK-@item.TaskId</span>
+                                    <div class="verification-ledger-row-badges">
+                                        @if (IsHistoricalItem(item))
+                                        {
+                                            <span class="verification-history-badge">Role History</span>
+                                        }
+                                        <span class="@GetAgeBadgeCss(item)">@item.AgeDays.ToString("N0")d</span>
+                                    </div>
+                                </div>
+                                <strong class="verification-ledger-row-title">@item.TaskName</strong>
+                                <small>Project @item.ProjectCode&nbsp; • &nbsp;@item.SubmittedByUserId</small>
+                                <div class="verification-ledger-metrics">
+                                    <div><span>Core</span><strong>@GetQueueReadinessCount(item)/3</strong></div>
+                                    <div><span>Progress</span><strong>@item.Progress.ToString("N0")%</strong></div>
+                                    <div><span>Submitted</span><strong>@FormatCompactDate(item.SubmittedAtUtc)</strong></div>
+                                    <em>›</em>
+                                </div>
+                            </button>
+                        }
+                    }
+
+                    @if (WithinTargetVisibleItems.Count > 0)
+                    {
+                        <div class="verification-ledger-group success">
+                            <span>WITHIN TARGET</span>
+                            <strong>@WithinTargetVisibleItems.Count</strong>
+                        </div>
+
+                        @foreach (var item in WithinTargetVisibleItems)
+                        {
+                            <button type="button"
+                                    class="@GetQueueRowCss(item)"
+                                    @onclick="@(() => SelectSubmissionAsync(item))">
+                                <div class="verification-ledger-row-heading">
+                                    <span>TASK-@item.TaskId</span>
+                                    <div class="verification-ledger-row-badges">
+                                        @if (IsHistoricalItem(item))
+                                        {
+                                            <span class="verification-history-badge">Role History</span>
+                                        }
+                                        <span class="@GetAgeBadgeCss(item)">@item.AgeDays.ToString("N0")d</span>
+                                    </div>
+                                </div>
+                                <strong class="verification-ledger-row-title">@item.TaskName</strong>
+                                <small>Project @item.ProjectCode&nbsp; • &nbsp;@item.SubmittedByUserId</small>
+                                <div class="verification-ledger-metrics">
+                                    <div><span>Core</span><strong>@GetQueueReadinessCount(item)/3</strong></div>
+                                    <div><span>Progress</span><strong>@item.Progress.ToString("N0")%</strong></div>
+                                    <div><span>Submitted</span><strong>@FormatCompactDate(item.SubmittedAtUtc)</strong></div>
+                                    <em>›</em>
+                                </div>
+                            </button>
+                        }
+                    }
+
+                    @if (RoleHistoryVisibleItems.Count > 0)
+                    {
+                        <div class="verification-ledger-group history">
+                            <span>ROLE-GOVERNED HISTORY</span>
+                            <strong>@RoleHistoryVisibleItems.Count</strong>
+                        </div>
+
+                        @foreach (var item in RoleHistoryVisibleItems)
+                        {
+                            <button type="button"
+                                    class="@GetQueueRowCss(item)"
+                                    @onclick="@(() => SelectSubmissionAsync(item))">
+                                <div class="verification-ledger-row-heading">
+                                    <span>TASK-@item.TaskId</span>
+                                    <div class="verification-ledger-row-badges">
+                                        <span class="verification-history-badge">Role History</span>
+                                        <span class="@GetAgeBadgeCss(item)">@item.AgeDays.ToString("N0")d</span>
+                                    </div>
+                                </div>
+                                <strong class="verification-ledger-row-title">@item.TaskName</strong>
+                                <small>Project @item.ProjectCode&nbsp; • &nbsp;Submitted by @item.SubmittedByUserId</small>
+                                <div class="verification-ledger-metrics">
+                                    <div><span>Core</span><strong>@GetQueueReadinessCount(item)/3</strong></div>
+                                    <div><span>Progress</span><strong>@item.Progress.ToString("N0")%</strong></div>
+                                    <div><span>Submitted</span><strong>@FormatCompactDate(item.SubmittedAtUtc)</strong></div>
+                                    <em>›</em>
+                                </div>
+                            </button>
+                        }
+                    }
+                }
+            </div>
+
+            <footer class="verification-ledger-footer">
+                <span>Sort: <strong>SLA first</strong> ⇅</span>
+                <span>@_visibleItems.Count case(s) • refreshed now</span>
+                <button type="button"
+                        title="Refresh ledger"
+                        disabled="@(_isLoading || _isProcessing)"
+                        @onclick="LoadAsync">
+                    ↻
+                </button>
+            </footer>
+        </aside>
+
+        <main class="verification-review-panel">
+            @if (_selectedItem is null)
+            {
+                <div class="verification-review-empty">
+                    <div class="verification-empty-icon">✓</div>
+                    <strong>Select a verification case</strong>
+                    <p>The completion proof journey, evidence controls, execution history and governed verdict will appear here.</p>
+                </div>
+            }
+            else if (_isDetailsLoading)
+            {
+                <div class="verification-review-loading">
+                    <div class="verification-spinner"></div>
+                    <strong>Loading verification workspace</strong>
+                    <span>Resolving task evidence, resources and execution audit.</span>
+                </div>
+            }
+            else if (_selectedDetails is null)
+            {
+                <div class="verification-review-empty warning">
+                    <div class="verification-empty-icon">!</div>
+                    <strong>The submission is no longer available</strong>
+                    <p>Refresh the ledger to load the latest task verification state.</p>
+                </div>
+            }
+            else
+            {
+                var submission = _selectedDetails.Submission;
+
+                <header class="verification-task-header">
+                    <div class="verification-task-title">
+                        <div class="verification-task-mark">◆</div>
+                        <div>
+                            <span>TASK-@submission.TaskId</span>
+                            <h2>@submission.TaskName</h2>
+                            <small>
+                                Project @submission.ProjectCode
+                                <i></i>
+                                Submitted by @submission.SubmittedByUserId
+                                <i></i>
+                                @FormatDateTime(submission.SubmittedAtUtc)
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="verification-task-badges">
+                        @if (submission.IsPastTaskFinishDate)
+                        {
+                            <span class="danger">Overdue</span>
+                        }
+                        <span class="priority">@submission.Priority Priority</span>
+                        <span class="state">@SelectedExecutionStateText</span>
+                        @if (IsHistoricalSelection)
+                        {
+                            <span class="history">Read only</span>
+                        }
+                    </div>
+                </header>
+
+                <section class="verification-proof-journey" aria-label="Completion proof journey">
+                    <div class="verification-proof-line"></div>
+
+                    <article class="verification-proof-stage delivered">
+                        <div class="verification-proof-number">1</div>
+                        <div class="verification-proof-icon">◆</div>
+                        <span>DELIVERED</span>
+                        <strong>@submission.Progress.ToString("N0")%</strong>
+                        <small>Work complete</small>
+                        <strong>@submission.Work.ToString("N2") hrs</strong>
+                        <small>Total submitted work</small>
+                    </article>
+
+                    <article class="verification-proof-stage evidenced">
+                        <div class="verification-proof-number">2</div>
+                        <div class="verification-proof-icon">▧</div>
+                        <span>EVIDENCED</span>
+                        <strong>@(!string.IsNullOrWhiteSpace(submission.ProgressNotes) ? "Notes present" : "Notes require review")</strong>
+                        <small>Evidence and notes captured</small>
+                        <strong>@(submission.AssignedResourceCount > 0 ? "Resource confirmed" : "Resource review required")</strong>
+                        <small>@submission.AssignedResourceCount delivery resource(s)</small>
+                    </article>
+
+                    <article class="verification-proof-stage controlled">
+                        <div class="verification-proof-number">3</div>
+                        <div class="verification-proof-icon">◇</div>
+                        <span>CONTROLLED</span>
+                        <strong>@ChecklistCompleted / @ChecklistItems.Count</strong>
+                        <small>Policies satisfied</small>
+                        <strong>@(_selectedDetails.AuditTrail.Count > 0 ? "Audit ready" : "Audit trail initialized")</strong>
+                        <small>Execution version v@submission.ExecutionVersion</small>
+                    </article>
+
+                    <article class="verification-proof-stage verdict">
+                        <div class="verification-proof-number">4</div>
+                        <div class="verification-proof-icon">●</div>
+                        <span>VERDICT</span>
+                        <strong>@(IsHistoricalSelection? SelectedDecisionStatusText : "Awaiting reviewer")</strong>
+                        <small>@(IsHistoricalSelection ? "This role’s complete workflow activity remains visible" : "Your governed decision is required")</small>
+                    </article>
+
+                    <aside class="verification-assurance-seal @(IsSelectedReviewReady ? "ready" : "review")">
+                        <div>@(IsHistoricalSelection ? "▣" : IsSelectedReviewReady ? "✓" : "!")</div>
+                        <strong>@(IsHistoricalSelection ? "Governed history" : IsSelectedReviewReady ? "Ready for decision" : "Review required")</strong>
+                        <small>@(IsHistoricalSelection ? "Decision controls are read only" : $"{ChecklistCompleted} of {ChecklistItems.Count} controls satisfied")</small>
+                    </aside>
+                </section>
+
+                <nav class="verification-tabs" aria-label="Verification sections">
+                    @foreach (var tab in VerificationTabs)
+                    {
+                        <button type="button"
+                                class="@GetTabCss(tab.Value)"
+                                @onclick="@(() => SelectTab(tab.Value))">
+                            <span>@tab.Icon</span>
+                            @tab.Text
+                        </button>
+                    }
+                </nav>
+
+                <section class="verification-tab-content">
+                    @switch (_activeTab)
+                    {
+                        case VerificationWorkspaceTab.Checklist:
+                            <div class="verification-checklist-layout">
+                                <section class="verification-content-card">
+                                    <header>
+                                        <div>
+                                            <span>REVIEW CHECKLIST</span>
+                                            <h3>Completion Control Validation</h3>
+                                        </div>
+                                        <strong>@ChecklistCompleted / @ChecklistItems.Count completed</strong>
+                                    </header>
+
+                                    <div class="verification-checklist">
+                                        @foreach (var item in ChecklistItems)
+                                        {
+                                            <div class="verification-check-item">
+                                                <span class="@(item.Passed ? "passed" : "pending")">@(item.Passed ? "✓" : "!")</span>
+                                                <div>
+                                                    <strong>@item.Title</strong>
+                                                    <small>@item.Description</small>
+                                                </div>
+                                                <em>@(item.Passed ? "Verified" : "Review")</em>
+                                            </div>
+                                        }
+                                    </div>
+                                </section>
+
+                                <section class="verification-content-card notes-card">
+                                    <header>
+                                        <div>
+                                            <span>EVIDENCE & NOTES</span>
+                                            <h3>Submission Narrative</h3>
+                                        </div>
+                                    </header>
+                                    <div class="verification-note-block">
+                                        <label>Progress Notes</label>
+                                        <p>@DisplayText(submission.ProgressNotes, "No progress notes were provided.")</p>
+                                    </div>
+                                    <div class="verification-note-block">
+                                        <label>Submission Comment</label>
+                                        <p>@DisplayText(submission.SubmissionComment, "No submission comment was provided.")</p>
+                                    </div>
+                                </section>
+                            </div>
+                            break;
+
+                        case VerificationWorkspaceTab.Evidence:
+                            <div class="verification-evidence-layout">
+                                <section class="verification-content-card evidence-dropzone-card">
+                                    <header>
+                                        <div>
+                                            <span>UPLOADED EVIDENCE</span>
+                                            <h3>Artifacts and Supporting Outputs</h3>
+                                        </div>
+                                    </header>
+                                    <div class="verification-evidence-placeholder">
+                                        <div>⇧</div>
+                                        <strong>No attachment records are returned by the current verification query.</strong>
+                                        <span>The workspace is ready for task verification evidence and execution artifact integration without fabricating evidence.</span>
+                                    </div>
+                                </section>
+
+                                <section class="verification-content-card">
+                                    <header>
+                                        <div>
+                                            <span>ASSIGNED RESOURCES</span>
+                                            <h3>Delivery Team</h3>
+                                        </div>
+                                        <strong>@_selectedDetails.Assignments.Count</strong>
+                                    </header>
+                                    <div class="verification-resource-list">
+                                        @if (_selectedDetails.Assignments.Count == 0)
+                                        {
+                                            <div class="verification-inline-empty">No active resource allocations were found.</div>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var assignment in _selectedDetails.Assignments)
+                                            {
+                                                <div class="verification-resource-row">
+                                                    <span>@GetInitials(assignment.ResourceName)</span>
+                                                    <div>
+                                                        <strong>@assignment.ResourceName</strong>
+                                                        <small>@assignment.AllocationStatus</small>
+                                                    </div>
+                                                    <em>@assignment.Unit.ToString("N2")%</em>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                </section>
+                            </div>
+                            break;
+
+                        case VerificationWorkspaceTab.History:
+                            <section class="verification-content-card history-card">
+                                <header>
+                                    <div>
+                                        <span>EXECUTION HISTORY</span>
+                                        <h3>Immutable Task Audit</h3>
+                                    </div>
+                                    <strong>@_selectedDetails.AuditTrail.Count event(s)</strong>
+                                </header>
+                                <div class="verification-history-list">
+                                    @if (_selectedDetails.AuditTrail.Count == 0)
+                                    {
+                                        <div class="verification-inline-empty">No execution history records were returned.</div>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var audit in _selectedDetails.AuditTrail)
+                                        {
+                                            <div class="verification-history-row">
+                                                <div class="verification-history-node">◆</div>
+                                                <div class="verification-history-main">
+                                                    <strong>@audit.CommandCode</strong>
+                                                    <small>@audit.PreviousState → @audit.NewState</small>
+                                                    <p>@DisplayText(audit.Comment, "No command comment recorded.")</p>
+                                                </div>
+                                                <div class="verification-history-meta">
+                                                    <strong>@FormatDecimal(audit.PreviousProgress)% → @FormatDecimal(audit.NewProgress)%</strong>
+                                                    <span>@audit.PerformedByUserId</span>
+                                                    <small>@FormatDateTime(audit.PerformedAtUtc)</small>
+                                                </div>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            </section>
+
+@if (_selectedGovernance is not null)
+{
+    <section class="verification-content-card workflow-command-ledger">
+        <header class="workflow-command-ledger-header">
+            <div class="workflow-command-ledger-heading">
+                <div class="workflow-command-ledger-emblem" aria-hidden="true">
+                    <span>◇</span>
+                    <i></i>
+                </div>
+
+                <div>
+                    <span>ROLE-GOVERNED WORKFLOW</span>
+                    <h3>Completion Decision Command Ledger</h3>
+                    <small>
+                        Immutable role, level, decision and actor evidence for this completion request.
+                    </small>
+                </div>
+            </div>
+
+            <div class="workflow-command-ledger-header-actions">
+                <span class="workflow-command-ledger-integrity">
+                    <i></i>
+                    Audit integrity verified
+                </span>
+
+                <strong class="workflow-command-ledger-count">
+                    @HistoricalDecisionCount
+                    <small>workflow event(s)</small>
+                </strong>
+            </div>
+        </header>
+
+        <section class="workflow-command-overview"
+                 aria-label="Workflow governance overview">
+
+            <article class="workflow-command-overview-primary">
+                <div class="workflow-command-overview-label">
+                    <span>REQUEST IDENTITY</span>
+                    <i>Immutable reference</i>
+                </div>
+
+                <strong title="@_selectedGovernance.RequestNo">
+                    @_selectedGovernance.RequestNo
+                </strong>
+
+                <small>
+                    Completion workflow instance governing submission
+                    @submission.SubmissionCommandId
+                </small>
+            </article>
+
+            <article>
+                <div class="workflow-command-overview-icon status">
+                    ◉
+                </div>
+
+                <div>
+                    <span>Governed status</span>
+                    <strong>@SelectedDecisionStatusText</strong>
+                    <small>
+                        @HistoricalDecisionCount recorded transition(s)
+                    </small>
+                </div>
+            </article>
+
+            <article>
+                <div class="workflow-command-overview-icon role">
+                    ♙
+                </div>
+
+                <div>
+                    <span>Active governance role</span>
+                    <strong>
+                        @DisplayText(
+                            _selectedGovernance.CurrentRoleName,
+                            "Workflow closed")
+                    </strong>
+                    <small>
+                        Role @_selectedGovernance.CurrentRoleCode
+                    </small>
+                </div>
+            </article>
+
+            <article>
+                <div class="workflow-command-overview-icon level">
+                    @(_selectedGovernance.ApprovalLevel)
+                </div>
+
+                <div>
+                    <span>Current approval level</span>
+                    <strong>Level @_selectedGovernance.ApprovalLevel</strong>
+                    <small>Role-governed control stage</small>
+                </div>
+            </article>
+        </section>
+
+        <div class="workflow-command-ledger-body">
+            <div class="workflow-command-rail" aria-hidden="true">
+                <span></span>
+            </div>
+
+            @if (_selectedGovernance.Decisions.Count == 0)
+            {
+                <div class="workflow-command-empty">
+                    <div class="workflow-command-empty-icon">◇</div>
+                    <strong>No workflow decisions recorded</strong>
+                    <span>
+                        The completion request exists, but no governed decision
+                        event has been written to the workflow ledger.
+                    </span>
+                </div>
+            }
+            else
+            {
+                @for (var index = 0;
+                      index < _selectedGovernance.Decisions.Count;
+                      index++)
+                {
+                    var decision = _selectedGovernance.Decisions[index];
+                    var isLatest =
+                        index == _selectedGovernance.Decisions.Count - 1;
+
+                    <article class="@($"{GetWorkflowDecisionCss(decision.ActionCode)} workflow-command-event {(isLatest ? "latest" : string.Empty)}")">
+                        <div class="workflow-command-event-sequence">
+                            <span>@(index + 1)</span>
+                            <i></i>
+                        </div>
+
+                        <div class="workflow-command-event-signal">
+                            <div class="workflow-command-event-icon">
+                                @GetWorkflowDecisionIcon(decision.ActionCode)
+                            </div>
+
+                            @if (isLatest)
+                            {
+                                <span class="workflow-command-event-live">
+                                    Latest event
+                                </span>
+                            }
+                        </div>
+
+                        <div class="workflow-command-event-content">
+                            <div class="workflow-command-event-title-row">
+                                <div>
+                                    <span>WORKFLOW DECISION</span>
+                                    <h4>
+                                        @GetWorkflowDecisionLabel(decision.ActionCode)
+                                    </h4>
+                                </div>
+
+                                <span class="workflow-command-event-level">
+                                    Level @decision.ApprovalLevel
+                                </span>
+                            </div>
+
+                            <div class="workflow-command-event-role">
+                                <span class="workflow-command-event-role-icon">
+                                    ♙
+                                </span>
+
+                                <div>
+                                    <small>Decision authority</small>
+                                    <strong>
+                                        @DisplayText(
+                                            decision.RoleName,
+                                            $"Role {decision.RoleCode}")
+                                    </strong>
+                                    <span>Role @decision.RoleCode</span>
+                                </div>
+                            </div>
+
+                            <div class="workflow-command-event-comment">
+                                <span>DECISION RATIONALE</span>
+                                <p>
+                                    @DisplayText(
+                                        decision.Comment,
+                                        "No decision comment was recorded.")
+                                </p>
+                            </div>
+                        </div>
+
+                        <aside class="workflow-command-event-audit">
+                            <div class="workflow-command-event-actor">
+                                <div class="workflow-command-event-avatar">
+                                    @GetInitials(decision.ActionedByUserId)
+                                </div>
+
+                                <div>
+                                    <small>Action performed by</small>
+                                    <strong>@decision.ActionedByUserId</strong>
+                                </div>
+                            </div>
+
+                            <div class="workflow-command-event-time">
+                                <span>Recorded timestamp</span>
+                                <strong>
+                                    @FormatDateTime(decision.ActionedAtUtc)
+                                </strong>
+                            </div>
+
+                            <div class="workflow-command-event-proof">
+                                <span>✓</span>
+                                <div>
+                                    <strong>Immutable audit event</strong>
+                                    <small>
+                                        Role and actor snapshot retained
+                                    </small>
+                                </div>
+                            </div>
+                        </aside>
+                    </article>
+                }
+            }
+        </div>
+
+        <footer class="workflow-command-ledger-footer">
+            <div>
+                <span class="workflow-command-ledger-footer-icon">▣</span>
+                <div>
+                    <strong>Historical governance is preserved</strong>
+                    <small>
+                        Decisions remain attributable to their workflow role even
+                        when users are deactivated, replaced or removed.
+                    </small>
+                </div>
+            </div>
+
+            <span class="workflow-command-ledger-footer-state">
+                Read-only command record
+            </span>
+        </footer>
+    </section>
+}
+break;
+
+                        case VerificationWorkspaceTab.TaskDetails:
+                            <div class="verification-details-grid">
+                                <section class="verification-content-card">
+                                    <header>
+                                        <div><span>TASK DETAILS</span><h3>Execution Snapshot</h3></div>
+                                    </header>
+                                    <dl class="verification-definition-list">
+                                        <div><dt>Task ID</dt><dd>@submission.TaskId</dd></div>
+                                        <div><dt>Project</dt><dd>@submission.ProjectCode</dd></div>
+                                        <div><dt>Priority</dt><dd>@submission.Priority</dd></div>
+                                        <div><dt>Planned Start</dt><dd>@FormatDate(submission.StartDate)</dd></div>
+                                        <div><dt>Planned Finish</dt><dd>@FormatDate(submission.EndDate)</dd></div>
+                                        <div><dt>Progress</dt><dd>@submission.Progress.ToString("N2")%</dd></div>
+                                        <div><dt>Work</dt><dd>@submission.Work.ToString("N2") hrs</dd></div>
+                                        <div><dt>Dependencies</dt><dd>@submission.DependencyCount</dd></div>
+                                    </dl>
+                                </section>
+
+                                <section class="verification-content-card">
+                                    <header>
+                                        <div><span>GOVERNANCE</span><h3>Decision Controls</h3></div>
+                                    </header>
+                                    <dl class="verification-definition-list">
+                                        <div><dt>Execution State</dt><dd>@SelectedExecutionStateText</dd></div>
+                                        <div><dt>Execution Phase</dt><dd>@SelectedExecutionPhaseText</dd></div>
+                                        <div><dt>Version</dt><dd>v@submission.ExecutionVersion</dd></div>
+                                        <div><dt>Decision Scope</dt><dd>@(IsHistoricalSelection ? "Governed history" : _isAllProjects ? "Read only" : "Current project")</dd></div>
+                                        <div><dt>Audit Behavior</dt><dd>Immutable command history</dd></div>
+                                        <div><dt>Concurrency</dt><dd>Expected version @submission.ExecutionVersion</dd></div>
+                                    </dl>
+                                </section>
+                            </div>
+                            break;
+
+                        case VerificationWorkspaceTab.Comments:
+                            <div class="verification-comments-layout">
+                                <section class="verification-content-card">
+                                    <header>
+                                        <div><span>COLLABORATION</span><h3>Submission Comments</h3></div>
+                                    </header>
+                                    <div class="verification-comment-thread">
+                                        <div class="verification-comment-avatar">@GetInitials(submission.SubmittedByUserId)</div>
+                                        <div>
+                                            <strong>@submission.SubmittedByUserId <span>Submitter</span></strong>
+                                            <p>@DisplayText(submission.SubmissionComment, "No submission comment was provided.")</p>
+                                            <small>@FormatDateTime(submission.SubmittedAtUtc)</small>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                @if (IsHistoricalSelection)
+                                {
+                                    <section class="verification-content-card verification-comment-editor history">
+                                        <header>
+                                            <div><span>GOVERNED RECORD</span><h3>Latest Decision Commentary</h3></div>
+                                        </header>
+                                        <div class="verification-readonly-comment">
+                                            <span>Read only</span>
+                                            <p>
+                                                @(DisplayText(
+                                                                                _selectedGovernance?.FinalDecisionComment,
+                                                                                DisplayText(
+                                                                                _selectedGovernance?.LastDecisionComment,
+                                                                                "No workflow decision comment was recorded.")))
+                                            </p>
+                                            <small>
+                                                @(DisplayText(
+                                                                                _selectedGovernance?.FinalDecisionByUserId,
+                                                                                _selectedGovernance?.LastDecisionByUserId ?? string.Empty))
+                                                •
+                                                @(FormatOptionalDateTime(
+                                                                                _selectedGovernance?.FinalDecisionAtUtc ??
+                                                                                _selectedGovernance?.LastDecisionAtUtc))
+                                            </small>
+                                        </div>
+                                    </section>
+                                }
+                                else
+                                {
+                                    <section class="verification-content-card verification-comment-editor">
+                                        <header>
+                                            <div><span>REVIEWER NOTE</span><h3>Decision Commentary</h3></div>
+                                        </header>
+                                        <SfTextBox Multiline="true"
+                                                   @bind-Value="_decisionComment"
+                                                   Placeholder="Record an auditable completion decision, evidence conclusion, defect, or rework instruction...">
+                                        </SfTextBox>
+                                        <small class="verification-field-help">Minimum 5 characters. The final comment is recorded in the execution audit.</small>
+                                    </section>
+                                }
+                            </div>
+                            break;
+                    }
+                </section>
+
+                @if (IsHistoricalSelection)
+                {
+                    <section class="verification-governed-history">
+                        <header>
+                            <div class="verification-verdict-heading">
+                                <span>✓</span>
+                                <div>
+                                    <strong>GOVERNED HISTORY VIEW</strong>
+                                    <small>Your current workflow role governs this request. The complete activity remains available even when role members change.</small>
+                                </div>
+                            </div>
+                            <span class="verification-verdict-lock">▣ Read only</span>
+                        </header>
+
+                        @if (_selectedGovernance is null)
+                        {
+                            <div class="verification-governed-history-empty">
+                                Governance metadata is temporarily unavailable. Execution history remains visible above.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="verification-governed-history-grid">
+                                <section class="verification-governed-history-status">
+                                    <span>Current outcome</span>
+                                    <strong>@SelectedDecisionStatusText</strong>
+                                    <small>Workflow @_selectedGovernance.WorkflowCode</small>
+                                </section>
+
+                                <section>
+                                    <span>Current workflow role</span>
+                                    <strong>@DisplayText(_selectedGovernance.CurrentRoleName, "Workflow closed")</strong>
+                                    <small>Role @_selectedGovernance.CurrentRoleCode</small>
+                                </section>
+
+                                <section>
+                                    <span>Approval progress</span>
+                                    <strong>Level @_selectedGovernance.ApprovalLevel</strong>
+                                    <small>@HistoricalDecisionCount recorded workflow event(s)</small>
+                                </section>
+
+                                <section>
+                                    <span>Latest decision by</span>
+                                    <strong>
+                                        @(DisplayText(
+                                                                    _selectedGovernance.FinalDecisionByUserId,
+                                                                    DisplayText(
+                                                                    _selectedGovernance.LastDecisionByUserId,
+                                                                    "Awaiting next action")))
+                                    </strong>
+                                    <small>
+                                        @(FormatOptionalDateTime(
+                                                                    _selectedGovernance.FinalDecisionAtUtc ??
+                                                                    _selectedGovernance.LastDecisionAtUtc))
+                                    </small>
+                                </section>
+                            </div>
+
+                            <div class="verification-governed-history-message">
+                                <span>i</span>
+                                <div>
+                                    <strong>No further decision is required from this view.</strong>
+                                    <small>Open Execution History to review every completion approver, role, level, comment and timestamp.</small>
+                                </div>
+                            </div>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <section class="verification-governed-verdict">
+                        <header>
+                            <div class="verification-verdict-heading">
+                                <span>◇</span>
+                                <div>
+                                    <strong>GOVERNED VERDICT</strong>
+                                    <small>Choose an outcome, document the rationale, then confirm the controlled transition.</small>
+                                </div>
+                            </div>
+                            <span class="verification-verdict-lock">▣ Command policy enforced</span>
+                        </header>
+
+                        <div class="verification-verdict-grid">
+                            <section class="verification-verdict-step outcome">
+                                <div class="verification-step-heading">
+                                    <span>1</span>
+                                    <div><strong>Select Outcome</strong><small>Choose the governed verdict.</small></div>
+                                </div>
+
+                                <button type="button"
+                                        class="@GetDecisionOptionCss(VerificationDecisionOutcome.Approve)"
+                                        disabled="@_isProcessing"
+                                        @onclick="@(() => SelectDecision(VerificationDecisionOutcome.Approve))">
+                                    <span class="verification-verdict-option-icon">✓</span>
+                                    <div>
+                                        <strong>Approve Completion</strong>
+                                        <small>Accept work as complete and close verification.</small>
+                                    </div>
+                                    <i>@(IsApprovalSelected ? "✓" : "")</i>
+                                </button>
+
+                                <button type="button"
+                                        class="@GetDecisionOptionCss(VerificationDecisionOutcome.ReturnForRework)"
+                                        disabled="@_isProcessing"
+                                        @onclick="@(() => SelectDecision(VerificationDecisionOutcome.ReturnForRework))">
+                                    <span class="verification-verdict-option-icon">↩</span>
+                                    <div>
+                                        <strong>Return for Rework</strong>
+                                        <small>Return work to delivery for corrective action.</small>
+                                    </div>
+                                    <i>@(IsReturnSelected ? "✓" : "")</i>
+                                </button>
+                            </section>
+
+                            <section class="verification-verdict-step rationale">
+                                <div class="verification-step-heading">
+                                    <span>2</span>
+                                    <div><strong>Decision Rationale</strong><small>Provide clear, auditable reasoning.</small></div>
+                                </div>
+
+                                <label>Decision Comment <em>*</em></label>
+                                <SfTextBox Multiline="true"
+                                           @bind-Value="_decisionComment"
+                                           Placeholder="Explain why this outcome is appropriate based on the reviewed evidence...">
+                                </SfTextBox>
+                                <div class="verification-rationale-meta">
+                                    <span>Minimum 5 characters</span>
+                                    <strong>@_decisionComment.Length / 2000</strong>
+                                </div>
+
+                                @if (IsReturnSelected)
+                                {
+                                    <div class="verification-return-reason">
+                                        <label>Return Reason <em>*</em></label>
+                                        <SfDropDownList TValue="string"
+                                                        TItem="VerificationReasonOption"
+                                                        DataSource="@ReasonOptions"
+                                                        @bind-Value="_returnReasonCode"
+                                                        Placeholder="Select a controlled return reason">
+                                            <DropDownListFieldSettings Value="Code" Text="Name"></DropDownListFieldSettings>
+                                        </SfDropDownList>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="verification-conditional-note">
+                                        <span>i</span>
+                                        Return reason is required only when work is returned for rework.
+                                    </div>
+                                }
+                            </section>
+
+                            <section class="verification-verdict-step preview">
+                                <div class="verification-step-heading">
+                                    <span>3</span>
+                                    <div><strong>Outcome Preview</strong><small>Preview the controlled transition.</small></div>
+                                </div>
+
+                                <div class="verification-transition-preview">
+                                    <span>Verifying</span>
+                                    <strong>→</strong>
+                                    <span class="target">@OutcomeTargetState</span>
+                                </div>
+
+                                <ul>
+                                    <li>@OutcomePrimaryImpact</li>
+                                    <li>@OutcomeSecondaryImpact</li>
+                                    <li>Optimistic concurrency will be enforced</li>
+                                </ul>
+
+                                <SfButton CssClass="@ConfirmButtonCss"
+                                          Disabled="@(!CanConfirmDecision)"
+                                          OnClick="ConfirmDecisionAsync">
+                                    <span>@(IsApprovalSelected ? "✓" : "↩")</span>
+                                    @ConfirmDecisionText
+                                </SfButton>
+
+                                @if (_isAllProjects)
+                                {
+                                    <small class="verification-preview-warning">Select the task's project before confirming a decision.</small>
+                                }
+                            </section>
+                        </div>
+                    </section>
+                }
+            }
+        </main>
+
+        <aside class="verification-intelligence-panel">
+            @if (_selectedDetails is null)
+            {
+                <div class="verification-intelligence-empty">
+                    <div>◇</div>
+                    <strong>Verification Intelligence</strong>
+                    <span>Select a task to calculate decision readiness, exceptions, assurance coverage and transition impact.</span>
+                </div>
+            }
+            else
+            {
+                var submission = _selectedDetails.Submission;
+
+                <header class="verification-intelligence-header">
+                    <strong>VERIFICATION INTELLIGENCE</strong>
+                    <div><i></i> @(IsHistoricalSelection ? "History" : "Live")</div>
+                    <button type="button" title="Refresh intelligence" @onclick="LoadAsync">☷</button>
+                </header>
+
+                <div class="verification-intelligence-spine">
+                    <section class="verification-intelligence-section readiness">
+                        <header><span>DECISION READINESS</span></header>
+                        <div class="verification-readiness-content">
+                            <div class="verification-readiness-ring @(DecisionExceptionCount == 0 ? "clear" : string.Empty)"
+                                 style="@GetReadinessRingStyle()">
+                                <div>
+                                    <strong>@DecisionReadinessScore</strong>
+                                    <span>/100</span>
+                                </div>
+                            </div>
+                            <div>
+                                <strong>@DecisionReadinessLabel</strong>
+                                <span class="verification-confidence">@DecisionConfidenceLabel</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="verification-intelligence-section priority-insight">
+                        <header><span>PRIORITY INSIGHT</span></header>
+                        @if (submission.IsPastTaskFinishDate)
+                        {
+                            <div class="verification-priority-alert danger">
+                                <span>!</span>
+                                <div>
+                                    <strong>Schedule exception — @GetScheduleVarianceText(submission)</strong>
+                                    <small>Planned finish @FormatDate(submission.EndDate)</small>
+                                    <p>Acknowledge delay impact in the decision rationale.</p>
+                                </div>
+                            </div>
+                        }
+                        else if (submission.AgeDays > 2)
+                        {
+                            <div class="verification-priority-alert warning">
+                                <span>◷</span>
+                                <div>
+                                    <strong>Review SLA requires attention</strong>
+                                    <small>@submission.AgeDays day(s) in verification</small>
+                                    <p>Prioritize this decision and document any review dependency.</p>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="verification-priority-alert success">
+                                <span>✓</span>
+                                <div>
+                                    <strong>No critical exception detected</strong>
+                                    <small>Schedule and review SLA are within control.</small>
+                                    <p>Continue with evidence and acceptance validation.</p>
+                                </div>
+                            </div>
+                        }
+                    </section>
+
+                    <section class="verification-intelligence-section assurance">
+                        <header><span>ASSURANCE MATRIX</span></header>
+                        <div class="verification-assurance-row">
+                            <span class="icon blue">▧</span>
+                            <div><strong>Evidence coverage</strong><small>@ChecklistCompleted / @ChecklistItems.Count controls</small></div>
+                            <div class="verification-assurance-bar"><i style="@GetAssuranceProgressStyle()"></i></div>
+                            <em>@(IsSelectedReviewReady ? "Complete" : "Review")</em>
+                        </div>
+                        <div class="verification-assurance-row">
+                            <span class="icon teal">♟</span>
+                            <div><strong>Resource delivery</strong><small>@submission.AssignedResourceCount resource(s)</small></div>
+                            <div class="verification-assurance-bar"><i style="@(submission.AssignedResourceCount > 0 ? "width:100%;" : "width:0%;")"></i></div>
+                            <em>@(submission.AssignedResourceCount > 0 ? "Confirmed" : "Review")</em>
+                        </div>
+                        <div class="verification-assurance-row">
+                            <span class="icon green">◇</span>
+                            <div><strong>Governance controls</strong><small>Version v@submission.ExecutionVersion</small></div>
+                            <div class="verification-assurance-bar"><i style="width:100%;"></i></div>
+                            <em>Audit ready</em>
+                        </div>
+                        <div class="verification-assurance-row">
+                            <span class="icon violet">◷</span>
+                            <div><strong>Review SLA</strong><small>@submission.AgeDays day(s)</small></div>
+                            <div class="verification-assurance-bar"><i style="@(submission.AgeDays <= 2 ? "width:100%;" : "width:45%;")"></i></div>
+                            <em>@(submission.AgeDays <= 2 ? "Within target" : "Over target")</em>
+                        </div>
+                    </section>
+
+                    <section class="verification-intelligence-section decision-lens">
+                        <header><span>DECISION LENS</span></header>
+                        <div class="verification-lens-item support">
+                            <span>✓</span>
+                            <div>
+                                <strong>@(IsHistoricalSelection ? "Governed outcome" : "Supports approval")</strong>
+                                <small>@(IsHistoricalSelection ? $"{SelectedDecisionStatusText}; {HistoricalDecisionCount} workflow event(s) recorded" : IsSelectedReviewReady ? "All completion controls satisfied" : $"{ChecklistCompleted} of {ChecklistItems.Count} controls satisfied")</small>
+                            </div>
+                        </div>
+                        <div class="verification-lens-item attention">
+                            <span>!</span>
+                            <div><strong>@(IsHistoricalSelection ? "Workflow follow-up" : "Reviewer attention")</strong><small>@ReviewAttentionText</small></div>
+                        </div>
+                    </section>
+
+                    <section class="verification-intelligence-section forecast">
+                        <header><span>TRANSITION FORECAST</span></header>
+                        @if (IsHistoricalSelection)
+                        {
+                            <div class="verification-forecast-row governed">
+                                <span>▣</span>
+                                <strong>@SelectedDecisionStatusText</strong>
+                                <i>→</i>
+                                <strong>@SelectedExecutionStateText</strong>
+                                <small>Current governed outcome; decision controls are read only</small>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="verification-forecast-row approve">
+                                <span>✓</span>
+                                <strong>Approve</strong>
+                                <i>→</i>
+                                <strong>Completed</strong>
+                                <small>Project roll-up recalculated</small>
+                            </div>
+                            <div class="verification-forecast-row return">
+                                <span>↩</span>
+                                <strong>Return</strong>
+                                <i>→</i>
+                                <strong>Executing</strong>
+                                <small>Rework reason required</small>
+                            </div>
+                        }
+                    </section>
+                </div>
+            }
+        </aside>
+    </section>
+</div>
+<style>
+    .content {
+        flex: 1;
+        overflow: auto !important;
+        padding: 0;
+        background: #f7f8fa;
+    }
+
+    @@media (min-width: 641px) {
+    .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+        padding-left: 3px !important;
+        padding-right: 3px !important;
+    }
+}
+    /* =========================================================
+       FIX: ROLE-GOVERNED HISTORY LAYOUT
+       Keep this block at the END of the CSS file.
+       ========================================================= */
+
+    .verification-governed-history {
+        width: calc(100% - 16px) !important;
+        margin: 0 8px 8px !important;
+        display: block !important;
+        overflow: hidden !important;
+        border: 1px solid #c4b5fd !important;
+        border-radius: 12px !important;
+        background: #ffffff !important;
+        box-shadow: 0 12px 28px rgba(76, 29, 149, 0.10) !important;
+    }
+
+        .verification-governed-history > header {
+            width: 100% !important;
+            min-height: 54px !important;
+            padding: 10px 12px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+            border-bottom: 1px solid #ede9fe !important;
+            background: linear-gradient(90deg, #faf5ff, #ffffff 68%) !important;
+        }
+
+            .verification-governed-history > header .verification-verdict-heading {
+                min-width: 0 !important;
+                display: flex !important;
+                align-items: center !important;
+                gap: 8px !important;
+            }
+
+                .verification-governed-history > header .verification-verdict-heading > div {
+                    min-width: 0 !important;
+                }
+
+                .verification-governed-history > header .verification-verdict-heading strong,
+                .verification-governed-history > header .verification-verdict-heading small {
+                    display: block !important;
+                }
+
+                .verification-governed-history > header .verification-verdict-heading small {
+                    white-space: normal !important;
+                }
+
+        .verification-governed-history .verification-verdict-lock {
+            flex: 0 0 auto !important;
+            white-space: nowrap !important;
+        }
+
+    .verification-governed-history-grid {
+        width: 100% !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 1.25fr) !important;
+    }
+
+        .verification-governed-history-grid > section {
+            min-width: 0 !important;
+            min-height: 82px !important;
+            margin: 0 !important;
+            padding: 13px !important;
+            display: block !important;
+            border-right: 1px solid #ebe7f5 !important;
+            border-bottom: 0 !important;
+            background: #ffffff !important;
+        }
+
+            .verification-governed-history-grid > section:last-child {
+                border-right: 0 !important;
+            }
+
+            .verification-governed-history-grid > section > span,
+            .verification-governed-history-grid > section > strong,
+            .verification-governed-history-grid > section > small {
+                width: 100% !important;
+                display: block !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                white-space: nowrap !important;
+            }
+
+            .verification-governed-history-grid > section > span {
+                color: #667085 !important;
+                font-size: 12px !important;
+                font-weight: 800 !important;
+            }
+
+            .verification-governed-history-grid > section > strong {
+                margin-top: 6px !important;
+                color: #101828 !important;
+                font-size: 15px !important;
+                font-weight: 950 !important;
+            }
+
+            .verification-governed-history-grid > section > small {
+                margin-top: 4px !important;
+                color: #667085 !important;
+                font-size: 12px !important;
+            }
+
+        .verification-governed-history-grid > .verification-governed-history-status > strong {
+            color: #6d28d9 !important;
+        }
+
+    .verification-governed-history-message {
+        width: auto !important;
+        margin: 0 12px 12px !important;
+        padding: 10px 11px !important;
+        display: grid !important;
+        grid-template-columns: 25px minmax(0, 1fr) !important;
+        align-items: center !important;
+        gap: 8px !important;
+        border: 1px solid #bfdbfe !important;
+        border-radius: 9px !important;
+        background: #eff6ff !important;
+    }
+
+        .verification-governed-history-message > span {
+            width: 24px !important;
+            height: 24px !important;
+            display: grid !important;
+            place-items: center !important;
+            color: #1d4ed8 !important;
+            border-radius: 7px !important;
+            background: #dbeafe !important;
+            font-weight: 950 !important;
+        }
+
+        .verification-governed-history-message > div {
+            min-width: 0 !important;
+        }
+
+        .verification-governed-history-message strong,
+        .verification-governed-history-message small {
+            display: block !important;
+            white-space: normal !important;
+        }
+
+        .verification-governed-history-message strong {
+            color: #1e3a8a !important;
+            font-size: 12px !important;
+        }
+
+        .verification-governed-history-message small {
+            margin-top: 2px !important;
+            color: #475467 !important;
+            font-size: 12px !important;
+            line-height: 1.45 !important;
+        }
+
+    @@media (max-width: 1060px) {
+        .verification-governed-history-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        }
+
+            .verification-governed-history-grid > section {
+                border-bottom: 1px solid #ebe7f5 !important;
+            }
+
+                .verification-governed-history-grid > section:nth-child(2n) {
+                    border-right: 0 !important;
+                }
+
+                .verification-governed-history-grid > section:nth-last-child(-n + 2) {
+                    border-bottom: 0 !important;
+                }
+    }
+
+    @@media (max-width: 700px) {
+        .verification-governed-history > header {
+            align-items: flex-start !important;
+            flex-direction: column !important;
+        }
+
+        .verification-governed-history-grid {
+            grid-template-columns: 1fr !important;
+        }
+
+            .verification-governed-history-grid > section {
+                border-right: 0 !important;
+                border-bottom: 1px solid #ebe7f5 !important;
+            }
+
+                .verification-governed-history-grid > section:last-child {
+                    border-bottom: 0 !important;
+                }
+    }
+</style>

@@ -1,0 +1,1165 @@
+﻿@page "/switchProject"
+
+@using MudBlazor
+@using SmartHouse.Modules.Security.Common.Services
+@using SmartHouse.Pages.Projectinitialization.Projects.Models
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+
+@inject IEnvironmentBrandingService Branding
+
+<style>
+    @((MarkupString)Branding.GetCssVariables())
+</style>
+
+<div class="switch-project-page">
+
+    <MudPaper Elevation="0" Class="switch-project-command-header">
+
+        <div class="switch-project-command-left">
+            <div class="switch-project-command-icon-shell">
+                <MudIcon Icon="@Icons.Material.Filled.Hub"
+                         Class="switch-project-command-icon" />
+            </div>
+
+            <div class="switch-project-command-content">
+                <MudText Typo="Typo.h5" Class="switch-project-command-title">
+                    Project Control Center
+                </MudText>
+
+                <MudText Typo="Typo.body2" Class="switch-project-command-subtitle">
+                    Control the active project context used across dashboards, tasks, resources, allocations, reports, and notifications.
+                </MudText>
+
+                <div class="switch-project-command-pills">
+                    <span class="switch-project-command-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="MudBlazor.Size.Small" />
+                        Dashboards
+                    </span>
+
+                    <span class="switch-project-command-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.TaskAlt" Size="MudBlazor.Size.Small" />
+                        Tasks
+                    </span>
+
+                    <span class="switch-project-command-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Groups" Size="MudBlazor.Size.Small" />
+                        Resources
+                    </span>
+
+                    <span class="switch-project-command-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="MudBlazor.Size.Small" />
+                        Reports
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="switch-project-command-right">
+            <div class="switch-project-command-status">
+                <span class="switch-project-command-status-label">Active Context</span>
+                <span class="switch-project-command-status-value">
+                    @(_currentProject.HasProject? _currentProject.ProjectName: "Not Selected")
+                </span>
+            </div>
+
+            <MudButton Variant="Variant.Filled"
+                       StartIcon="@Icons.Material.Filled.Refresh"
+                       Disabled="@_isLoading"
+                       OnClick="LoadPageAsync"
+                       Class="switch-project-refresh-btn">
+                Refresh
+            </MudButton>
+        </div>
+
+    </MudPaper>
+    @if (_isLoading)
+    {
+        <MudPaper Elevation="0" Class="switch-project-loading-card">
+            <MudProgressCircular Indeterminate="true" Size="MudBlazor.Size.Large" />
+            <MudText Typo="Typo.body1" Class="mt-4">
+                Loading available projects...
+            </MudText>
+        </MudPaper>
+    }
+    else if (!_canSwitchProject)
+    {
+        <MudPaper Elevation="0" Class="switch-project-empty-card">
+            <MudAvatar Icon="@Icons.Material.Filled.Lock"
+                       Size="MudBlazor.Size.Large"
+                       Class="switch-project-empty-icon" />
+
+            <MudText Typo="Typo.h6" Class="switch-project-empty-title">
+                Project switching is not available
+            </MudText>
+
+            <MudText Typo="Typo.body2" Class="switch-project-empty-text">
+                You do not have project switching rights, or you are assigned to only one project.
+            </MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+
+            <MudItem xs="12" md="4">
+                <MudPaper Elevation="0" Class="switch-project-current-card-pro">
+
+                    <div class="switch-current-top">
+                        <div>
+                            <MudText Typo="Typo.overline" Class="switch-current-eyebrow">
+                                Current Active Context
+                            </MudText>
+
+                            <MudText Typo="Typo.h6" Class="switch-current-heading">
+                                System Project Scope
+                            </MudText>
+                        </div>
+
+                        <div class="@(_projectSummary.IsAllProjects ? "switch-current-badge-all" : "switch-current-badge-project")">
+                            <MudIcon Icon="@(_projectSummary.IsAllProjects ? Icons.Material.Filled.AllInclusive : Icons.Material.Filled.Folder)"
+                                     Size="MudBlazor.Size.Small" />
+                            @(_projectSummary.IsAllProjects ? "Portfolio" : "Project")
+                        </div>
+                    </div>
+
+                    <div class="switch-current-split-body">
+
+                        <div class="switch-current-summary-panel">
+                            <div class="switch-progress-ring">
+                                <MudProgressCircular Value="@((double)_projectSummary.Progress)"
+                                                     Size="MudBlazor.Size.Large"
+                                                     StrokeWidth="6"
+                                                     Class="switch-progress-ring-control" />
+
+                                <div class="switch-progress-center">
+                                    <span>@($"{_projectSummary.Progress:n0}%")</span>
+                                    <small>Progress</small>
+                                </div>
+                            </div>
+
+                            <MudText Typo="Typo.h5" Class="switch-current-project-name">
+                                @(_projectSummary.ProjectName ?? "No Project Selected")
+                            </MudText>
+
+                            <MudText Typo="Typo.body2" Class="switch-current-project-code">
+                                @(_projectSummary.IsAllProjects ? "Global portfolio context" : $"Project ID: {_projectSummary.ProjectId}")
+                            </MudText>
+
+                            <div class="@GetHealthClass(_projectSummary.HealthStatus)">
+                                <MudIcon Icon="@Icons.Material.Filled.MonitorHeart" Size="MudBlazor.Size.Small" />
+                                @_projectSummary.HealthStatus
+                            </div>
+                        </div>
+
+                        <div class="switch-current-chart-panel">
+                            <div class="switch-chart-header">
+                                <div>
+                                    <div class="switch-chart-title">Task Status Distribution</div>
+                                    <div class="switch-chart-subtitle">Active context workload breakdown</div>
+                                </div>
+
+                                <MudIcon Icon="@Icons.Material.Filled.DonutLarge"
+                                         Class="switch-chart-header-icon" />
+                            </div>
+
+                            <SfAccumulationChart Height="260px"
+                                                 Width="100%"
+                                                 EnableSmartLabels="true">
+
+                                <AccumulationChartTooltipSettings Enable="true"
+                                                                  Format="${point.x}: ${point.y} task(s)">
+                                </AccumulationChartTooltipSettings>
+
+                                <AccumulationChartLegendSettings Visible="true"
+                                                                 Position="LegendPosition.Bottom">
+                                </AccumulationChartLegendSettings>
+
+                                <AccumulationChartSeriesCollection>
+                                    <AccumulationChartSeries DataSource="@_taskStatusChart"
+                                                             XName="Status"
+                                                             YName="Count"
+                                                             Type="AccumulationType.Pie"
+                                                             Radius="80%"
+                                                             Explode="true"
+                                                             ExplodeAll="true"
+                                                             ExplodeOffset="12%">
+                                        <AccumulationDataLabelSettings Visible="true"
+                                                                       Name="DisplayLabel"
+                                                                       Position="AccumulationLabelPosition.Outside">
+                                            <AccumulationChartConnector Length="16px"
+                                                                        Type="ConnectorType.Curve">
+                                            </AccumulationChartConnector>
+                                        </AccumulationDataLabelSettings>
+                                    </AccumulationChartSeries>
+                                </AccumulationChartSeriesCollection>
+                            </SfAccumulationChart>
+                        </div>
+
+                    </div>
+
+                    <div class="switch-current-metrics">
+                        <div class="switch-metric-card">
+                            <MudIcon Icon="@Icons.Material.Filled.Checklist" />
+                            <span>@_projectSummary.TotalTasks</span>
+                            <small>Tasks</small>
+                        </div>
+
+                        <div class="switch-metric-card">
+                            <MudIcon Icon="@Icons.Material.Filled.Groups" />
+                            <span>@_projectSummary.TotalResources</span>
+                            <small>Resources</small>
+                        </div>
+
+                        <div class="switch-metric-card">
+                            <MudIcon Icon="@Icons.Material.Filled.TaskAlt" />
+                            <span>@_projectSummary.CompletedTasks</span>
+                            <small>Completed</small>
+                        </div>
+
+                        <div class="switch-metric-card">
+                            <MudIcon Icon="@Icons.Material.Filled.WarningAmber" />
+                            <span>@_projectSummary.DelayedTasks</span>
+                            <small>Delayed</small>
+                        </div>
+                    </div>
+                    <div class="switch-current-timeline">
+                        <div>
+                            <small>Start Date</small>
+                            <strong>@(_projectSummary.StartDate?.ToString("dd-MM-yyyy") ?? "-")</strong>
+                        </div>
+
+                        <div class="switch-timeline-line"></div>
+
+                        <div>
+                            <small>End Date</small>
+                            <strong>@(_projectSummary.EndDate?.ToString("dd-MM-yyyy") ?? "-")</strong>
+                        </div>
+
+                        <div>
+                            <small>Days Left</small>
+                            <strong>@_projectSummary.DaysRemaining</strong>
+                        </div>
+                    </div>
+                    <div class="switch-current-footer">
+                        <MudIcon Icon="@Icons.Material.Filled.Security" Size="MudBlazor.Size.Small" />
+                        <span>
+                            Last switched:
+                            @(_projectSummary.LastSwitchedOn?.ToString("dd-MM-yyyy HH:mm") ?? "Not available")
+                        </span>
+                    </div>
+
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="8">
+                <MudPaper Elevation="0" Class="switch-project-list-card">
+
+                    <div class="switch-project-toolbar">
+                        <div>
+                            <MudText Typo="Typo.subtitle1" Class="switch-project-list-title">
+                                Available Projects
+                            </MudText>
+
+                            <MudText Typo="Typo.body2" Class="switch-project-list-subtitle">
+                                @_availableProjects.Count project option(s) available for your account.
+                            </MudText>
+                        </div>
+
+                        <MudTextField T="string"
+                                      Value="@_searchText"
+                                      ValueChanged="OnSearchChanged"
+                                      Placeholder="Search project..."
+                                      Variant="Variant.Outlined"
+                                      Immediate="true"
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      Clearable="true"
+                                      Class="switch-project-search" />
+                    </div>
+                    <div class="resource-themed-grid">
+
+                    <SfGrid TValue="SwitchableProjectModel"
+                            DataSource="@_filteredProjects"
+                            AllowPaging="true"
+                            AllowSorting="true"
+                            AllowResizing="true"
+                            EnableHover="true"
+                            GridLines="GridLine.Both"
+                            Height="40rem"
+                            Width="100%"
+                            >
+
+                        <GridPageSettings PageSize="8"></GridPageSettings>
+
+                        <GridColumns>
+
+                            <GridColumn HeaderText="Project"
+                                        Width="260"
+                                        TextAlign="TextAlign.Left">
+                                <Template>
+                                    @{
+                                        var project = context as SwitchableProjectModel;
+                                    }
+
+                                    @if (project is not null)
+                                    {
+                                        <div class="switch-project-name-cell">
+                                            <MudAvatar Icon="@(project.IsAllProjects? Icons.Material.Filled.AllInclusive : Icons.Material.Filled.Folder)"
+                                                           Size="MudBlazor.Size.Small"
+                                                       Class="@(project.IsAllProjects ? "project-row-avatar-all" : "project-row-avatar")" />
+
+                                            <div>
+                                                <div class="switch-project-row-name">
+                                                    @project.ProjectName
+                                                </div>
+
+                                                <div class="switch-project-row-code">
+                                                    @(project.IsAllProjects ? "All projects combined" : $"Project ID: {project.ProjectId}")
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn HeaderText="Scope"
+                                        Width="150"
+                                        TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var project = context as SwitchableProjectModel;
+                                    }
+
+                                    @if (project is not null)
+                                    {
+                                        <MudChip T="string"
+                                                     Size="MudBlazor.Size.Small"
+                                                 Class="@(project.IsAllProjects ? "scope-chip-all" : "scope-chip-project")">
+                                            @(project.IsAllProjects ? "Global" : "Project")
+                                        </MudChip>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                            <GridColumn HeaderText="Status"
+                                        Width="150"
+                                        TextAlign="TextAlign.Center">
+                                <Template>
+                                    @{
+                                        var project = context as SwitchableProjectModel;
+                                        var isActive = IsCurrentProject(project);
+                                    }
+
+                                    @if (project is not null && isActive)
+                                    {
+                                        <MudChip T="string"
+                                                     Size="MudBlazor.Size.Small"
+                                                 Class="active-context-chip">
+                                            Active
+                                        </MudChip>
+                                    }
+                                    else
+                                    {
+                                        <MudChip T="string"
+                                                     Size="MudBlazor.Size.Small"
+                                                 Class="inactive-context-chip">
+                                            Available
+                                        </MudChip>
+                                    }
+                                </Template>
+                            </GridColumn>
+
+                                <GridColumn HeaderText="Action"
+                                            Width="90"
+                                            TextAlign="TextAlign.Center"
+                                            AllowSorting="false">
+                                    <Template>
+                                        @{
+                                            var project = context as SwitchableProjectModel;
+                                            var isActive = IsCurrentProject(project);
+                                        }
+
+                                        @if (project is not null)
+                                        {
+                                            <div class="switch-project-action-cell">
+                                                @if (isActive)
+                                                {
+                                                    <MudTooltip Text="Current active project">
+                                                        <div class="switch-project-selected-circle">
+                                                            <MudIcon Icon="@Icons.Material.Filled.Check"
+                                                                     Size="MudBlazor.Size.Small" />
+                                                        </div>
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    <MudTooltip Text="Switch to this project">
+                                                        <MudIconButton Icon="@Icons.Material.Filled.SwapHoriz"
+                                                                       Size="MudBlazor.Size.Small"
+                                                                       Disabled="@_isSwitching"
+                                                                       OnClick="@(() => SwitchProjectAsync(project))"
+                                                                       Class="switch-project-icon-button" />
+                                                    </MudTooltip>
+                                                }
+                                            </div>
+                                        }
+                                    </Template>
+                                </GridColumn>
+                        </GridColumns>
+                    </SfGrid>
+                    </div>
+
+                </MudPaper>
+            </MudItem>
+
+        </MudGrid>
+    }
+
+</div>
+
+<style>
+    .switch-project-page {
+        /* padding: 18px; */
+    }
+
+    .content {
+        flex: 1;
+        overflow: hidden;
+        padding: 0;
+        background: #f7f8fa;
+        margin-top: 0.8rem;
+    }
+
+    .switch-project-icon-button {
+        width: 34px !important;
+        height: 34px !important;
+        min-width: 34px !important;
+        border-radius: 50% !important;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff) !important;
+        color: var(--sh-table-bg-color) !important;
+    }
+
+        .switch-project-icon-button:hover {
+            background: var(--sh-table-bg-color) !important;
+            color: var(--sh-fore-color) !important;
+        }
+
+    .switch-project-selected-circle {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: #16a34a;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .switch-project-refresh-btn {
+        background: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+        font-weight: 900 !important;
+        border-radius: 12px !important;
+        height: 42px;
+        box-shadow: 0 10px 22px color-mix(in srgb, var(--sh-table-bg-color) 25%, transparent);
+    }
+
+    .switch-project-list-card,
+    .switch-project-loading-card,
+    .switch-project-empty-card {
+        border-radius: 14px;
+        border: 1px solid #e5e7eb;
+        background: #ffffff;
+    }
+
+    .switch-project-list-card {
+        height: 45rem;
+        padding: 18px;
+    }
+
+    .switch-project-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 16px;
+    }
+
+    .switch-project-list-title {
+        font-weight: 900 !important;
+        color: #111827;
+    }
+
+    .switch-project-list-subtitle {
+        color: #64748b;
+        font-weight: 600;
+        margin-top: 3px;
+    }
+
+    .switch-project-search {
+        width: 320px;
+    }
+
+    .switch-project-grid .e-gridheader {
+        background: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+    }
+
+    .switch-project-grid .e-headercell {
+        background: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+        font-weight: 900 !important;
+    }
+
+    .switch-project-name-cell {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .project-row-avatar {
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff) !important;
+        color: var(--sh-table-bg-color) !important;
+    }
+
+    .project-row-avatar-all {
+        background: #dcfce7 !important;
+        color: #16a34a !important;
+    }
+
+    .switch-project-row-name {
+        font-weight: 900;
+        color: #111827;
+    }
+
+    .switch-project-row-code {
+        font-size: 12px;
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    .scope-chip-all {
+        background: #dcfce7 !important;
+        color: #15803d !important;
+        font-weight: 900 !important;
+    }
+
+    .scope-chip-project {
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff) !important;
+        color: var(--sh-table-bg-color) !important;
+        font-weight: 900 !important;
+    }
+
+    .active-context-chip {
+        background: #dcfce7 !important;
+        color: #16a34a !important;
+        font-weight: 900 !important;
+    }
+
+    .inactive-context-chip {
+        background: #f1f5f9 !important;
+        color: #475569 !important;
+        font-weight: 900 !important;
+    }
+
+    .switch-project-action-cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .switch-project-loading-card,
+    .switch-project-empty-card {
+        min-height: 360px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .switch-project-empty-icon {
+        background: #fee2e2 !important;
+        color: #dc2626 !important;
+    }
+
+    .switch-project-empty-title {
+        margin-top: 16px;
+        font-weight: 900 !important;
+        color: #111827;
+    }
+
+    .switch-project-empty-text {
+        margin-top: 6px;
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        text-align: left !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 700 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0px 8px !important;
+        height: 50px !important;
+        min-height: 50px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-gridpager {
+        border-top: 1px solid #e5e7eb !important;
+        padding: 6px 10px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-pager {
+        padding: 0 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+
+    .mud-input > input.mud-input-root-outlined,
+    div.mud-input-slot.mud-input-root-outlined {
+        padding: 8px 3px;
+    }
+
+    .switch-project-command-header {
+        min-height: 118px;
+        border-radius: 9px;
+        padding: 10px 24px;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border: 1px solid color-mix(in srgb, var(--sh-table-bg-color) 18%, #e5e7eb);
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.08);
+        overflow: hidden;
+        position: relative;
+    }
+
+        .switch-project-command-header::after {
+            content: "";
+            position: absolute;
+            right: -80px;
+            top: -90px;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: color-mix(in srgb, var(--sh-table-bg-color) 12%, transparent);
+        }
+
+    .switch-project-command-left {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        position: relative;
+        z-index: 1;
+    }
+
+    .switch-project-command-icon-shell {
+        width: 68px;
+        height: 68px;
+        border-radius: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+        box-shadow: 0 14px 28px color-mix(in srgb, var(--sh-table-bg-color) 28%, transparent);
+    }
+
+    .switch-project-command-icon {
+        font-size: 34px !important;
+    }
+
+    .switch-project-command-title {
+        font-weight: 950 !important;
+        color: #0f172a;
+        letter-spacing: -0.5px;
+    }
+
+    .switch-project-command-subtitle {
+        margin-top: 4px;
+        color: #64748b;
+        font-weight: 700;
+    }
+
+    .switch-project-command-pills {
+        margin-top: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .switch-project-command-pill {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 9%, #ffffff);
+        color: var(--sh-table-bg-color);
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .switch-project-command-right {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        position: relative;
+        z-index: 1;
+    }
+
+    .switch-project-command-status {
+        min-width: 210px;
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.78);
+        border: 1px solid color-mix(in srgb, var(--sh-table-bg-color) 12%, #e5e7eb);
+    }
+
+    .switch-project-command-status-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 900;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .switch-project-command-status-value {
+        display: block;
+        margin-top: 3px;
+        max-width: 220px;
+        font-size: 13px;
+        font-weight: 950;
+        color: #0f172a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .switch-project-current-card-pro {
+        height: 45rem;
+        padding: 22px;
+        border-radius: 18px;
+        border: 1px solid color-mix(in srgb, var(--sh-table-bg-color) 14%, #e5e7eb);
+        background: radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--sh-table-bg-color) 10%, transparent), transparent 28%), linear-gradient(180deg, #ffffff 0%, #fbfbff 100%);
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        overflow: auto;
+        position: relative;
+    }
+
+    .switch-current-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+    }
+
+    .switch-current-eyebrow {
+        color: var(--sh-table-bg-color);
+        font-weight: 950 !important;
+        letter-spacing: 0.7px;
+    }
+
+    .switch-current-heading {
+        color: #0f172a;
+        font-weight: 950 !important;
+        margin-top: -3px;
+    }
+
+    .switch-current-badge-all,
+    .switch-current-badge-project {
+        min-height: 30px;
+        padding: 0 11px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 950;
+        white-space: nowrap;
+    }
+
+    .switch-current-badge-all {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .switch-current-badge-project {
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff);
+        color: var(--sh-table-bg-color);
+    }
+
+    .switch-current-hero {
+        text-align: center;
+        padding: 44px 10px 30px 10px;
+    }
+
+    .switch-current-orbit {
+        width: 122px;
+        height: 122px;
+        margin: 0 auto 22px auto;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: conic-gradient( from 180deg, color-mix(in srgb, var(--sh-table-bg-color) 22%, #ffffff), #ffffff, color-mix(in srgb, var(--sh-table-bg-color) 36%, #ffffff), #ffffff );
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff);
+    }
+
+    .switch-current-orbit-inner {
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 14px 28px color-mix(in srgb, var(--sh-table-bg-color) 25%, transparent);
+    }
+
+    .switch-current-main-icon {
+        font-size: 38px !important;
+    }
+
+    .switch-current-project-name {
+        font-weight: 700 !important;
+        color: #0f172a;
+        letter-spacing: -0.35px;
+    }
+
+    .switch-current-project-code {
+        color: #64748b;
+        font-weight: 800;
+        margin-top: 5px;
+    }
+
+    .switch-current-impact-panel {
+        margin-top: 18px;
+        padding: 16px;
+        border-radius: 16px;
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+    }
+
+    .switch-current-impact-title {
+        font-weight: 950 !important;
+        color: #0f172a;
+        margin-bottom: 12px;
+    }
+
+    .switch-current-impact-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .switch-current-impact-item {
+        min-height: 38px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 900;
+        border: 1px solid #edf2f7;
+    }
+
+        .switch-current-impact-item .mud-icon-root {
+            color: var(--sh-table-bg-color);
+            font-size: 19px;
+        }
+
+    .switch-current-footer {
+        margin-top: 18px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 8%, #ffffff);
+        color: #475569;
+        font-size: 12px;
+        font-weight: 800;
+    }
+
+        .switch-current-footer .mud-icon-root {
+            color: var(--sh-table-bg-color);
+        }
+    .switch-current-hero-pro {
+        text-align: center;
+        padding: 28px 10px 20px 10px;
+    }
+
+    .switch-progress-ring {
+        width: 138px;
+        height: 138px;
+        margin: 0 auto 18px auto;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .switch-progress-ring-control {
+        width: 138px !important;
+        height: 138px !important;
+        color: var(--sh-table-bg-color) !important;
+    }
+
+    .switch-progress-center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .switch-progress-center span {
+            font-size: 26px;
+            font-weight: 950;
+            color: #0f172a;
+        }
+
+        .switch-progress-center small {
+            margin-top: -2px;
+            font-size: 11px;
+            font-weight: 900;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+    .switch-health-badge {
+        margin: 12px auto 0 auto;
+        min-height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 950;
+    }
+
+        .switch-health-badge.ontrack {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .switch-health-badge.completed {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .switch-health-badge.risk {
+            background: #fff7ed;
+            color: #ea580c;
+        }
+
+        .switch-health-badge.delayed {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+    .switch-current-metrics {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .switch-metric-card {
+        min-height: 76px;
+        border-radius: 16px;
+        padding: 10px;
+        background: #ffffff;
+        border: 1px solid #edf2f7;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+    }
+
+        .switch-metric-card .mud-icon-root {
+            color: var(--sh-table-bg-color);
+            font-size: 21px;
+            margin-bottom: 4px;
+        }
+
+        .switch-metric-card span {
+            font-size: 20px;
+            font-weight: 950;
+            color: #0f172a;
+            line-height: 1;
+        }
+
+        .switch-metric-card small {
+            margin-top: 5px;
+            font-size: 11px;
+            font-weight: 900;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+    .switch-current-finance {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+        .switch-current-finance div {
+            border-radius: 16px;
+            padding: 12px;
+            background: color-mix(in srgb, var(--sh-table-bg-color) 7%, #ffffff);
+            border: 1px solid color-mix(in srgb, var(--sh-table-bg-color) 12%, #e5e7eb);
+        }
+
+        .switch-current-finance small,
+        .switch-current-timeline small {
+            display: block;
+            font-size: 10px;
+            font-weight: 900;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+
+        .switch-current-finance strong,
+        .switch-current-timeline strong {
+            display: block;
+            margin-top: 4px;
+            font-size: 13px;
+            font-weight: 950;
+            color: #0f172a;
+        }
+
+    .switch-current-timeline {
+        margin-top: 14px;
+        border-radius: 16px;
+        padding: 12px;
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+        display: grid;
+        grid-template-columns: 1fr 34px 1fr 0.8fr;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .switch-timeline-line {
+        height: 3px;
+        border-radius: 999px;
+        background: var(--sh-table-bg-color);
+    }
+
+    .switch-current-split-body {
+        margin-top: 22px;
+        display: grid;
+        grid-template-columns: 0.95fr 1.05fr;
+        gap: 18px;
+        align-items: center;
+    }
+
+    .switch-current-summary-panel {
+        text-align: center;
+        min-width: 0;
+    }
+
+    .switch-current-chart-panel {
+        min-width: 0;
+        padding: 14px;
+        border-radius: 18px;
+        background: #ffffff;
+        border: 1px solid #edf2f7;
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.04);
+    }
+
+    .switch-chart-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 4px;
+    }
+
+    .switch-chart-title {
+        font-size: 13px;
+        font-weight: 950;
+        color: #0f172a;
+    }
+
+    .switch-chart-subtitle {
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #64748b;
+    }
+
+    .switch-chart-header-icon {
+        color: var(--sh-table-bg-color);
+    }
+
+    .switch-project-current-card-pro {
+        height: 45rem;
+        padding: 22px;
+        border-radius: 18px;
+        border: 1px solid color-mix(in srgb, var(--sh-table-bg-color) 14%, #e5e7eb);
+        background: radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--sh-table-bg-color) 10%, transparent), transparent 28%), linear-gradient(180deg, #ffffff 0%, #fbfbff 100%);
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+        overflow: auto;
+        position: relative;
+    }
+
+    @@media (max-width: 1200px) {
+        .switch-current-split-body {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (max-width: 960px) {
+        .switch-project-command-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .switch-project-command-right {
+            width: 100%;
+            justify-content: space-between;
+        }
+
+        .switch-project-command-status {
+            min-width: 0;
+            flex: 1;
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw],
+        article[b-f64xr4cdcw] {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+    }
+</style>

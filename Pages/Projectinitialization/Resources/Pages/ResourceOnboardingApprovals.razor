@@ -1,0 +1,474 @@
+﻿@page "/resource/onboarding-approvals"
+
+@using MudBlazor
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Notifications
+@using SmartHouse.Pages.Projectinitialization.Resources.Dtos
+@using SmartHouse.Pages.Projectinitialization.Resources.Pages
+
+@inherits ResourceOnboardingApprovalsBase
+
+<PageTitle>Resource Onboarding Approvals</PageTitle>
+
+<div class="resource-approval-page">
+    <SfToast @ref="_toast" Timeout="4500" ShowCloseButton="true">
+        <ToastPosition X="Right" Y="Top"></ToastPosition>
+    </SfToast>
+
+    <div class="resource-approval-shell">
+        <MudTabs Elevation="0"
+                 Rounded="false"
+                 Border="false"
+                 Class="resource-allocation-tabs"
+                 ActivePanelIndex="@_selectedTab">
+
+            <MudTabPanel Icon="@Icons.Material.Filled.Groups">
+                <TabContent>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" />
+                        <MudText Typo="Typo.body1">Onboardings</MudText>
+                    </MudStack>
+                </TabContent>
+
+                <ChildContent>
+                    @if (_isLoading)
+                    {
+                        <div class="resource-approval-loader">
+                            <div class="e-spinner-pane e-spin-show">
+                                <div class="e-spinner-inner"></div>
+                            </div>
+                            <span>Loading onboardings...</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="resource-approval-content">
+                            <div class="resource-approval-filter-row">
+                                <div class="resource-date-filter-wrap">
+                                    <SfDateRangePicker TValue="DateTime ?"
+                                                       Format="dd/MM/yyyy"
+                                                       Placeholder="Select date range"
+                                                       CssClass="resource-date-filter">
+                                        <DateRangePickerEvents TValue="DateTime ?"
+                                                               ValueChange="DateRangeChanged" />
+                                    </SfDateRangePicker>
+                                </div>
+
+                                <div class="resource-search-filter-wrap">
+                                    <SfTextBox Value="@_searchText"
+                                               Placeholder="Search resource..."
+                                               CssClass="resource-search-box"
+                                               Input="OnSearchInputAsync">
+                                    </SfTextBox>
+                                </div>
+
+                                <div class="resource-approval-toolbar">
+                                    <SfButton CssClass="resource-env-button"
+                                              IconCss="fa-solid fa-rotate-right"
+                                              Disabled="@_isLoading"
+                                              OnClick="LoadApprovalPageAsync">
+                                        Refresh
+                                    </SfButton>
+                                </div>
+                            </div>
+
+                            <div class="resource-themed-grid resource-approval-grid">
+                                <SfGrid TValue="ResourceOnboardingApprovalListItem"
+                                        DataSource="@_filteredOnboardingItems"
+                                        AllowPaging="true"
+                                        AllowSorting="true"
+                                        AllowTextWrap="true"
+                                        GridLines="GridLine.Both"
+                                        Height="600px"
+                                        Width="100%">
+                                    <GridPageSettings PageSize="10"
+                                                      PageSizes="@(new int[] { 10, 20, 50 })" />
+
+                                    <GridColumns>
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.ResourceId)"
+                                                    HeaderText="Resource ID"
+                                                    Width="130" />
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.DisplayName)"
+                                                    HeaderText="Resource Name"
+                                                    Width="240" />
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.Status)"
+                                                    HeaderText="Status"
+                                                    Width="150">
+                                            <Template Context="context">
+                                                @{
+                                                    var row = (ResourceOnboardingApprovalListItem)context;
+                                                }
+
+                                                <button type="button"
+                                                        class="resource-status-pill resource-status-button">
+                                                    @DisplayValue(row.Status)
+                                                </button>
+                                            </Template>
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.RequestDate)"
+                                                    HeaderText="Request Date"
+                                                    Width="190">
+                                            <Template Context="context">
+                                                @{
+                                                    var row = (ResourceOnboardingApprovalListItem)context;
+                                                }
+
+                                                @FormatDate(row.RequestDate)
+                                            </Template>
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.WorkflowCode)"
+                                                    HeaderText="Workflow"
+                                                    Width="160" />
+
+                                        <GridColumn HeaderText="Action"
+                                                    Width="120"
+                                                    TextAlign="TextAlign.Center">
+                                            <Template Context="context">
+                                                @{
+                                                    var row = (ResourceOnboardingApprovalListItem)context;
+                                                }
+
+                                                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small"
+                                                         Dense="true"
+                                                         AnchorOrigin="Origin.BottomRight"
+                                                         TransformOrigin="Origin.TopRight">
+
+                                                    <MudMenuItem Icon="@Icons.Material.Filled.Visibility" IconColor="Color.Info"
+                                                                 OnClick="@(() => OpenReviewDialogAsync(row, false))">
+                                                        View Request
+                                                    </MudMenuItem>
+
+                                                    <MudMenuItem Icon="@Icons.Material.Filled.AccountTree" IconColor="Color.Success"
+                                                                 OnClick="@(() => OpenWorkflowTrailDialogAsync(row))">
+                                                        View Workflow
+                                                    </MudMenuItem>
+
+                                                </MudMenu>
+                                            </Template>
+                                        </GridColumn>
+                                    </GridColumns>
+
+                                    <GridTemplates>
+                                        <EmptyRecordTemplate>
+                                            <div class="resource-approval-empty">
+                                                <i class="fa-solid fa-circle-info"></i>
+                                                <span>No onboarding records found.</span>
+                                            </div>
+                                        </EmptyRecordTemplate>
+                                    </GridTemplates>
+                                </SfGrid>
+                            </div>
+                        </div>
+                    }
+                </ChildContent>
+            </MudTabPanel>
+
+            <MudTabPanel Icon="@Icons.Material.Filled.PendingActions">
+                <TabContent>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Filled.PendingActions" Size="Size.Small" />
+                        <MudText Typo="Typo.body1">Pending</MudText>
+
+                        <MudBadge Content="@_filteredPendingItems.Count"
+                                  Color="Color.Error"
+                                  Bordered="true" />
+                    </MudStack>
+                </TabContent>
+                <ChildContent>
+                    @if (_isLoading)
+                    {
+                        <div class="resource-approval-loader">
+                            <div class="e-spinner-pane e-spin-show">
+                                <div class="e-spinner-inner"></div>
+                            </div>
+                            <span>Loading pending onboarding approvals...</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="resource-approval-content">
+                            <div class="resource-approval-filter-row">
+                                <div class="resource-date-filter-wrap">
+                                    <SfDateRangePicker TValue="DateTime ?"
+                                                       Format="dd/MM/yyyy"
+                                                       Placeholder="Select date range"
+                                                       CssClass="resource-date-filter">
+                                        <DateRangePickerEvents TValue="DateTime ?"
+                                                               ValueChange="DateRangeChanged" />
+                                    </SfDateRangePicker>
+                                </div>
+
+                                <div class="resource-search-filter-wrap">
+                                    <SfTextBox Value="@_searchText"
+                                               Placeholder="Search resource..."
+                                               CssClass="resource-search-box"
+                                               Input="OnSearchInputAsync">
+                                    </SfTextBox>
+                                </div>
+
+                                <div class="resource-approval-toolbar">
+                                    <SfButton CssClass="resource-env-button"
+                                              IconCss="fa-solid fa-rotate-right"
+                                              Disabled="@_isLoading"
+                                              OnClick="LoadApprovalPageAsync">
+                                        Refresh
+                                    </SfButton>
+                                </div>
+                            </div>
+
+                            <div class="resource-themed-grid resource-approval-grid">
+                                <SfGrid TValue="ResourceOnboardingApprovalListItem"
+                                        DataSource="@_filteredPendingItems"
+                                        AllowPaging="true"
+                                        AllowSorting="true"
+                                        AllowTextWrap="true"
+                                        GridLines="GridLine.Both"
+                                        Height="600px"
+                                        Width="100%">
+                                    <GridPageSettings PageSize="10"
+                                                      PageSizes="@(new int[] { 10, 20, 50 })" />
+
+                                    <GridColumns>
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.ResourceId)"
+                                                    HeaderText="Resource ID"
+                                                    Width="130" />
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.DisplayName)"
+                                                    HeaderText="Resource Name"
+                                                    Width="240" />
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.Status)"
+                                                    HeaderText="Status"
+                                                    Width="150">
+                                            <Template Context="context">
+                                                @{
+                                                    var row = (ResourceOnboardingApprovalListItem)context;
+                                                }
+
+                                                <button type="button"
+                                                        class="resource-status-pill resource-status-button">
+                                                    @DisplayValue(row.Status)
+                                                </button>
+                                            </Template>
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.RequestDate)"
+                                                    HeaderText="Request Date"
+                                                    Width="190">
+                                            <Template Context="context">
+                                                @{
+                                                    var row = (ResourceOnboardingApprovalListItem)context;
+                                                }
+
+                                                @FormatDate(row.RequestDate)
+                                            </Template>
+                                        </GridColumn>
+
+                                        <GridColumn Field="@nameof(ResourceOnboardingApprovalListItem.WorkflowCode)"
+                                                    HeaderText="Workflow"
+                                                    Width="160" />
+
+                                        <GridColumn HeaderText="Action"
+                                                    Width="150"
+                                                    TextAlign="TextAlign.Center">
+                                            <Template Context="context">
+                                                @{
+                                                    var row = (ResourceOnboardingApprovalListItem)context;
+                                                }
+
+                                                <SfButton CssClass="resource-review-button"
+                                                          IconCss="fa-solid fa-eye"
+                                                          OnClick="@(() => OpenReviewDialogAsync(row, true))">
+                                                    Review
+                                                </SfButton>
+                                            </Template>
+                                        </GridColumn>
+                                    </GridColumns>
+
+                                    <GridTemplates>
+                                        <EmptyRecordTemplate>
+                                            <div class="resource-approval-empty">
+                                                <i class="fa-solid fa-circle-check"></i>
+                                                <span>No pending resource onboarding approvals found.</span>
+                                            </div>
+                                        </EmptyRecordTemplate>
+                                    </GridTemplates>
+                                </SfGrid>
+                            </div>
+                        </div>
+                    }
+                </ChildContent>
+            </MudTabPanel>
+
+        </MudTabs>
+    </div>
+</div>
+<style>
+    .resource-approval-page {
+        background: #f5f7fb;
+    }
+
+    .mud-typography-body1 {
+        font-size: 14px !important;
+        font-weight: 600 !important;
+    }
+
+    .resource-approval-shell {
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 14px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+        margin-top: 1rem;
+        padding-top: 3px !important ;
+    }
+
+    .resource-approval-content {
+        border: 1px solid #eef2f7;
+        border-radius: 8px;
+        padding: 10px;
+        background: #ffffff;
+        padding-top: 1rem;
+    }
+
+    .resource-approval-filter-row {
+        display: grid;
+        grid-template-columns: 330px 300px 1fr;
+        gap: 14px;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+
+    .resource-date-filter,
+    .resource-search-box {
+        width: 100%;
+    }
+
+    .resource-approval-toolbar {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    .resource-env-button {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        border-color: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        height: 36px;
+        min-width: 112px;
+        border-radius: 6px !important;
+    }
+
+    .resource-review-button {
+        background: #ffffff !important;
+        color: #0d6efd !important;
+        border: 1px solid #0d6efd !important;
+        font-weight: 800 !important;
+        height: 30px;
+        border-radius: 5px !important;
+    }
+
+    .resource-review-button:hover {
+        background: #eaf3ff !important;
+    }
+
+    .resource-status-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 82px;
+        padding: 4px 10px;
+        border-radius: 10px;
+        background: #fff7ed;
+        color: green;
+        font-size: 12px;
+        font-weight: 900;
+    }
+
+    .resource-status-button {
+        border: none;
+        cursor: pointer;
+    }
+
+    .resource-status-button:hover {
+        filter: brightness(0.96);
+    }
+
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 900 !important;
+        height: 34px !important;
+        padding: 5px 8px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 900 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        color: #111827 !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        padding: 7px 8px !important;
+    }
+
+    .resource-approval-empty {
+        min-height: 120px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: center;
+        color: #64748b;
+        font-weight: 900;
+    }
+
+    .resource-approval-empty i {
+        color: #10b981;
+        font-size: 18px;
+    }
+
+    .resource-approval-loader {
+        height: 500px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: center;
+        color: #334155;
+        font-weight: 800;
+    }
+
+    .e-daterangepicker.e-popup {
+        border: 1px solid #dee2e6;
+        border-radius: 0;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, .175);
+        max-height: 500px;
+        max-width: 500px;
+        left: 312px !important;
+    }
+
+    @@media (max-width: 900px) {
+        .resource-approval-filter-row {
+            grid-template-columns: 1fr;
+        }
+
+        .resource-approval-toolbar {
+            justify-content: flex-start;
+        }
+    }
+
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 1rem !important;
+            padding-right: 0.6rem !important;
+        }
+    }
+</style>

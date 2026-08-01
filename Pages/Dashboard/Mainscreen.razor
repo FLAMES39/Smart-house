@@ -1,635 +1,650 @@
 ﻿@page "/Mainscreen"
-@using Syncfusion.Blazor
-@using Syncfusion.Blazor.Layouts
+
+@using SmartHouse.Modules.Dashboard.Dtos
+@using SmartHouse.Modules.Security.Common.Services
 @using Syncfusion.Blazor.Buttons
 @using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.DropDowns
 @using Syncfusion.Blazor.Grids
-@using SmartHouse.Pages.Users
-@inject NavigationManager NavigationManager
+@using Syncfusion.Blazor.Notifications
+@using SmartHouse.Modules.Security.Authorization.Rights.Models
+@using SmartHouse.Modules.Security.Authorization.Rights.Services
+@inherits MainScreenBase
+@inject IEnvironmentBrandingService Branding
 
-<div class="control-section">
-    <SfDashboardLayout @ref="dashboardObject" Columns="8" CellSpacing="@Spacing" CellAspectRatio="@Ratio">
-        <DashboardLayoutPanels>
-            <DashboardLayoutPanel Column="0" Row="0" SizeX="2" SizeY="1">
-                <ContentTemplate>
-                    <div class="root-container">
-                        <div class="item-container income">
-                            <p>$200,000,000.00</p>
-                            <div class="auto-left">
-                                <span class="income-icon e-icon"></span>
-                            </div>
-                        </div>
-                        <div class="bottom-container">
-							<p>Project Budget</p>
+<PageTitle>Dashboard</PageTitle>
+
+<div class="project-dashboard-page">
+    <style>
+        @((MarkupString)Branding.GetCssVariables())
+    </style>
+
+    <SfToast @ref="_toast" Timeout="4500" ShowCloseButton="true">
+        <ToastPosition X="Right" Y="Top"></ToastPosition>
+    </SfToast>
+
+    <div class="project-dashboard-header">
+        <div> 
+            <h2>Project Dashboard</h2>
+            <span>Project performance, tasks, resources, costs, and workflow visibility.</span>
+        </div>
+
+        <div class="project-dashboard-filters">
+            @if (_canViewFullDashboard)
+            {
+            <SfDropDownList TValue="string"
+                            TItem="DashboardProjectOption"
+                            DataSource="@_projectOptions"
+                            Placeholder="Select Project"
+                            Value="@_selectedProjectCode"
+                            CssClass="dashboard-project-dropdown">
+                <DropDownListFieldSettings Text="DisplayText" Value="ProjectCode" />
+                <DropDownListEvents TValue="string"
+                                    TItem="DashboardProjectOption"
+                                    ValueChange="OnProjectChangedAsync" />
+            </SfDropDownList>
+            }
+            <SfButton CssClass="dashboard-refresh-button"
+                      IconCss="fa-solid fa-rotate-right"
+                      Disabled="@_isLoading"
+                      OnClick="RefreshAsync">
+                Refresh
+            </SfButton>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="project-dashboard-loader">
+            <div class="dashboard-loader-ring"></div>
+            <span>Loading dashboard data...</span>
+        </div>
+    }
+    else if (_dashboard is null)
+    {
+        <div class="project-dashboard-empty">
+            <i class="fa-solid fa-circle-info"></i>
+            <strong>Dashboard data could not be loaded.</strong>
+        </div>
+    }
+    else
+    {
+        <div class="dashboard-kpi-grid">
+            @foreach (var item in _dashboard.Kpis)
+            {
+                @* <div class="dashboard-kpi-card @item.ThemeClass @(item.Title == "Project Budget" ? "dashboard-kpi-clickable" : "")"
+                     @onclick="@(item.Title == "Project Budget" ? OpenProjectBudgetDrilldownAsync : null)"> *@
+                    <div class="dashboard-kpi-card @item.ThemeClass @(_canViewFullDashboard && item.Title == "Project Budget" ? "dashboard-kpi-clickable" : "")"
+                         @onclick="@(_canViewFullDashboard && item.Title == "Project Budget" ? OpenProjectBudgetDrilldownAsync : null)">
+                    <div class="dashboard-kpi-icon">
+                        <i class="@item.IconCss"></i>
+                    </div>
+
+                    <div class="dashboard-kpi-content">
+                        <span>@item.Title</span>
+                        <strong>@item.Value</strong>
+
+                        <div class="dashboard-kpi-footer">
+                            <small>@item.SubText</small>
+                            <em>@item.TrendText</em>
                         </div>
                     </div>
-                </ContentTemplate>
-            </DashboardLayoutPanel>
-            <DashboardLayoutPanel Column="2" Row="0" SizeX="2" SizeY="1">
-                <ContentTemplate>
-                    <div class="root-container">
-                        <div class="item-container expense">
-                            <p>$188,000,000.00</p>
-                            <div class="auto-left">
-                                <span class="expense-icon e-icon"></span>
-                            </div>
-                        </div>
-                        <div class="bottom-container">
-                            <p>Project Estimated Cost</p>
-                        </div>
-                    </div>
-                </ContentTemplate>
-            </DashboardLayoutPanel>
-            <DashboardLayoutPanel Column="4" Row="0" SizeX="2" SizeY="1">
-                <ContentTemplate>
-                    <div class="root-container">
-                        <div class="item-container balance">
-							<p>$200,000,000.00</p>
-                            <div class="auto-left">
-                                <span class="balance-icon e-icon"></span>
-                            </div>
-                        </div>
-                        <div class="bottom-container">
-                            <p>Total Expenses</p>
-                        </div>
-                    </div>
-                </ContentTemplate>
-            </DashboardLayoutPanel>
-            <DashboardLayoutPanel Column="6" Row="0" SizeX="2" SizeY="1">
-                <ContentTemplate>
-                    <div class="root-container">
-                        <div class="item-container transaction">
-							<p>100.0%</p>
-                            <div class="auto-left">
-                                <span class="transaction-icon e-icon"></span>
-                            </div>
-                        </div>
-                        <div class="bottom-container">
-							<p>Work in Progress(WIP)</p>
-                        </div>
-                    </div>
-                </ContentTemplate>
-            </DashboardLayoutPanel>
-            <DashboardLayoutPanel Column="0" Row="1" SizeX="4" SizeY="3">
-				<HeaderTemplate>
-					<span class="title">Operating Cash vs Expenses (Year 2021)</span>
-				</HeaderTemplate>
-				<ContentTemplate>
-					<SfChart @ref="chart1" Theme="@theme" Width="@Width" Height="@Height">
-						<ChartArea>
-							<ChartAreaBorder Width="0"></ChartAreaBorder>
-						</ChartArea>
-						<ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
-							<ChartAxisMajorGridLines Width="0"></ChartAxisMajorGridLines>
-							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
-							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
-						</ChartPrimaryXAxis>
-						<ChartPrimaryYAxis LabelFormat="${value}" Minimum="15000000" Maximum="50000000">
-							<ChartAxisLineStyle Width="0"></ChartAxisLineStyle>
-							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
-							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
-							<ChartAxisTitleStyle Size="13px"></ChartAxisTitleStyle>
-						</ChartPrimaryYAxis>
-						<ChartTooltipSettings Enable="true" Shared="true" EnableMarker="false"></ChartTooltipSettings>
-						<ChartSeriesCollection>
-							<ChartSeries DataSource="@OperatingCashChartDataCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Operating Cash" Type="ChartSeriesType.SplineArea" Fill="@FillColor">
-								<ChartSeriesBorder Width="2.5" Color="@BorderColor"></ChartSeriesBorder>
-							</ChartSeries>
-							<ChartSeries DataSource="@ExpensesChartDataCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Expenses" Type="ChartSeriesType.SplineArea" Fill="@FillColor2">
-								<ChartSeriesBorder Width="2.5" Color="@BorderColor2"></ChartSeriesBorder>
-							</ChartSeries>
-						</ChartSeriesCollection>
-						<ChartLegendSettings EnableHighlight="true"></ChartLegendSettings>
-					</SfChart>
-				</ContentTemplate>
-            </DashboardLayoutPanel>
-            <DashboardLayoutPanel Column="4" Row="1" SizeX="4" SizeY="3">
-                <HeaderTemplate>
-                    <span class="title">Total Expenses</span>
-                </HeaderTemplate>
-                <ContentTemplate>
-                    <SfAccumulationChart Height="100%" Width="100%" EnableAnimation="false" EnableSmartLabels="true">
-                        <AccumulationChartSeriesCollection>
-                            <AccumulationChartSeries DataSource="@PieRenderingData" XName="Text" YName="Y" Radius="83%" StartAngle="0" EndAngle="360" InnerRadius="50%" Palettes="@palettes.ToArray()">
-                                <AccumulationDataLabelSettings Visible="true" Name="X" Position="AccumulationLabelPosition.Outside">
-                                    <AccumulationChartConnector Length="10%"></AccumulationChartConnector>
-                                    <AccumulationChartDataLabelFont Size="14px" FontFamily="Roboto"></AccumulationChartDataLabelFont>
-                                </AccumulationDataLabelSettings>
-                            </AccumulationChartSeries>
-                        </AccumulationChartSeriesCollection>
-                        <AccumulationChartTooltipSettings Enable="true"></AccumulationChartTooltipSettings>
-                        <AccumulationChartLegendSettings Visible="false"></AccumulationChartLegendSettings>
-                    </SfAccumulationChart>
-                </ContentTemplate>
-            </DashboardLayoutPanel>
-			<DashboardLayoutPanel Column="0" Row="4" SizeX="8" SizeY="3">
-				<HeaderTemplate>
-					<span class="title">Operating Cash vs Monthly Work (2021)</span>
-				</HeaderTemplate>
-				<ContentTemplate>
-					<SfChart @ref="chart2" Theme="@theme" Width="@Width" Height="@Height">
-						<ChartArea>
-							<ChartAreaBorder Width="0"></ChartAreaBorder>
-						</ChartArea>
-						<ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
-							<ChartAxisMajorGridLines Width="0"></ChartAxisMajorGridLines>
-							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
-							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
-						</ChartPrimaryXAxis>
-						<ChartPrimaryYAxis LabelFormat="{value}%" Minimum="0" Maximum="100">
-							<ChartAxisLineStyle Width="0"></ChartAxisLineStyle>
-							<ChartAxisMajorTickLines Width="0"></ChartAxisMajorTickLines>
-							<ChartAxisLabelStyle Size="11px"></ChartAxisLabelStyle>
-							<ChartAxisTitleStyle Size="13px"></ChartAxisTitleStyle>
-						</ChartPrimaryYAxis>
-						<ChartTooltipSettings Enable="true" Shared="true" EnableMarker="false"></ChartTooltipSettings>
-						<ChartSeriesCollection>
-							<ChartSeries DataSource="@OperatingCashChartPercCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Operating Cash" Type="ChartSeriesType.SplineArea" Fill="@FillColor">
-								<ChartSeriesBorder Width="2.5" Color="@BorderColor"></ChartSeriesBorder>
-							</ChartSeries>
-							<ChartSeries DataSource="@ExpensesChartPercCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Monthly Work" Type="ChartSeriesType.SplineArea" Fill="@FillColor2">
-								<ChartSeriesBorder Width="2.5" Color="@BorderColor2"></ChartSeriesBorder>                          
-							</ChartSeries>
-							<ChartSeries DataSource="@OperatingCashChartPercProgCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Operating Cash Progress" Type="ChartSeriesType.SplineArea" Fill="@FillColor3">
-								<ChartSeriesBorder Width="2.5" Color="@BorderColor3"></ChartSeriesBorder>
-							</ChartSeries>
-							<ChartSeries DataSource="@ExpensesChartPercProgCollection" XName="Period" Opacity="0" Width="2" PointColorMapping="PointColor" YName="Percentage" Name="Work In Progress (WIP)" Type="ChartSeriesType.SplineArea" Fill="@FillColor4">
-								<ChartSeriesBorder Width="2.5" Color="@BorderColor4"></ChartSeriesBorder>
-							</ChartSeries>
-						</ChartSeriesCollection>
-						<ChartLegendSettings EnableHighlight="true"></ChartLegendSettings>
-					</SfChart>
-				</ContentTemplate>  
-            </DashboardLayoutPanel>
-        </DashboardLayoutPanels>
-    </SfDashboardLayout>
+                </div>
+            }
+        </div>
+
+        <div class="dashboard-section-grid">
+
+            <DashboardPanel Title="Project Health" IconCss="fa-solid fa-heart-pulse">
+                <SfChart Height="190px" Width="100%">
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" />
+                    <ChartPrimaryYAxis LabelFormat="{value}" />
+                    <ChartTooltipSettings Enable="true" />
+
+                    <ChartSeriesCollection>
+                        <ChartSeries DataSource="@_dashboard.ProjectHealth" PointColorMapping="Color"
+                                     XName="Label"
+                                     YName="Value"
+                                     Type="ChartSeriesType.Column"
+                                     Name="Projects">
+                        </ChartSeries>
+                    </ChartSeriesCollection>
+
+                    <ChartLegendSettings Visible="false" />
+                </SfChart>
+            </DashboardPanel>
+
+            <DashboardPanel Title="Project Status" IconCss="fa-solid fa-diagram-project">
+                <SfChart Height="190px" Width="100%">
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" />
+                    <ChartPrimaryYAxis LabelFormat="{value}" />
+                    <ChartTooltipSettings Enable="true" />
+
+                    <ChartSeriesCollection>
+                        <ChartSeries DataSource="@_dashboard.ProjectStatus"
+                                     XName="Label" PointColorMapping="Color"
+                                     YName="Value"
+                                     Type="ChartSeriesType.Column"
+                                     Name="Projects">
+                        </ChartSeries>
+                    </ChartSeriesCollection>
+
+                    <ChartLegendSettings Visible="false" />
+                </SfChart>
+            </DashboardPanel>
+
+            <DashboardPanel Title="Task Status" IconCss="fa-solid fa-list-check">
+                <SfChart Height="190px" Width="100%">
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" />
+                    <ChartPrimaryYAxis LabelFormat="{value}" />
+                    <ChartTooltipSettings Enable="true" />
+
+                    <ChartSeriesCollection>
+                        <ChartSeries DataSource="@_dashboard.TaskStatus" PointColorMapping="Color"
+                                     XName="Label"
+                                     YName="Value"
+                                     Type="ChartSeriesType.Bar"
+                                     Name="Tasks">
+                        </ChartSeries>
+                    </ChartSeriesCollection>
+
+                    <ChartLegendSettings Visible="false" />
+                </SfChart>
+            </DashboardPanel>
+            <DashboardPanel Title="Resource Workload" IconCss="fa-solid fa-users-gear">
+                <div class="workload-card-subtitle">
+                    Based on task completion status
+                </div>
+
+                <SfChart Height="280px" Width="100%">
+
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" />
+
+                    <ChartPrimaryYAxis Minimum="0" />
+
+                    <ChartTooltipSettings Enable="true" />
+
+                    <ChartSeriesCollection>
+                        <ChartSeries DataSource="@_dashboard.ResourceWorkload"
+                                     XName="ResourceName"
+                                     YName="RemainingWeighted"
+                                     Type="ChartSeriesType.StackingBar"
+                                     Name="Remaining Workload"
+                                     Fill="#60a5fa">
+                            <ChartMarker>
+                                <ChartDataLabel Visible="true"
+                                                Position="Syncfusion.Blazor.Charts.LabelPosition.Middle">
+                                    <ChartDataLabelFont Color="#ffffff" FontWeight="bold" Size="12px" />
+                                </ChartDataLabel>
+                            </ChartMarker>
+                        </ChartSeries>
+                        <ChartSeries DataSource="@_dashboard.ResourceWorkload"
+                                     XName="ResourceName"
+                                     YName="CompletedWeighted"
+                                     Type="ChartSeriesType.StackingBar"
+                                     Name="Completed Workload"
+                                     Fill="#10B981" >
+                            <ChartMarker>
+                                <ChartDataLabel Visible="true"
+                                                Position="Syncfusion.Blazor.Charts.LabelPosition.Middle">
+                                    <ChartDataLabelFont Color="#ffffff" FontWeight="bold" Size="12px" />
+                                </ChartDataLabel>
+                            </ChartMarker>
+                        </ChartSeries>
+                    </ChartSeriesCollection>
+
+                    <ChartLegendSettings Visible="true" Position="LegendPosition.Bottom" />
+                </SfChart>
+            </DashboardPanel>
+            <DashboardPanel Title="Cost Summary" IconCss="fa-solid fa-coins">
+                <SfChart Height="240px" Width="100%">
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" />
+                    <ChartPrimaryYAxis LabelFormat="{value}" />
+                    <ChartTooltipSettings Enable="true" />
+
+                    <ChartSeriesCollection>
+                        <ChartSeries DataSource="@_dashboard.CostSummary" PointColorMapping="Color"
+                                     XName="Label"
+                                     YName="Value"
+                                     Type="ChartSeriesType.Bar"
+                                     Name="Amount">
+                        </ChartSeries>
+                    </ChartSeriesCollection>
+
+                    <ChartLegendSettings Visible="false" />
+                </SfChart>
+            </DashboardPanel>
+
+            <DashboardPanel Title="Cost Variance (Over / Under Budget)"
+                            IconCss="fa-solid fa-scale-balanced">
+                <SfChart Height="280px" Width="100%">
+
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category"
+                                       IsInversed="true" />
+
+                    <ChartPrimaryYAxis LabelFormat="{value}%"
+                                       EdgeLabelPlacement="EdgeLabelPlacement.Shift" />
+
+                    <ChartTooltipSettings Enable="true"
+                                          Format="${point.x}: ${point.y}%" />
+
+                    <ChartSeriesCollection>
+                        <ChartSeries DataSource="@_dashboard.CostVariance"
+                                     XName="Label"
+                                     YName="Value"
+                                     Type="ChartSeriesType.Bar"
+                                     Name="Variance"
+                                     PointColorMapping="Color">
+                            <ChartMarker>
+                                <ChartDataLabel Visible="true"
+                                                Position="Syncfusion.Blazor.Charts.LabelPosition.Outer">
+                                    <ChartDataLabelFont FontWeight="bold" Size="11px" />
+                                </ChartDataLabel>
+                            </ChartMarker>
+                        </ChartSeries>
+                    </ChartSeriesCollection>
+
+                    <ChartLegendSettings Visible="false" />
+                </SfChart>
+            </DashboardPanel>
+        </div>
+    }
 </div>
-@code {
-	private bool isLayoutRender;
-	string Width = "100%";
-	string Height = "100%";
-	string BorderColor = "#00BCD7";
-	string BorderColor2 = "#CDDE1F";
-	string BorderColor3 = "#6AE586";
-	string BorderColor4 = "#DFA8EF";
-	string FillColor = "#00BCD7";
-	string FillColor2 = "#CDDE1F";
-	string FillColor3 = "#6AE586";
-	string FillColor4 = "#DFA8EF";
-	string Color;
-	string Radius = "75%";
-	string HeaderColor;
-	string TitleColor;
-	string CurrentUri;
-	string valueUrl = "url";
-	double cellAspectRatio;
-	int columns, pieColumn, splineRow, columnSizeX, columnSizeY,
-	pieSizeX, pieSizeY, splineSizeX, splineSizeY;
-	private Theme theme;
-	private static Timer timer;
-	SfChart chart1;
-	SfChart chart2;
-	SfDashboardLayout dashboardObject;
-	private Theme Theme { get; set; }
-	private double[] Spacing = new double[] { 15, 15 };
-	private double Ratio = 160 / 100;
-	private List<TransactionData> TransactData = new List<TransactionData> {
-	new TransactionData { Category = "Food", Amount = 6, PaymentMode = "Debit Card", IconCss = "food", IsExpense = true, IsIncome = false, TransactoinId = "#131614678", Description = "Palmetto Cheese, Mint julep" },
-	new TransactionData { Category = "Transportation", Amount = 7, PaymentMode = "Debit Card", IconCss = "travel", IsExpense = true, IsIncome = false, TransactoinId = "#131416876", Description = "Other vehicle expenses" },
-	new TransactionData { Category = "Housing", Amount = 20, PaymentMode = "Credit Card", IconCss = "housing", IsExpense = true, IsIncome = false, TransactoinId = "#1711148579", Description = "Laundry and cleaning supplies" },
-	new TransactionData { Category = "Extra Income", Amount = 110, PaymentMode = "Cash", IconCss = "extra-income", IsExpense = false, IsIncome = true, TransactoinId = "#1922419785", Description = "Income from Sale" },
-	new TransactionData { Category = "Food", Amount = 10, PaymentMode = "Credit Card", IconCss = "food", IsExpense = true, IsIncome = false, TransactoinId = "#2744145880", Description = "Muffuletta sandwich, Mint julep" }
-	};
-	private List<RenderingData> PieRenderingData = new List<RenderingData>
-	{
-	new RenderingData { X = "Rent Expenses", Text="15.76%", Y =  10800000 },
-	new RenderingData { X = "Other Household Expenses", Text="12.79%", Y =  16800000 },
-	new RenderingData { X = "Fees and Other Costs", Text="10.93%", Y =  8400000 },
-	new RenderingData { X = "Transport/Travel & Communication", Text="10.4%", Y =  7200000 },
-	new RenderingData { X = "Other Personal Expenses", Text="8.87%", Y =  7000000 },
-	new RenderingData { X = "Mileage", Text="8.49%", Y = 12600000 },
-	new RenderingData { X = "Materials", Text="7.59%", Y = 16800000 },
-	new RenderingData { X = "Labour", Text="6.52%", Y = 9600000 },
-	new RenderingData { X = "Salaries and Wages", Text="5.92%", Y = 7200000 },
-	new RenderingData { X = "Fines and Penalties", Text="5.92%", Y = 14400000 },
-	new RenderingData { X = "Repairs and Maintenace", Text="5.92%", Y = 16800000 },
-	new RenderingData { X = "Paintworks", Text="5.92%", Y = 9600000 },
-	new RenderingData { X = "Refurbishments", Text="5.92%", Y = 11900028 },
-	new RenderingData { X = "Accidents and Compensation", Text="5.92%", Y = 11999944 },
-	new RenderingData { X = "Insurance", Text="5.92%", Y =  9600000 },
-	new RenderingData { X = "Security", Text="5.92%", Y =   15300028 },
-	new RenderingData { X = "Licenses", Text="12.73%", Y =  14000000 }
-	};
 
-	public List<ChartData> OperatingCashChartDataCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 23500000 },
-		new ChartData { Period = "Feb", Percentage = 23500000 },
-		new ChartData { Period = "Mar", Percentage = 25399999 },
-		new ChartData { Period = "Apr", Percentage = 26299998 },
-		new ChartData { Period = "May", Percentage = 22999997 },
-		new ChartData { Period = "Jun", Percentage = 25199996 },
-		new ChartData { Period = "Jul", Percentage = 25399995 },
-		new ChartData { Period = "Aug", Percentage = 26599994 }
-	};
-	public List<ChartData> ExpensesChartDataCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 24000000 },
-		new ChartData { Period = "Feb", Percentage = 21600001 },
-		new ChartData { Period = "Mar", Percentage = 20700002 },
-		new ChartData { Period = "Apr", Percentage = 24000003 },
-		new ChartData { Period = "May", Percentage = 21800004 },
-		new ChartData { Period = "Jun", Percentage = 21600005 },
-		new ChartData { Period = "Jul", Percentage = 20400006 },
-		new ChartData { Period = "Aug", Percentage = 45899979 }
-	};
-
-	public List<ChartData> OperatingCashChartProgCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 23500000 },
-		new ChartData { Period = "Feb", Percentage = 46500000 },
-		new ChartData { Period = "Mar", Percentage = 71899999 },
-		new ChartData { Period = "Apr", Percentage = 98199997 },
-		new ChartData { Period = "May", Percentage = 121199994 },
-		new ChartData { Period = "Jun", Percentage = 146399990 },
-		new ChartData { Period = "Jul", Percentage = 171799985 },
-		new ChartData { Period = "Aug", Percentage = 198399979 }
-	};
-	public List<ChartData> ExpensesChartProgCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 24000000 },
-		new ChartData { Period = "Feb", Percentage = 45600001 },
-		new ChartData { Period = "Mar", Percentage = 66300003 },
-		new ChartData { Period = "Apr", Percentage = 90300006 },
-		new ChartData { Period = "May", Percentage = 112100010 },
-		new ChartData { Period = "Jun", Percentage = 133700015 },
-		new ChartData { Period = "Jul", Percentage = 154100021 },
-		new ChartData { Period = "Aug", Percentage = 200000000 }
-	};
-
-	public List<ChartData> OperatingCashChartPercCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 11.84 },
-		new ChartData { Period = "Feb", Percentage = 11.59 },
-		new ChartData { Period = "Mar", Percentage = 12.80 },
-		new ChartData { Period = "Apr", Percentage = 13.26 },
-		new ChartData { Period = "May", Percentage = 11.59 },
-		new ChartData { Period = "Jun", Percentage = 12.70 },
-		new ChartData { Period = "Jul", Percentage = 12.80 },
-		new ChartData { Period = "Aug", Percentage = 13.41 }
-	};
-	public List<ChartData> ExpensesChartPercCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 12.00 },
-		new ChartData { Period = "Feb", Percentage = 10.80 },
-		new ChartData { Period = "Mar", Percentage = 10.35 },
-		new ChartData { Period = "Apr", Percentage = 12.00 },
-		new ChartData { Period = "May", Percentage = 10.90 },
-		new ChartData { Period = "Jun", Percentage = 10.80 },
-		new ChartData { Period = "Jul", Percentage = 10.20 },
-		new ChartData { Period = "Aug", Percentage = 22.95 }
-	};
-	public List<ChartData> OperatingCashChartPercProgCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 11.84 },
-		new ChartData { Period = "Feb", Percentage = 23.44 },
-		new ChartData { Period = "Mar", Percentage = 36.24 },
-		new ChartData { Period = "Apr", Percentage = 49.50 },
-		new ChartData { Period = "May", Percentage = 61.09 },
-		new ChartData { Period = "Jun", Percentage = 73.79 },
-		new ChartData { Period = "Jul", Percentage = 86.59 },
-		new ChartData { Period = "Aug", Percentage = 100.00 }
-	};
-	public List<ChartData> ExpensesChartPercProgCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 12.00 },
-		new ChartData { Period = "Feb", Percentage = 22.80 },
-		new ChartData { Period = "Mar", Percentage = 33.20 },
-		new ChartData { Period = "Apr", Percentage = 45.20 },
-		new ChartData { Period = "May", Percentage = 56.10 },
-		new ChartData { Period = "Jun", Percentage = 66.90 },
-		new ChartData { Period = "Jul", Percentage = 77.10 },
-		new ChartData { Period = "Aug", Percentage = 100.00 }
-	};
-
-	public List<ChartData> ColumnChartDataCollection { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 11.84, TextMapping = "11.84" },
-		new ChartData { Period = "Feb", Percentage = 11.59, TextMapping = "11.59"},
-		new ChartData { Period = "Mar", Percentage = 12.80, TextMapping = "12.80" },
-		new ChartData { Period = "Apr", Percentage = 13.26, TextMapping = "13.26" },
-		new ChartData { Period = "May", Percentage = 11.59, TextMapping = "11.59" },
-		new ChartData { Period = "Jun", Percentage = 12.70, TextMapping = "12.70" },
-		new ChartData { Period = "Jul", Percentage = 12.80, TextMapping = "12.80"},
-		new ChartData { Period = "Aug", Percentage = 13.41, TextMapping = "13.41" },
-		new ChartData { Period = "Sep", Percentage = 0},
-		new ChartData { Period = "Nov", Percentage = 0 },
-		new ChartData { Period = "Dec", Percentage = 0},
-	};
-
-	public List<ChartData> ColumnChartData { get; set; } = new List<ChartData>
-	{
-		new ChartData { Period = "Jan", Percentage = 12.00, TextMapping = "12.00" },
-		new ChartData { Period = "Feb", Percentage = 10.80, TextMapping = "10.80"},
-		new ChartData { Period = "Mar", Percentage = 10.35, TextMapping = "10.35" },
-		new ChartData { Period = "Apr", Percentage = 12.00, TextMapping = "12.00" },
-		new ChartData { Period = "May", Percentage = 10.90, TextMapping = "10.90" },
-		new ChartData { Period = "Jun", Percentage = 10.80, TextMapping = "10.80" },
-		new ChartData { Period = "Jul", Percentage = 10.20, TextMapping = "10.20"},
-		new ChartData { Period = "Aug", Percentage = 22.95, TextMapping = "22.95" },
-		new ChartData { Period = "Sep", Percentage = 0},
-		new ChartData { Period = "Nov", Percentage = 0 },
-		new ChartData { Period = "Dec", Percentage = 0 },
-	};
-
-	private string[] palettes = new string[] { "#61EFCD", "#CDDE1F", "#FEC200", "#CA765A", "#2485FA", "#F57D7D", "#C152D2",
-	"#8854D9", "#3D4EB8", "#00BCD7","#4472c4", "#ed7d31", "#ffc000", "#70ad47", "#5b9bd5", "#c1c1c1", "#6f6fe2", "#e269ae", "#9e480e", "#997300" };
-	protected override void OnInitialized()
-	{
-		//Theme = ThemeHelper.GetCurrentTheme(NavigationManager.Uri);
-	}
-	private class RenderingData
-	{
-		public string X { get; set; }
-		public int Y { get; set; }
-		public string Text { get; set; }
-		public string Fill { get; set; }
-	}
-	private class IncomeExpense
-	{
-		public DateTime Period { get; set; }
-		public int Income { get; set; }
-		public int Expense { get; set; }
-	}
-	private class TransactionData
-	{
-		public string Category { get; set; }
-		public string Description { get; set; }
-		public string PaymentMode { get; set; }
-		public string IconCss { get; set; }
-		public string TransactoinId { get; set; }
-		public bool IsIncome { get; set; }
-		public bool IsExpense { get; set; }
-		public int Amount { get; set; }
-	}
-	public class ChartData
-	{
-		public string Period { get; set; }
-		public string Product { get; set; }
-		public double Percentage { get; set; }
-		public string TextMapping { get; set; }
-		public string AnnotationX { get; set; }
-		public string AnnotationY { get; set; }
-		public string PointColor { get; set; }
-	}
-}
 <style>
-	.e-dashboardlayout {
-		padding: 20px;
-		z-index: 0;
-	}
+    .workload-card-subtitle {
+        color: #94a3b8;
+        font-size: 13px;
+        font-weight: 800;
+        margin-bottom: 6px;
+    }
 
-	.e-panel {
-		cursor: auto !important;
-	}
+    .dashboard-panel .e-chart {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif !important;
+    }
 
-	.e-panel-header {
-		border: none !important;
-		background-color: @HeaderColor;
-		height: 50px !important;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
+        .dashboard-panel .e-chart .e-datalabel text {
+            fill: #ffffff !important;
+            font-size: 12px !important;
+            font-weight: 900 !important;
+        }
 
-	.title {
-		font-size: 15px;
-		font-weight: bold;
-		color: @TitleColor;
-	}
-	.e-dashboardlayout {
-		padding: 10px;
-	}
+        .dashboard-panel .e-chart .e-legend text {
+            fill: #334155 !important;
+            font-size: 12px !important;
+            font-weight: 800 !important;
+        }
+    .content {
+        flex: 1;
+        overflow: auto !important;
+        padding: 0;
+        background: #f7f8fa;
+    }
+    .project-dashboard-page {
+        background: #f5f7fb;
+        min-height: 100%;
+        padding: 8px;
+    }
 
-		.e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header {
-			line-height: 40px;
-			height: 40px;
-		}
+    .project-dashboard-header {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 16px 18px;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08);
+    }
 
-	.fluent .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
-	.fluent-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header {
-		height: 56px;
-	}
+    .project-dashboard-header h2 {
+        margin: 0;
+        color: #111827;
+        font-size: 22px;
+        font-weight: 900;
+    }
 
-	.bootstrap5 .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
-	.bootstrap5-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
-	.tailwind .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
-	.fluent .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
-	.fluent-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header,
-	.tailwind-dark .e-dashboardlayout.e-control .e-panel .e-panel-container .e-panel-header {
-		line-height: inherit;
-	}
+    .project-dashboard-header span {
+        display: block;
+        margin-top: 4px;
+        /* color: #64748b; */
+        font-size: 13px;
+        font-weight: 700;
+    }
 
-	.root-container {
-		height: 100%;
-	}
+    .project-dashboard-filters {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
 
-	.title {
-		font-size: 16px;
-		font-weight: 400;
-	}
+    .dashboard-project-dropdown {
+        width: 280px;
+    }
 
-	.category-text {
-		float: left;
-		line-height: 30px;
-	}
+    .dashboard-refresh-button {
+        height: 36px;
+        min-width: 112px;
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        border-color: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        border-radius: 6px !important;
+    }
 
-	.category-icon {
-		float: left;
-		background-repeat: no-repeat;
-		background-position-x: center;
-		background-size: 100%;
-		height: 30px;
-		width: 30px;
-		display: inline-block;
-		margin-right: 10px;
-	}
+    .dashboard-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 14px;
+    }
 
-		
+    .dashboard-kpi-card {
+        --kpi-soft: rgba(124, 58, 237, 0.10);
+        min-height: 108px;
+        border-radius: 14px;
+        background: linear-gradient(245deg, var(--kpi-soft) 0%, rgba(255,255,255,0.92) 42%, #ffffff 100%);
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 16px 18px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+        border-left: 6px solid var(--kpi-color);
+        position: relative;
+        overflow: hidden;
+    }
 
-	.item-container {
-		display: flex;
-		text-align: center;
-		height: 70%;
-		padding: 2rem;
-		font-size: 22px;
-		font-weight: 400;
-	}
+        .dashboard-kpi-card::after {
+            content: "";
+            position: absolute;
+            top: -45px;
+            right: -45px;
+            width: 135px;
+            height: 135px;
+            border-radius: 50%;
+            background: var(--kpi-soft);
+            opacity: 0.85;
+            pointer-events: none;
+        }
 
-		.item-container.income {
-			color: #0d9488
-		}
+        .dashboard-kpi-card > * {
+            position: relative;
+            z-index: 1;
+        }
 
-		.item-container.balance {
-			color: #008cff;
-		}
+    .kpi-purple {
+        --kpi-color: #7c3aed;
+        --kpi-soft: rgba(124, 58, 237, 0.13);
+    }
 
-		.item-container.transaction {
-			color: #f41127;
-		}
+    .kpi-orange {
+        --kpi-color: #f97316;
+        --kpi-soft: rgba(249, 115, 22, 0.13);
+    }
 
-		.item-container.expense {
-			color: #ca765a;
-		}
+    .kpi-blue {
+        --kpi-color: #0ea5e9;
+        --kpi-soft: rgba(14, 165, 233, 0.13);
+    }
 
-	.bottom-container {
-		text-align: center;
-		font-weight: 400;
-		font-size: 16px;
-	}
+    .kpi-green {
+        --kpi-color: #10b981;
+        --kpi-soft: rgba(16, 185, 129, 0.13);
+    }
 
-	.mobile .bottom-container {
-		font-size: 30px;
-	}
+    .kpi-red {
+        --kpi-color: #ef4444;
+        --kpi-soft: rgba(239, 68, 68, 0.13);
+    }
 
-	.material .bottom-container,
-	.fabric .bottom-container,
-	.bootstrap .bottom-container,
-	.bootstrap4 .bottom-container,
-	.tailwind .bottom-container,
-	.bootstrap5 .bottom-container {
-		color: #4c5258;
-	}
+    .dashboard-kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--kpi-color) 14%, white);
+        color: var(--kpi-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        flex-shrink: 0;
+    }
 
-	.amt-payment.expense-payment {
-		font-weight: bold;
-		color: #ff5e65;
-	}
+    .dashboard-kpi-content {
+        min-width: 0;
+        flex: 1;
+    }
 
-	.amt-payment.income-payment {
-		font-weight: bold;
-		color: #04cd93;
-	}
+    .dashboard-kpi-content span {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: .4px;
+    }
 
-	.auto-left {
-		margin-left: auto;
-	}
+    .dashboard-kpi-content strong {
+        display: block;
+        margin-top: 4px;
+        color: #111827;
+        font-size: 18px;
+        font-weight: 900;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 
-	.e-panel-cotent {
-		padding: 1rem;
-	}
+    .dashboard-kpi-footer {
+        margin-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
 
-	@@font-face {
-		font-family: 'e-sb-icons';
-		src: url(data:application/x-font-ttf;charset=utf-8;base64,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) format("truetype");
-		font-weight: normal;
-		font-style: normal;
-	}
+    .dashboard-kpi-footer small {
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 700;
+    }
 
-	.balance:after {
-		content: "\e900";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
+    .dashboard-kpi-footer em {
+        color: var(--kpi-color);
+        font-size: 12px;
+        font-weight: 900;
+        font-style: normal;
+    }
 
-	.expense:after {
-		content: "\e901";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
+    .kpi-purple { --kpi-color: #7c3aed; }
+    .kpi-orange { --kpi-color: #f97316; }
+    .kpi-blue { --kpi-color: #0ea5e9; }
+    .kpi-green { --kpi-color: #10b981; }
+    .kpi-red { --kpi-color: #ef4444; }
 
-	.income:after {
-		content: "\e902";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
+    .dashboard-section-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+    }
 
-	.transaction:after {
-		content: "\e903";
-		font-size: 24px;
-		font-family: "e-sb-icons";
-	}
+    .dashboard-panel {
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+        overflow: hidden;
+        min-height: 280px;
+    }
 
-	.e-headercelldiv span.e-headertext {
-		font-size: 14px;
-		font-weight: 500;
-	}
+    .dashboard-panel-header {
+        height: 36px;
+        background: lightgray;
+        border-bottom: 1px solid #e2e8f0;
+        color: #0f172a;
+        color: var(--sh-fore-color, #ffffff);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 14px;
+        font-weight: 900;
+        font-size: 14px;
+    }
 
-	.e-grid .e-rowcell {
-		font-size: 13px;
-	}
+        .dashboard-panel-header i {
+            color: antiquewhite;
+            font-size: 16px;
+        }
 
-	.mobile .e-control.e-lib.e-dashboardlayout.e-responsive {
-		z-index: 0;
-		overflow: scroll;
-	}
+    .dashboard-panel-body {
+        padding: 12px;
+    }
 
-	.mobile .item-container {
-		padding: 40px;
-		font-size: 40px;
-	}
+    .dashboard-empty-grid {
+        min-height: 120px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #64748b;
+        font-weight: 800;
+    }
 
-	.mobile .balance:after {
-		content: "\e900";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
+    .project-dashboard-loader,
+    .project-dashboard-empty {
+        min-height: 420px;
+        background: #ffffff;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        color: #334155;
+        font-weight: 900;
+    }
 
-	.mobile .expense:after {
-		content: "\e901";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
+    .dashboard-loader-ring {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 4px solid #e5e7eb;
+        border-top-color: var(--sh-table-bg-color, #7c3aed);
+        animation: dashboardSpin .9s linear infinite;
+    }
 
-	.mobile .income:after {
-		content: "\e902";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
+    .e-grid .e-headercell {
+        color: green;
+        font-weight: bold;
+        border-bottom: 2px solid #ddd;
+        text-align: center;
+        background-color: #f2f3f4;
+        font-size: 20px !important;
+        height: 31px !important;
+        line-height: 53px;
+        padding-top: 4px;
+        /* padding-bottom: 4px; */
+    }
 
-	.mobile .transaction:after {
-		content: "\e903";
-		font-size: 40px;
-		font-family: "e-sb-icons";
-	}
+    .project-dashboard-header {
+        position: relative;
+        overflow: hidden;
+        border-radius: 16px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+        background: linear-gradient( 240deg, rgba(124, 58, 237, 0.10) 0%, rgba(168, 85, 247, 0.07) 18%, rgba(255,255,255,0.96) 48%, #ffffff 100% );
+        border: 1px solid rgba(124, 58, 237, 0.08);
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
 
-	.e-control.e-lib.e-dashboardlayout.e-responsive {
-		z-index: 0;
-	}
+        .project-dashboard-header::before {
+            content: "";
+            position: absolute;
+            top: -120px;
+            right: -80px;
+            width: 320px;
+            height: 320px;
+            border-radius: 50%;
+            background: radial-gradient( circle, rgba(124, 58, 237, 0.18) 0%, rgba(124, 58, 237, 0.08) 38%, rgba(124, 58, 237, 0.02) 60%, transparent 75% );
+            pointer-events: none;
+        }
 
-	.e-dashboardlayout.e-control .e-panel .e-panel-container .e-grid.sf-grid .e-gridcontent .e-content.e-yscroll {
-		overflow: auto;
-	}
+        .project-dashboard-header::after {
+            content: "";
+            position: absolute;
+            bottom: -90px;
+            left: -90px;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: radial-gradient( circle, rgba(249, 115, 22, 0.08) 0%, rgba(249, 115, 22, 0.03) 45%, transparent 70% );
+            pointer-events: none;
+        }
 
-	body.tailwind-dark .e-dashboardlayout.e-control .e-panel {
-		border: 1px #435266 solid;
-	}
+        .project-dashboard-header > * {
+            position: relative;
+            z-index: 1;
+        }
 
-	.e-gridheader {
-		padding-right: 0px !important;
-	}
+    @@keyframes dashboardSpin {
+        to { transform: rotate(360deg); }
+    }
 
-	#control-container {
-		padding: 0px !important;
-	}
+    .dashboard-panel .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 900 !important;
+    }
 
-	#gradient-chart stop {
-		stop-color: #2485FA;
-	}
+    .dashboard-panel .e-grid .e-headercelldiv {
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 900 !important;
+    }
 
-	#gradient-chart1 stop {
-		stop-color: #FEC200;
-	}
+    .dashboard-panel .e-grid .e-rowcell {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+    }
+    .dashboard-kpi-clickable {
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .dashboard-kpi-clickable:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+    @@media (max-width: 1280px) {
+        .dashboard-kpi-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .dashboard-section-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    @@media (min-width: 641px) {
+        .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+            padding-left: 0.6rem !important;
+            padding-right: 0.5rem !important;
+        }
+    }
+
+    @@media (max-width: 760px) {
+        .project-dashboard-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .project-dashboard-filters {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .dashboard-project-dropdown {
+            width: 100%;
+        }
+
+        .dashboard-kpi-grid,
+        .dashboard-section-grid {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>
-<svg style="height: 0">
-	<defs>
-		<linearGradient id="gradient-chart" style="opacity: 0.75" class="chart-gradient" x1="0" x2="0" y1="0" y2="1">
-			<stop offset="0"></stop>
-			<stop offset="1"></stop>
-		</linearGradient>
-		<linearGradient id="gradient-chart1" style="opacity: 0.75" class="chart-gradient" x1="0" x2="0" y1="0" y2="1">
-			<stop offset="0"></stop>
-			<stop offset="1"></stop>
-		</linearGradient>
-	</defs>
-</svg>
+

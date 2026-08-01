@@ -1,0 +1,58 @@
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Popups
+
+<SfDialog Width="520px" IsModal="true" ShowCloseIcon="true" @bind-Visible="Visible">
+    <DialogTemplates>
+        <Header>@Title</Header>
+        <Content>
+            <p>@Prompt</p>
+            @if (RequireReasonCode)
+            {
+                <label class="stage12-field-label">Reason code</label>
+                <SfTextBox @bind-Value="ReasonCode" Placeholder="Enter or select a reason code"></SfTextBox>
+            }
+            <label class="stage12-field-label">Comment</label>
+            <SfTextBox Multiline="true" @bind-Value="Comment" Placeholder="Provide a clear decision comment"></SfTextBox>
+            @if (!string.IsNullOrWhiteSpace(ValidationMessage))
+            {
+                <div class="stage12-inline-error">@ValidationMessage</div>
+            }
+        </Content>
+        <FooterTemplate>
+            <SfButton OnClick="CancelAsync">Cancel</SfButton>
+            <SfButton IsPrimary="true" Disabled="@Busy" OnClick="SubmitAsync">@ConfirmText</SfButton>
+        </FooterTemplate>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string Title { get; set; } = "Confirm decision";
+    [Parameter] public string Prompt { get; set; } = string.Empty;
+    [Parameter] public string ConfirmText { get; set; } = "Confirm";
+    [Parameter] public bool RequireReasonCode { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(string ReasonCode, string Comment)> OnConfirm { get; set; }
+
+    private string ReasonCode { get; set; } = string.Empty;
+    private string Comment { get; set; } = string.Empty;
+    private string ValidationMessage { get; set; } = string.Empty;
+
+    private async Task SubmitAsync()
+    {
+        var reason = ReasonCode.Trim();
+        var comment = Comment.Trim();
+        if (RequireReasonCode && string.IsNullOrWhiteSpace(reason)) { ValidationMessage = "A reason code is required."; return; }
+        if (comment.Length < 5) { ValidationMessage = "Provide a comment of at least 5 characters."; return; }
+        ValidationMessage = string.Empty;
+        await OnConfirm.InvokeAsync((reason, comment));
+    }
+
+    private async Task CancelAsync()
+    {
+        ReasonCode = Comment = ValidationMessage = string.Empty;
+        await VisibleChanged.InvokeAsync(false);
+    }
+}

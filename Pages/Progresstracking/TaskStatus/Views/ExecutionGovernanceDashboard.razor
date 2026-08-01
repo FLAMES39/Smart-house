@@ -1,0 +1,75 @@
+@page "/execution-governance"
+@using SmartHouse.Modules.Execution.Governance.Platform.Models
+@using SmartHouse.Modules.Execution.Governance.Platform.Interfaces
+@inject IExecutionHealthService HealthService
+@* @inject IExecutionHealthService  *@
+@inject ILogger<ExecutionGovernanceDashboard> Logger
+<PageTitle>Execution Governance</PageTitle>
+<div class="eg-shell">
+    <div class="eg-header"><div><h2>Execution Governance</h2><p>Workflow integrity, SLA, operational health and recovery oversight.</p></div><button class="e-btn e-primary" @onclick="RefreshAsync" disabled="@_loading">Refresh</button></div>
+    @if(_loading){<div class="eg-loading">Loading governance data…</div>}
+    else if(_dashboard is null){<div class="eg-empty">No governance information is available.</div>}
+    else
+    {
+        <div class="eg-kpis">
+            <div class="eg-card"><span>Overall health</span><strong>@_dashboard.Health.OverallStatus</strong></div>
+            <div class="eg-card"><span>Open integrity issues</span><strong>@_dashboard.Health.OpenIntegrityIssues</strong></div>
+            <div class="eg-card"><span>SLA breaches</span><strong>@_dashboard.Health.BreachedSlaInstances</strong></div>
+            <div class="eg-card"><span>Outbox dead letters</span><strong>@_dashboard.Health.OutboxDeadLetter</strong></div>
+        </div>
+        <div class="eg-grid">
+            <section class="eg-panel"><h3>Workflow integrity</h3><table><thead><tr><th>Severity</th><th>Type</th><th>Request</th><th>Description</th></tr></thead><tbody>@foreach(var x in _dashboard.TopIssues){<tr><td>@x.Severity</td><td>@x.IssueType</td><td>@x.RequestNo</td><td>@x.Description</td></tr>}</tbody></table></section>
+            <section class="eg-panel"><h3>Breached SLA instances</h3><table><thead><tr><th>Request</th><th>Role</th><th>Breached</th></tr></thead><tbody>@foreach(var x in _dashboard.BreachedSlas){<tr><td>@x.RequestNo</td><td>@x.RoleCode</td><td>@x.BreachAtUtc.ToLocalTime()</td></tr>}</tbody></table></section>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div class="alert alert-danger">
+            @_errorMessage
+        </div>
+    }
+</div>
+@code{
+    [Parameter,SupplyParameterFromQuery] public string DatabaseCode{get;set;}="smarthouse";
+    private GovernanceDashboard? _dashboard;
+    private bool _loading;
+    protected override Task OnInitializedAsync()=>RefreshAsync();
+    // private GovernanceDashboard? _dashboard;
+    private bool _isLoading;
+    private string? _errorMessage;
+
+    private async Task RefreshAsync()
+    {
+        if (_isLoading)
+        {
+            return;
+        }
+
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            _dashboard = await HealthService.GetDashboardAsync(
+                "DB01");
+        }
+        catch (OperationCanceledException)
+        {
+            // Component/navigation cancellation.
+        }
+        catch (Exception ex)
+        {
+            _dashboard = null;
+            _errorMessage =
+                "The execution governance dashboard could not be loaded.";
+
+            Logger.LogError(
+                ex,
+                "Execution governance dashboard refresh failed.");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

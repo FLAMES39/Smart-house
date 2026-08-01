@@ -1,0 +1,1782 @@
+@page "/execution/model-governance"
+@using Microsoft.AspNetCore.Components.Web
+@using SmartHouse.Modules.Execution.Application.Models
+@using SmartHouse.Modules.Execution.Components.Common
+@using SmartHouse.Modules.Execution.Components.ModelGovernance
+@using SmartHouse.Modules.Execution.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Charts
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.ProgressBar
+@inherits ModelGovernanceBase
+
+<PageTitle>Model Governance</PageTitle>
+
+<div class="mg-command-center">
+    <header class="mg-command-header">
+        <div class="mg-command-title">
+            <span class="mg-command-icon e-icons e-shield" aria-hidden="true"></span>
+            <div>
+                <div class="mg-eyebrow">AI GOVERNANCE CONTROL PLANE</div>
+                <h1>Model Governance</h1>
+                <p>Review evidence, validate readiness, control approvals, and govern production activation.</p>
+            </div>
+        </div>
+
+        <div class="mg-command-actions">
+            <div class="mg-live-state">
+                <i></i>
+                <span>Governance services online</span>
+            </div>
+
+            <SfButton CssClass="mg-button secondary"
+                      IconCss="e-icons e-refresh"
+                      Disabled="@Busy"
+                      OnClick="ReloadAsync">
+                Refresh
+            </SfButton>
+
+            <SfButton CssClass="mg-button secondary"
+                      IconCss="e-icons e-export"
+                      Disabled="true">
+                Export
+            </SfButton>
+
+            @if (Access.CanCreate)
+            {
+                <SfButton CssClass="mg-button primary"
+                          IconCss="e-icons e-plus"
+                          IsPrimary="true"
+                          Disabled="@(Busy || Selected is null)"
+                          OnClick="OpenCreateVersionDialogAsync">
+                    Create New Version
+                </SfButton>
+            }
+        </div>
+    </header>
+
+    @if (Feedback is not null)
+    {
+        <div class="mg-feedback @(Feedback.Succeeded ? "success" : "error")" role="alert">
+            <span class="e-icons @(Feedback.Succeeded ? "e-circle-check" : "e-circle-close")"></span>
+            <div>
+                <strong>@Feedback.Code</strong>
+                <span>@Feedback.Message</span>
+            </div>
+        </div>
+    }
+
+    <WorkspaceStateView State="LoadState"
+                        Error="Error"
+                        OnRetry="ReloadAsync"
+                        EmptyTitle="No registered models"
+                        EmptyText="No model versions are registered for the configured execution intelligence model." />
+
+    @if (LoadState == WorkspaceLoadState.Ready)
+    {
+        <section class="mg-overview-grid" aria-label="Model governance overview">
+            <article class="mg-overview-card accent-purple">
+                <div class="mg-overview-card-head">
+                    <span class="mg-overview-icon e-icons e-cube"></span>
+                    <span class="mg-overview-label">Production-active</span>
+                </div>
+                <strong>@ActiveModelCount</strong>
+                <small>Active governed version(s)</small>
+            </article>
+
+            <article class="mg-overview-card accent-blue">
+                <div class="mg-overview-card-head">
+                    <span class="mg-overview-icon e-icons e-circle-check"></span>
+                    <span class="mg-overview-label">Approved versions</span>
+                </div>
+                <strong>@ApprovedVersionCount</strong>
+                <small>Approved or activated</small>
+            </article>
+
+            <article class="mg-overview-card accent-slate">
+                <div class="mg-overview-card-head">
+                    <span class="mg-overview-icon e-icons e-edit"></span>
+                    <span class="mg-overview-label">Draft models</span>
+                </div>
+                <strong>@DraftModelCount</strong>
+                <small>Awaiting governance progression</small>
+            </article>
+
+            <article class="mg-overview-card accent-orange">
+                <div class="mg-overview-card-head">
+                    <span class="mg-overview-icon e-icons e-warning"></span>
+                    <span class="mg-overview-label">Health warnings</span>
+                </div>
+                <strong>@DriftWarningCount</strong>
+                <small>Brier-based review signals</small>
+            </article>
+
+            <article class="mg-overview-card mg-health-card accent-green">
+                <div class="mg-overview-card-head">
+                    <span class="mg-overview-icon e-icons e-chart"></span>
+                    <span class="mg-overview-label">Portfolio health</span>
+                </div>
+                <div class="mg-health-value">
+                    <strong>@EvaluationHealthPercent.ToString("0")%</strong>
+                    <span>@EvaluationHealthLabel</span>
+                </div>
+                <SfProgressBar Type="ProgressType.Linear"
+                               Value="@((double)EvaluationHealthPercent)"
+                               Minimum="0"
+                               Maximum="100"
+                               Height="5"
+                               ShowProgressValue="false" />
+            </article>
+
+            <article class="mg-overview-card accent-violet">
+                <div class="mg-overview-card-head">
+                    <span class="mg-overview-icon e-icons e-chart"></span>
+                    <span class="mg-overview-label">Latest activity</span>
+                </div>
+                <strong class="mg-overview-date">@LastReviewText</strong>
+                <small>Most recent creation or approval</small>
+            </article>
+        </section>
+
+        @if (Selected is not null)
+        {
+            <section class="mg-selected-command" aria-label="Selected model governance command center">
+                <div class="mg-selected-context">
+                    <div class="mg-selected-model-mark">
+                        <span class="e-icons e-brain"></span>
+                    </div>
+
+                    <div class="mg-selected-copy">
+                        <div class="mg-selected-title-line">
+                            <h2>@Selected.ModelCode</h2>
+                            <span class="mg-version-chip">v@Selected.Version</span>
+                            <span class="mg-status-pill @SelectedStatusCss">@Selected.Status</span>
+                        </div>
+                        <p>@Selected.Name</p>
+                        <div class="mg-selected-identifiers">
+                            <span><i class="e-icons e-lock"></i> Row version @Selected.RowVersion</span>
+                            <span><i class="e-icons e-calendar"></i> Created @FormatDate(Selected.CreatedAtUtc)</span>
+                            <span><i class="e-icons e-circle-check"></i> @SelectedGovernanceStateText</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mg-selected-command-summary">
+                    <div>
+                        <span>Decision eligibility</span>
+                        <strong class="@(Selected.IsDecisionable ? "positive" : "neutral")">
+                            @(Selected.IsDecisionable ? "Decision available" : "Read-only state")
+                        </strong>
+                    </div>
+                    <div>
+                        <span>Activation</span>
+                        <strong class="@(Selected.IsActive ? "positive" : "neutral")">
+                            @(Selected.IsActive ? "Production active" : "Not active")
+                        </strong>
+                    </div>
+                    <div>
+                        <span>Evaluation</span>
+                        <strong class="mg-metric-text @SelectedMetricStatusCss">
+                            @(string.IsNullOrWhiteSpace(Selected.MetricStatus) ? "Unknown" : Selected.MetricStatus)
+                        </strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mg-governance-workspace">
+                <div class="mg-workspace-main">
+                    <article class="mg-surface mg-lifecycle-surface">
+                        <div class="mg-surface-header">
+                            <div>
+                                <span class="mg-section-kicker">CONTROLLED LIFECYCLE</span>
+                                <h3>Governance journey</h3>
+                                <p>Current progression from registration through governed production activation.</p>
+                            </div>
+                            <span class="mg-state-chip @SelectedStatusCss">@Selected.Status</span>
+                        </div>
+
+                        <div class="mg-lifecycle-track">
+                            <div class="mg-lifecycle-step complete">
+                                <span class="mg-lifecycle-node"><i class="e-icons e-circle-check"></i></span>
+                                <strong>Registered</strong>
+                                <small>@FormatDate(Selected.CreatedAtUtc)</small>
+                            </div>
+
+                            <div class="mg-lifecycle-connector complete"></div>
+
+                            <div class="mg-lifecycle-step @(Selected.IsDecisionable ? "current" : Selected.ApprovedAtUtc.HasValue ? "complete" : "inactive")">
+                                <span class="mg-lifecycle-node"><i class="e-icons @(Selected.IsDecisionable ? "e-clock" : Selected.ApprovedAtUtc.HasValue ? "e-circle-check" : "e-circle")"></i></span>
+                                <strong>Governance review</strong>
+                                <small>@(Selected.IsDecisionable ? "Awaiting controlled decision" : Selected.ApprovedAtUtc.HasValue ? "Review completed" : "Not available")</small>
+                            </div>
+
+                            <div class="mg-lifecycle-connector @(Selected.ApprovedAtUtc.HasValue ? "complete" : string.Empty)"></div>
+
+                            <div class="mg-lifecycle-step @(Selected.ApprovedAtUtc.HasValue ? "complete" : "inactive")">
+                                <span class="mg-lifecycle-node"><i class="e-icons @(Selected.ApprovedAtUtc.HasValue ? "e-circle-check" : "e-circle")"></i></span>
+                                <strong>Approved</strong>
+                                <small>@FormatDate(Selected.ApprovedAtUtc)</small>
+                            </div>
+
+                            <div class="mg-lifecycle-connector @(Selected.IsActive ? "complete" : string.Empty)"></div>
+
+                            <div class="mg-lifecycle-step @(Selected.IsActive ? "complete" : "inactive")">
+                                <span class="mg-lifecycle-node"><i class="e-icons @(Selected.IsActive ? "e-circle-check" : "e-circle")"></i></span>
+                                <strong>Activated</strong>
+                                <small>@(Selected.IsActive ? "Production governance active" : "Not active")</small>
+                            </div>
+                        </div>
+                    </article>
+
+                    <div class="mg-analysis-grid">
+                        <article class="mg-surface mg-evaluation-surface">
+                            <div class="mg-surface-header compact">
+                                <div>
+                                    <span class="mg-section-kicker">MODEL QUALITY</span>
+                                    <h3>Evaluation intelligence</h3>
+                                    <p>Precision and recall across registered versions.</p>
+                                </div>
+                                <span class="mg-current-chip">Selected v@Selected.Version</span>
+                            </div>
+
+                            <div class="mg-metric-band">
+                                <div>
+                                    <span>Precision</span>
+                                    <strong>@FormatRatio(Selected.Precision)</strong>
+                                    <small>Threshold ≥ 70%</small>
+                                </div>
+                                <div>
+                                    <span>Recall</span>
+                                    <strong>@FormatRatio(Selected.Recall)</strong>
+                                    <small>Threshold ≥ 60%</small>
+                                </div>
+                                <div>
+                                    <span>Evaluation sample</span>
+                                    <strong>@(Selected.MetricSampleSize?.ToString("N0") ?? "—")</strong>
+                                    <small>Observed records</small>
+                                </div>
+                            </div>
+
+                            <SfChart Height="250px" Width="100%" CustomClass="mg-chart">
+                                <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category"
+                                                   LabelIntersectAction="LabelIntersectAction.Rotate45" />
+                                <ChartPrimaryYAxis Minimum="0" Maximum="1" Interval="0.25" LabelFormat="{value:P0}" />
+                                <ChartTooltipSettings Enable="true" Shared="true" />
+                                <ChartLegendSettings Visible="true" Position="LegendPosition.Bottom" />
+                                <ChartSeriesCollection>
+                                    <ChartSeries DataSource="@MetricTrend"
+                                                 XName="Version"
+                                                 YName="Precision"
+                                                 Name="Precision"
+                                                 Type="ChartSeriesType.Column"
+                                                 Fill="#6d28d9" />
+                                    <ChartSeries DataSource="@MetricTrend"
+                                                 XName="Version"
+                                                 YName="Recall"
+                                                 Name="Recall"
+                                                 Type="ChartSeriesType.Column"
+                                                 Fill="#2563eb" />
+                                </ChartSeriesCollection>
+                            </SfChart>
+                        </article>
+
+                        <article class="mg-surface mg-drift-surface">
+                            <div class="mg-surface-header compact">
+                                <div>
+                                    <span class="mg-section-kicker">PREDICTION QUALITY</span>
+                                    <h3>Brier-based health monitoring</h3>
+                                    <p>Calibration-quality signal across model versions.</p>
+                                </div>
+                                <span class="mg-metric-pill @SelectedMetricStatusCss">@Selected.MetricStatus</span>
+                            </div>
+
+                            <div class="mg-drift-summary">
+                                <div>
+                                    <span>Current score</span>
+                                    <strong>@FormatMetric(Selected.DriftScore)</strong>
+                                </div>
+                                <div class="mg-threshold-key">
+                                    <span><i class="good"></i>Healthy ≤ 0.20</span>
+                                    <span><i class="warning"></i>Review 0.20–0.40</span>
+                                    <span><i class="critical"></i>Critical &gt; 0.40</span>
+                                </div>
+                            </div>
+
+                            <SfChart Height="250px" Width="100%" CustomClass="mg-chart">
+                                <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category"
+                                                   LabelIntersectAction="LabelIntersectAction.Rotate45" />
+                                <ChartPrimaryYAxis Minimum="0" Maximum="1" Interval="0.2" />
+                                <ChartTooltipSettings Enable="true" />
+                                <ChartLegendSettings Visible="false" />
+                                <ChartSeriesCollection>
+                                    <ChartSeries DataSource="@DriftTrend"
+                                                 XName="Version"
+                                                 YName="Score"
+                                                 Name="Brier score"
+                                                 Type="ChartSeriesType.SplineArea"
+                                                 Width="3"
+                                                 Opacity="0.22"
+                                                 Fill="#f59e0b">
+                                        <ChartMarker Visible="true" Width="8" Height="8" />
+                                    </ChartSeries>
+                                </ChartSeriesCollection>
+                            </SfChart>
+                        </article>
+                    </div>
+
+                    <article class="mg-surface mg-registry-surface">
+                        <div class="mg-surface-header mg-registry-header">
+                            <div>
+                                <span class="mg-section-kicker">GOVERNED ASSET REGISTRY</span>
+                                <h3>Model versions <span class="mg-count-badge">@FilteredRows.Count</span></h3>
+                                <p>Select a version to inspect evidence and prepare a controlled decision.</p>
+                            </div>
+
+                            <div class="mg-registry-filters">
+                                <SfTextBox @bind-Value="SearchText"
+                                           CssClass="mg-control"
+                                           Placeholder="Search models or versions..."
+                                           ShowClearButton="true" />
+
+                                <SfDropDownList TValue="string"
+                                                TItem="FilterOption"
+                                                DataSource="@StatusOptions"
+                                                @bind-Value="StatusFilter"
+                                                CssClass="mg-control">
+                                    <DropDownListFieldSettings Text="Text" Value="Value" />
+                                </SfDropDownList>
+
+                                <SfButton CssClass="mg-button secondary compact"
+                                          IconCss="e-icons e-reset"
+                                          OnClick="ClearFilters">
+                                    Clear
+                                </SfButton>
+                            </div>
+                        </div>
+                        <div class="resource-themed-grid">
+                        <SfGrid TValue="ModelGovernanceRow"
+                                DataSource="@FilteredRows"
+                                AllowSorting="true"
+                                AllowFiltering="true"
+                                AllowPaging="true"
+                                AllowResizing="true"
+                                AllowReordering="true"
+                                GridLines="GridLine.Horizontal"
+                                CssClass="mg-registry-grid">
+                            <GridPageSettings PageSize="8" PageSizes="@(new string[] { "8", "15", "30" })" />
+                            <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.Excel" />
+                            <GridSelectionSettings Type="Syncfusion.Blazor.Grids.SelectionType.Single"
+                                                   Mode="Syncfusion.Blazor.Grids.SelectionMode.Row" />
+                            <GridEvents TValue="ModelGovernanceRow" RowSelected="OnSelected" />
+                            <GridColumns>
+                                <GridColumn Field="@nameof(ModelGovernanceRow.ModelCode)" HeaderText="Model" Width="220">
+                                    <Template Context="modelContext">
+                                        @{ var row = (ModelGovernanceRow)modelContext; }
+                                        <div class="mg-grid-model">
+                                            <span class="mg-grid-model-icon e-icons e-brain"></span>
+                                            <div>
+                                                <strong title="@row.ModelCode">@row.ModelCode</strong>
+                                                <small>@row.Name</small>
+                                            </div>
+                                        </div>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.Version)" HeaderText="Version" Width="90">
+                                    <Template Context="versionContext">
+                                        @{ var row = (ModelGovernanceRow)versionContext; }
+                                        <span class="mg-grid-version">v@row.Version</span>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.Status)" HeaderText="Governance state" Width="135">
+                                    <Template Context="statusContext">
+                                        @{ var row = (ModelGovernanceRow)statusContext; }
+                                        <span class="mg-status-pill @StatusCss(row.Status)">@row.Status</span>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.IsActive)" HeaderText="Activation" Width="105">
+                                    <Template Context="activeContext">
+                                        @{ var row = (ModelGovernanceRow)activeContext; }
+                                        <span class="mg-activation-state @(row.IsActive ? "active" : "inactive")">
+                                            <i></i>@(row.IsActive ? "Active" : "Inactive")
+                                        </span>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.Precision)" HeaderText="Precision" Width="105" TextAlign="TextAlign.Right">
+                                    <Template Context="precisionContext">
+                                        @{ var row = (ModelGovernanceRow)precisionContext; }
+                                        <strong class="mg-grid-metric">@FormatRatio(row.Precision)</strong>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.Recall)" HeaderText="Recall" Width="100" TextAlign="TextAlign.Right">
+                                    <Template Context="recallContext">
+                                        @{ var row = (ModelGovernanceRow)recallContext; }
+                                        <strong class="mg-grid-metric">@FormatRatio(row.Recall)</strong>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.DriftScore)" HeaderText="Brier score" Width="110" TextAlign="TextAlign.Right">
+                                    <Template Context="brierContext">
+                                        @{ var row = (ModelGovernanceRow)brierContext; }
+                                        <strong class="mg-grid-metric">@FormatMetric(row.DriftScore)</strong>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.MetricStatus)" HeaderText="Health" Width="110">
+                                    <Template Context="healthContext">
+                                        @{ var row = (ModelGovernanceRow)healthContext; }
+                                        <span class="mg-metric-pill @MetricStatusCss(row.MetricStatus)">@row.MetricStatus</span>
+                                    </Template>
+                                </GridColumn>
+
+                                <GridColumn Field="@nameof(ModelGovernanceRow.MetricSampleSize)" HeaderText="Sample" Width="95" TextAlign="TextAlign.Right" />
+                                <GridColumn Field="@nameof(ModelGovernanceRow.CreatedAtUtc)" HeaderText="Created" Type="ColumnType.DateTime" Format="dd MMM yyyy" Width="125" />
+                                <GridColumn Field="@nameof(ModelGovernanceRow.RowVersion)" HeaderText="Row version" Width="105" TextAlign="TextAlign.Right" />
+                            </GridColumns>
+                        </SfGrid>
+                        </div>
+                    </article>
+                </div>
+
+                <aside class="mg-workspace-rail">
+                    <article class="mg-surface mg-readiness-surface">
+                        <div class="mg-surface-header compact">
+                            <div>
+                                <span class="mg-section-kicker">RELEASE CONTROL</span>
+                                <h3>Deployment readiness</h3>
+                                <p>Evidence-derived display readiness for the selected version.</p>
+                            </div>
+                        </div>
+
+                        <div class="mg-readiness-hero">
+                            <SfProgressBar Type="ProgressType.Circular"
+                                           Value="@((double)DeploymentReadinessPercent)"
+                                           Minimum="0"
+                                           Maximum="100"
+                                           Height="142"
+                                           Width="142"
+                                           ShowProgressValue="true" />
+                            <div>
+                                <strong>@DeploymentReadinessLabel</strong>
+                                <span>@PassedReadinessCheckCount of @ReadinessChecks.Count checks passed</span>
+                            </div>
+                        </div>
+
+                        <div class="mg-readiness-list">
+                            @foreach (var check in ReadinessChecks)
+                            {
+                                <div class="mg-readiness-item @(check.Passed ? "passed" : "review")" title="@check.Detail">
+                                    <span class="mg-readiness-state e-icons @(check.Passed ? "e-circle-check" : "e-warning")"></span>
+                                    <div>
+                                        <strong>@check.Name</strong>
+                                        <small>@check.Detail</small>
+                                    </div>
+                                    <em>@(check.Passed ? "Pass" : "Review")</em>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="mg-readiness-notice">
+                            <span class="e-icons e-info"></span>
+                            <p>Readiness is an operational presentation of available evidence. The server-side governance command remains authoritative.</p>
+                        </div>
+                    </article>
+
+                    <article class="mg-surface mg-decision-surface">
+                        <div class="mg-surface-header compact">
+                            <div>
+                                <span class="mg-section-kicker">HUMAN AUTHORITY</span>
+                                <h3>@(IsSelectedDraft ? "Submit for governance" : IsSelectedPendingApproval ? "Controlled workflow decision" : "Governance state")</h3>
+                                <p>
+                                    @(IsSelectedDraft
+                                        ? "Route this Draft into the configured approval workflow."
+                                        : IsSelectedPendingApproval
+                                            ? "Approve, reject, or return the pending version with a mandatory audit justification."
+                                            : "This model version is not currently available for a workflow action.")
+                                </p>
+                            </div>
+                            <span class="mg-authority-chip @((IsSelectedDraft ? Access.CanCreate : Access.CanApprove) ? "allowed" : "blocked")">
+                                @((IsSelectedDraft ? Access.CanCreate : Access.CanApprove) ? "Authorized" : "Read only")
+                            </span>
+                        </div>
+
+                        <div class="mg-decision-target">
+                            <span>Workflow target</span>
+                            <strong>@Selected.ModelCode · v@(Selected.Version)</strong>
+                            <small>Status @Selected.Status · expected row version @Selected.RowVersion</small>
+                        </div>
+
+                        <div class="mg-comment-label">
+                            <div>
+                                <strong>@(IsSelectedDraft ? "Submission justification" : "Decision justification")</strong>
+                                <span>Required: 10–2,000 characters</span>
+                            </div>
+                            <span class="mg-comment-count @(DecisionCommentCount > 2000 ? "over-limit" : string.Empty)">
+                                @DecisionCommentCount / 2000
+                            </span>
+                        </div>
+
+                        <SfTextBox @bind-Value="DecisionComment"
+                                   Multiline="true"
+                                   Enabled="@(!Busy && (IsSelectedDraft ? Access.CanCreate : Access.CanApprove))"
+                                   CssClass="mg-comment-control"
+                                   Placeholder="Record the evidence reviewed, rationale, expected impact, and governance considerations." />
+
+                        <div class="mg-decision-requirements">
+                            <div class="@((IsSelectedDraft || IsSelectedPendingApproval) ? "passed" : "blocked")">
+                                <span class="e-icons @((IsSelectedDraft || IsSelectedPendingApproval) ? "e-circle-check" : "e-circle-close")"></span>
+                                Valid workflow state
+                            </div>
+                            <div class="@((IsSelectedDraft ? Access.CanCreate : Access.CanApprove) ? "passed" : "blocked")">
+                                <span class="e-icons @((IsSelectedDraft ? Access.CanCreate : Access.CanApprove) ? "e-circle-check" : "e-circle-close")"></span>
+                                Required execution-control right
+                            </div>
+                            <div class="@(HasValidDecisionComment ? "passed" : "blocked")">
+                                <span class="e-icons @(HasValidDecisionComment ? "e-circle-check" : "e-circle-close")"></span>
+                                Valid controlled justification
+                            </div>
+                        </div>
+
+                        @if (IsSelectedDraft)
+                        {
+                            <div class="mg-decision-actions single">
+                                <SfButton CssClass="mg-button primary"
+                                          IconCss="e-icons e-send"
+                                          IsPrimary="true"
+                                          Disabled="@(!CanSubmitDraft)"
+                                          OnClick="SubmitSelectedDraftAsync">
+                                    @(Busy ? "Submitting..." : "Submit for Approval")
+                                </SfButton>
+                            </div>
+                        }
+                        else if (IsSelectedPendingApproval)
+                        {
+                            <div class="mg-decision-actions triple">
+                                <SfButton CssClass="mg-button secondary"
+                                          IconCss="e-icons e-undo"
+                                          Disabled="@(!CanDecide)"
+                                          OnClick="ReturnAsync">
+                                    Return to Draft
+                                </SfButton>
+
+                                <SfButton CssClass="mg-button reject"
+                                          IconCss="e-icons e-close"
+                                          Disabled="@(!CanDecide)"
+                                          OnClick="RejectAsync">
+                                    Reject
+                                </SfButton>
+
+                                <SfButton CssClass="mg-button primary"
+                                          IconCss="e-icons e-circle-check"
+                                          IsPrimary="true"
+                                          Disabled="@(!CanDecide)"
+                                          OnClick="ApproveAsync">
+                                    @(Busy ? "Processing..." : "Approve")
+                                </SfButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="mg-decision-unavailable">
+                                <span class="e-icons e-info"></span>
+                                <p>No workflow action is available for the current model status.</p>
+                            </div>
+                        }
+
+                        <div class="mg-decision-audit-note">
+                            <span class="e-icons e-lock"></span>
+                            <p>Every submission and decision is permission-controlled, row-version protected, transaction-safe, and written to workflow and model audit history.</p>
+                        </div>
+                    </article>
+
+                    <article class="mg-surface mg-version-surface">
+                        <div class="mg-surface-header compact">
+                            <div>
+                                <span class="mg-section-kicker">MODEL RECORD</span>
+                                <h3>Version evidence</h3>
+                                <p>Current governed registry facts.</p>
+                            </div>
+                        </div>
+
+                        <dl class="mg-version-evidence">
+                            <div><dt>Model code</dt><dd>@Selected.ModelCode</dd></div>
+                            <div><dt>Version</dt><dd>@Selected.Version</dd></div>
+                            <div><dt>Status</dt><dd><span class="mg-status-pill @SelectedStatusCss">@Selected.Status</span></dd></div>
+                            <div><dt>Active</dt><dd>@(Selected.IsActive ? "Yes" : "No")</dd></div>
+                            <div><dt>Created</dt><dd>@FormatDate(Selected.CreatedAtUtc)</dd></div>
+                            <div><dt>Approved</dt><dd>@FormatDate(Selected.ApprovedAtUtc)</dd></div>
+                            <div><dt>Effective from</dt><dd>@FormatDate(Selected.EffectiveFromUtc)</dd></div>
+                            <div><dt>Effective to</dt><dd>@FormatDate(Selected.EffectiveToUtc)</dd></div>
+                            <div><dt>Sample count</dt><dd>@(Selected.MetricSampleSize?.ToString("N0") ?? "—")</dd></div>
+                            <div><dt>Row version</dt><dd>@Selected.RowVersion</dd></div>
+                        </dl>
+                    </article>
+                </aside>
+            </section>
+        }
+    }
+</div>
+
+
+<CreateModelVersionDialog Visible="@CreateVersionDialogVisible"
+                          VisibleChanged="OnCreateVersionDialogVisibleChanged"
+                          BaseModelVersionId="@(Selected?.ModelId ?? Guid.Empty)"
+                          Completed="OnModelVersionCreatedAsync" />
+
+<style>
+    :root {
+        --mg-purple: var(--sh-table-bg-color, #6418c3);
+        --mg-purple-dark: #4c129a;
+        --mg-purple-soft: #f3e8ff;
+        --mg-canvas: #f6f7fb;
+        --mg-surface: #ffffff;
+        --mg-border: #e4e7ef;
+        --mg-border-soft: #eef0f5;
+        --mg-ink: #171725;
+        --mg-text: #344054;
+        --mg-muted: #667085;
+        --mg-faint: #98a2b3;
+        --mg-success: #067647;
+        --mg-warning: #b54708;
+        --mg-danger: #b42318;
+        --mg-blue: #175cd3;
+    }
+
+    .mg-command-center,
+    .mg-command-center *,
+    .mg-command-center *::before,
+    .mg-command-center *::after {
+        box-sizing: border-box;
+    }
+
+    .mg-command-center {
+        min-width: 0;
+        min-height: 100%;
+        padding: 14px 16px 22px;
+        color: var(--mg-text);
+        background:
+            radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--mg-purple) 13%, transparent) 0, transparent 56rem),
+            radial-gradient(circle at 100% 12%, color-mix(in srgb, var(--mg-purple) 7%, transparent) 0, transparent 34rem),
+            linear-gradient(180deg, #fbfaff 0%, var(--mg-canvas) 48%, #f4f5f9 100%);
+        font-family: "Segoe UI", Arial, sans-serif;
+        font-size: 14px;
+    }
+
+    .mg-command-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 12px;
+    }
+
+    .mg-command-title {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        min-width: 0;
+    }
+
+    .mg-command-icon {
+        display: grid !important;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        flex: 0 0 46px;
+        border: 1px solid #e3d2fb;
+        border-radius: 14px;
+        color: var(--mg-purple) !important;
+        background: linear-gradient(145deg, #fbf8ff, #eee4ff);
+        box-shadow: 0 8px 20px rgba(100, 24, 195, 0.09);
+        font-size: 21px !important;
+    }
+
+    .mg-eyebrow,
+    .mg-section-kicker {
+        color: var(--mg-purple);
+        font-size: 10px;
+        font-weight: 850;
+        letter-spacing: .085em;
+    }
+
+    .mg-command-title h1 {
+        margin: 2px 0 0;
+        color: var(--mg-ink);
+        font-size: 24px;
+        font-weight: 850;
+        line-height: 1.15;
+        letter-spacing: -.025em;
+    }
+
+    .mg-command-title p {
+        margin: 4px 0 0;
+        color: var(--mg-muted);
+        font-size: 12px;
+    }
+
+    .mg-command-actions,
+    .mg-live-state,
+    .mg-overview-card-head,
+    .mg-health-value,
+    .mg-selected-context,
+    .mg-selected-title-line,
+    .mg-selected-identifiers,
+    .mg-surface-header,
+    .mg-registry-filters,
+    .mg-threshold-key,
+    .mg-comment-label,
+    .mg-decision-actions,
+    .mg-decision-audit-note,
+    .mg-readiness-notice {
+        display: flex;
+        align-items: center;
+    }
+
+    .mg-command-actions {
+        justify-content: flex-end;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .mg-live-state {
+        gap: 7px;
+        margin-right: 5px;
+        color: var(--mg-success);
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .mg-live-state i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #12b76a;
+        box-shadow: 0 0 0 4px rgba(18, 183, 106, .11);
+    }
+
+    .mg-button.e-btn {
+        min-height: 35px;
+        padding: 7px 13px !important;
+        border-radius: 8px !important;
+        box-shadow: none !important;
+        font-size: 12px !important;
+        font-weight: 750 !important;
+    }
+
+    .mg-button.secondary.e-btn {
+        border: 1px solid #d8dce5 !important;
+        color: #344054 !important;
+        background: #fff !important;
+    }
+
+    .mg-button.compact.e-btn {
+        min-height: 32px;
+        padding: 5px 10px !important;
+    }
+
+    .mg-button.primary.e-btn:not(.e-disabled) {
+        border-color: var(--mg-purple) !important;
+        color: #fff !important;
+        background: linear-gradient(135deg, #7728d6, #5414ae) !important;
+        box-shadow: 0 7px 16px rgba(100, 24, 195, .19) !important;
+    }
+
+    .mg-button.reject.e-btn:not(.e-disabled) {
+        border-color: #fecdca !important;
+        color: var(--mg-danger) !important;
+        background: #fffafa !important;
+    }
+
+    .mg-feedback {
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 10px;
+        padding: 11px 13px;
+        border: 1px solid;
+        border-radius: 10px;
+    }
+
+    .mg-feedback > div {
+        display: grid;
+        gap: 2px;
+    }
+
+    .mg-feedback.success {
+        border-color: #a6f4c5;
+        color: var(--mg-success);
+        background: #ecfdf3;
+    }
+
+    .mg-feedback.error {
+        border-color: #fecdca;
+        color: var(--mg-danger);
+        background: #fef3f2;
+    }
+
+    .mg-overview-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .mg-overview-card,
+    .mg-surface,
+    .mg-selected-command {
+        border: 1px solid var(--mg-border);
+        background: var(--mg-surface);
+        box-shadow: 0 4px 16px rgba(16, 24, 40, .045);
+    }
+
+    .mg-overview-card {
+        min-width: 0;
+        min-height: 104px;
+        padding: 13px;
+        border-radius: 12px;
+    }
+
+    .mg-overview-card-head {
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .mg-overview-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        border-radius: 9px;
+        color: currentColor;
+        background: color-mix(in srgb, currentColor 11%, white);
+        font-size: 14px !important;
+    }
+
+    .mg-overview-label {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--mg-muted);
+        font-size: 11px;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mg-overview-card > strong,
+    .mg-health-value > strong {
+        display: block;
+        margin-top: 8px;
+        color: var(--mg-ink);
+        font-size: 24px;
+        font-weight: 850;
+        line-height: 1;
+    }
+
+    .mg-overview-card > small,
+    .mg-health-value > span {
+        display: block;
+        margin-top: 6px;
+        color: var(--mg-faint);
+        font-size: 10px;
+        line-height: 1.3;
+    }
+
+    .mg-overview-date {
+        font-size: 13px !important;
+        line-height: 1.25 !important;
+    }
+
+    .mg-health-card .e-progressbar {
+        margin-top: 9px;
+    }
+
+    .mg-health-value {
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .mg-health-value > span {
+        margin-top: 8px;
+        text-align: right;
+    }
+
+    .accent-purple { color: #7c3aed; }
+    .accent-blue { color: #2563eb; }
+    .accent-slate { color: #667085; }
+    .accent-orange { color: #f97316; }
+    .accent-green { color: #12b76a; }
+    .accent-violet { color: #8b5cf6; }
+
+    .mg-selected-command {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: stretch;
+        margin-bottom: 12px;
+        overflow: hidden;
+        border-radius: 13px;
+    }
+
+    .mg-selected-context {
+        gap: 12px;
+        min-width: 0;
+        padding: 14px 16px;
+    }
+
+    .mg-selected-model-mark {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        border: 1px solid #dfcff7;
+        border-radius: 12px;
+        color: var(--mg-purple);
+        background: #f7f1ff;
+    }
+
+    .mg-selected-copy {
+        min-width: 0;
+    }
+
+    .mg-selected-title-line {
+        gap: 8px;
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+
+    .mg-selected-title-line h2 {
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        color: var(--mg-ink);
+        font-size: 18px;
+        font-weight: 850;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mg-version-chip,
+    .mg-current-chip,
+    .mg-state-chip,
+    .mg-authority-chip,
+    .mg-count-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .mg-version-chip {
+        padding: 4px 7px;
+        color: var(--mg-purple);
+        background: var(--mg-purple-soft);
+        font-size: 10px;
+    }
+
+    .mg-selected-copy > p {
+        margin: 4px 0 0;
+        color: var(--mg-muted);
+        font-size: 11px;
+    }
+
+    .mg-selected-identifiers {
+        gap: 12px;
+        margin-top: 7px;
+        color: var(--mg-faint);
+        font-size: 10px;
+        flex-wrap: wrap;
+    }
+
+    .mg-selected-identifiers span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .mg-selected-command-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(125px, 1fr));
+        border-left: 1px solid var(--mg-border-soft);
+    }
+
+    .mg-selected-command-summary > div {
+        display: grid;
+        align-content: center;
+        gap: 5px;
+        min-width: 0;
+        padding: 10px 14px;
+        border-right: 1px solid var(--mg-border-soft);
+    }
+
+    .mg-selected-command-summary > div:last-child { border-right: 0; }
+
+    .mg-selected-command-summary span {
+        color: var(--mg-faint);
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .045em;
+    }
+
+    .mg-selected-command-summary strong {
+        color: var(--mg-text);
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .mg-selected-command-summary strong.positive { color: var(--mg-success); }
+    .mg-selected-command-summary strong.neutral { color: var(--mg-muted); }
+
+    .mg-governance-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 390px;
+        align-items: start;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .mg-workspace-main,
+    .mg-workspace-rail {
+        display: grid;
+        align-content: start;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .mg-workspace-rail {
+        position: sticky;
+        top: 12px;
+        max-height: calc(100vh - 24px);
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding-right: 4px;
+        scrollbar-width: thin;
+        scrollbar-color: #cbc5d6 transparent;
+    }
+
+    .mg-workspace-rail::-webkit-scrollbar { width: 7px; }
+    .mg-workspace-rail::-webkit-scrollbar-track { background: transparent; }
+    .mg-workspace-rail::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background: #cbc5d6;
+        background-clip: padding-box;
+    }
+
+    .mg-surface {
+        min-width: 0;
+        overflow: hidden;
+        border-radius: 13px;
+    }
+
+    .mg-surface-header {
+        justify-content: space-between;
+        gap: 12px;
+        padding: 15px 16px 11px;
+    }
+
+    .mg-surface-header.compact { align-items: flex-start; }
+
+    .mg-surface-header h3 {
+        margin: 3px 0 0;
+        color: var(--mg-ink);
+        font-size: 16px;
+        font-weight: 850;
+        letter-spacing: -.015em;
+    }
+
+    .mg-surface-header p {
+        margin: 4px 0 0;
+        color: var(--mg-muted);
+        font-size: 10px;
+        line-height: 1.45;
+    }
+
+    .mg-state-chip,
+    .mg-current-chip,
+    .mg-authority-chip {
+        padding: 5px 8px;
+        font-size: 9px;
+    }
+
+    .mg-current-chip {
+        color: var(--mg-purple);
+        background: var(--mg-purple-soft);
+    }
+
+    .mg-authority-chip.allowed {
+        color: var(--mg-success);
+        background: #dcfae6;
+    }
+
+    .mg-authority-chip.blocked {
+        color: var(--mg-muted);
+        background: #f2f4f7;
+    }
+
+    .mg-lifecycle-track {
+        display: grid;
+        grid-template-columns: minmax(110px, 1fr) minmax(36px, .35fr) minmax(130px, 1fr) minmax(36px, .35fr) minmax(110px, 1fr) minmax(36px, .35fr) minmax(110px, 1fr);
+        align-items: start;
+        padding: 12px 18px 20px;
+    }
+
+    .mg-lifecycle-step {
+        display: grid;
+        justify-items: center;
+        gap: 5px;
+        min-width: 0;
+        text-align: center;
+    }
+
+    .mg-lifecycle-node {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border: 1px solid #dfe3ea;
+        border-radius: 50%;
+        color: #98a2b3;
+        background: #f8fafc;
+    }
+
+    .mg-lifecycle-step.complete .mg-lifecycle-node {
+        border-color: #a6f4c5;
+        color: var(--mg-success);
+        background: #ecfdf3;
+    }
+
+    .mg-lifecycle-step.current .mg-lifecycle-node {
+        border-color: #d6bbfb;
+        color: var(--mg-purple);
+        background: #f4ebff;
+        box-shadow: 0 0 0 5px rgba(100, 24, 195, .08);
+    }
+
+    .mg-lifecycle-step strong {
+        color: var(--mg-text);
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .mg-lifecycle-step small {
+        max-width: 150px;
+        color: var(--mg-faint);
+        font-size: 9px;
+        line-height: 1.35;
+    }
+
+    .mg-lifecycle-connector {
+        height: 2px;
+        margin-top: 16px;
+        background: #e4e7ec;
+    }
+
+    .mg-lifecycle-connector.complete {
+        background: linear-gradient(90deg, #12b76a, var(--mg-purple));
+    }
+
+    .mg-analysis-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .mg-metric-band {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin: 0 16px 4px;
+        overflow: hidden;
+        border: 1px solid var(--mg-border-soft);
+        border-radius: 9px;
+        background: #fbfcfe;
+    }
+
+    .mg-metric-band > div {
+        display: grid;
+        gap: 4px;
+        padding: 10px 12px;
+        border-right: 1px solid var(--mg-border-soft);
+    }
+
+    .mg-metric-band > div:last-child { border-right: 0; }
+    .mg-metric-band span,
+    .mg-drift-summary span,
+    .mg-decision-target > span {
+        color: var(--mg-faint);
+        font-size: 9px;
+        font-weight: 700;
+    }
+
+    .mg-metric-band strong {
+        color: var(--mg-ink);
+        font-size: 15px;
+        font-weight: 850;
+    }
+
+    .mg-metric-band small {
+        color: var(--mg-muted);
+        font-size: 8px;
+    }
+
+    .mg-drift-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 0 16px 4px;
+        padding: 10px 12px;
+        border: 1px solid var(--mg-border-soft);
+        border-radius: 9px;
+        background: #fbfcfe;
+    }
+
+    .mg-drift-summary > div:first-child {
+        display: grid;
+        gap: 4px;
+    }
+
+    .mg-drift-summary strong {
+        color: var(--mg-ink);
+        font-size: 18px;
+    }
+
+    .mg-threshold-key {
+        justify-content: flex-end;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .mg-threshold-key span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--mg-muted);
+        font-size: 8px;
+        font-weight: 600;
+    }
+
+    .mg-threshold-key i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+    }
+
+    .mg-threshold-key i.good { background: #12b76a; }
+    .mg-threshold-key i.warning { background: #f79009; }
+    .mg-threshold-key i.critical { background: #f04438; }
+
+    .mg-chart { display: block; min-width: 0; }
+
+    .mg-registry-header {
+        align-items: center;
+        border-bottom: 1px solid var(--mg-border-soft);
+    }
+
+    .mg-count-badge {
+        min-width: 24px;
+        padding: 3px 7px;
+        color: var(--mg-purple);
+        background: var(--mg-purple-soft);
+        font-size: 9px;
+        vertical-align: middle;
+    }
+
+    .mg-registry-filters {
+        justify-content: flex-end;
+        gap: 7px;
+        min-width: 0;
+    }
+
+    .mg-registry-filters .mg-control:first-child { width: 230px; }
+    .mg-registry-filters .mg-control:nth-child(2) { width: 145px; }
+
+    .mg-control.e-control-wrapper,
+    .mg-control .e-control-wrapper {
+        border-radius: 8px !important;
+    }
+
+    .mg-registry-grid.e-grid {
+        border: 0 !important;
+        font-family: inherit !important;
+    }
+
+    .mg-registry-grid .e-gridheader {
+        border-top: 0 !important;
+        border-bottom: 1px solid var(--mg-border-soft) !important;
+    }
+
+    .mg-registry-grid .e-headercell {
+        height: 42px !important;
+        padding: 0 8px !important;
+        border-color: var(--mg-border-soft) !important;
+        color: #475467 !important;
+        background: #fbfcfe !important;
+        font-size: 10px !important;
+        font-weight: 850 !important;
+    }
+
+    .mg-registry-grid .e-row { height: 58px !important; }
+
+    .mg-registry-grid .e-rowcell {
+        height: 58px !important;
+        padding: 7px 8px !important;
+        border-color: var(--mg-border-soft) !important;
+        color: var(--mg-text) !important;
+        background: #fff !important;
+        font-size: 10px !important;
+        vertical-align: middle !important;
+    }
+
+    .mg-registry-grid .e-row:hover .e-rowcell,
+    .mg-registry-grid .e-row.e-selectionbackground .e-rowcell,
+    .mg-registry-grid .e-selectionbackground .e-rowcell {
+        background: linear-gradient(90deg, #f7f1ff, #fff) !important;
+    }
+
+    .mg-registry-grid .e-pager {
+        min-height: 46px !important;
+        padding: 6px 10px !important;
+        border-top: 1px solid var(--mg-border-soft) !important;
+        background: #fff !important;
+    }
+
+    .mg-grid-model {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .mg-grid-model-icon {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        flex: 0 0 28px;
+        border-radius: 8px;
+        color: var(--mg-purple);
+        background: var(--mg-purple-soft);
+    }
+
+    .mg-grid-model > div {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .mg-grid-model strong {
+        overflow: hidden;
+        color: var(--mg-ink);
+        font-size: 10px;
+        font-weight: 850;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mg-grid-model small {
+        overflow: hidden;
+        color: var(--mg-faint);
+        font-size: 8px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mg-grid-version {
+        display: inline-flex;
+        padding: 4px 7px;
+        border-radius: 6px;
+        color: var(--mg-purple);
+        background: var(--mg-purple-soft);
+        font-size: 9px;
+        font-weight: 800;
+    }
+
+    .mg-grid-metric {
+        color: var(--mg-text);
+        font-size: 10px;
+        font-weight: 850;
+    }
+
+    .mg-activation-state {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 9px;
+        font-weight: 800;
+    }
+
+    .mg-activation-state i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+    }
+
+    .mg-activation-state.active { color: var(--mg-success); }
+    .mg-activation-state.active i { background: #12b76a; box-shadow: 0 0 0 3px rgba(18, 183, 106, .1); }
+    .mg-activation-state.inactive { color: var(--mg-faint); }
+    .mg-activation-state.inactive i { background: #cfd4dc; }
+
+    .mg-status-pill,
+    .mg-metric-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 62px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 9px;
+        font-style: normal;
+        font-weight: 800;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .governance-status-active,
+    .governance-status-approved { color: #067647; background: #dcfae6; }
+    .governance-status-pending { color: #5925dc; background: #eee8ff; }
+    .governance-status-draft { color: #475467; background: #f2f4f7; }
+    .governance-status-rejected { color: #b42318; background: #fee4e2; }
+    .governance-status-retired { color: #344054; background: #eaecf0; }
+    .governance-status-neutral { color: #475467; background: #f2f4f7; }
+
+    .metric-status-good { color: #067647 !important; background: #dcfae6; }
+    .metric-status-warning { color: #b54708 !important; background: #fef0c7; }
+    .metric-status-critical { color: #b42318 !important; background: #fee4e2; }
+    .metric-status-unknown { color: #475467 !important; background: #f2f4f7; }
+    .mg-metric-text { background: transparent !important; }
+
+    .mg-readiness-hero {
+        display: grid;
+        justify-items: center;
+        gap: 5px;
+        padding: 4px 16px 12px;
+        text-align: center;
+    }
+
+    .mg-readiness-hero > div {
+        display: grid;
+        gap: 3px;
+    }
+
+    .mg-readiness-hero strong {
+        color: var(--mg-ink);
+        font-size: 14px;
+        font-weight: 850;
+    }
+
+    .mg-readiness-hero span {
+        color: var(--mg-muted);
+        font-size: 9px;
+    }
+
+    .mg-readiness-list {
+        display: grid;
+        gap: 6px;
+        padding: 0 14px 14px;
+    }
+
+    .mg-readiness-item {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        padding: 8px;
+        border: 1px solid var(--mg-border-soft);
+        border-radius: 8px;
+        background: #fbfcfe;
+    }
+
+    .mg-readiness-state {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+    }
+
+    .mg-readiness-item.passed .mg-readiness-state { color: var(--mg-success); background: #ecfdf3; }
+    .mg-readiness-item.review .mg-readiness-state { color: var(--mg-warning); background: #fffaeb; }
+
+    .mg-readiness-item > div {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .mg-readiness-item strong {
+        color: var(--mg-text);
+        font-size: 10px;
+        font-weight: 800;
+    }
+
+    .mg-readiness-item small {
+        overflow: hidden;
+        color: var(--mg-faint);
+        font-size: 8px;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mg-readiness-item em {
+        font-size: 8px;
+        font-style: normal;
+        font-weight: 850;
+    }
+
+    .mg-readiness-item.passed em { color: var(--mg-success); }
+    .mg-readiness-item.review em { color: var(--mg-warning); }
+
+    .mg-readiness-notice,
+    .mg-decision-audit-note {
+        align-items: flex-start;
+        gap: 8px;
+        margin: 0 14px 14px;
+        padding: 9px;
+        border: 1px solid #e9d7fe;
+        border-radius: 8px;
+        color: #6941c6;
+        background: #f9f5ff;
+    }
+
+    .mg-readiness-notice p,
+    .mg-decision-audit-note p {
+        margin: 0;
+        font-size: 8px;
+        line-height: 1.45;
+    }
+
+    .mg-decision-target {
+        display: grid;
+        gap: 4px;
+        margin: 0 14px 12px;
+        padding: 10px;
+        border: 1px solid var(--mg-border-soft);
+        border-radius: 8px;
+        background: #fbfcfe;
+    }
+
+    .mg-decision-target strong {
+        color: var(--mg-ink);
+        font-size: 11px;
+        font-weight: 850;
+    }
+
+    .mg-decision-target small {
+        color: var(--mg-faint);
+        font-size: 8px;
+    }
+
+    .mg-comment-label {
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0 14px 6px;
+    }
+
+    .mg-comment-label > div {
+        display: grid;
+        gap: 2px;
+    }
+
+    .mg-comment-label strong {
+        color: var(--mg-text);
+        font-size: 10px;
+        font-weight: 800;
+    }
+
+    .mg-comment-label span {
+        color: var(--mg-faint);
+        font-size: 8px;
+    }
+
+    .mg-comment-count.over-limit { color: var(--mg-danger) !important; font-weight: 850; }
+
+    .mg-comment-control.e-control-wrapper {
+        display: block;
+        margin: 0 14px;
+        width: auto !important;
+        border-radius: 8px !important;
+    }
+
+    .mg-comment-control textarea {
+        min-height: 96px !important;
+        max-height: 150px !important;
+        font-size: 10px !important;
+        line-height: 1.45 !important;
+        resize: vertical !important;
+    }
+
+    .mg-decision-requirements {
+        display: grid;
+        gap: 5px;
+        margin: 10px 14px 12px;
+    }
+
+    .mg-decision-requirements > div {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 9px;
+        font-weight: 700;
+    }
+
+    .mg-decision-requirements > div.passed { color: var(--mg-success); }
+    .mg-decision-requirements > div.blocked { color: var(--mg-faint); }
+
+    .mg-decision-actions {
+        display: grid;
+        grid-template-columns: 1fr 1.35fr;
+        gap: 7px;
+        padding: 0 14px 12px;
+    }
+
+    .mg-decision-actions .e-btn { width: 100%; }
+
+    .mg-version-evidence {
+        margin: 0;
+        padding: 0 14px 14px;
+    }
+
+    .mg-version-evidence > div {
+        display: grid;
+        grid-template-columns: 118px minmax(0, 1fr);
+        gap: 8px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--mg-border-soft);
+    }
+
+    .mg-version-evidence > div:last-child { border-bottom: 0; }
+
+    .mg-version-evidence dt {
+        color: var(--mg-faint);
+        font-size: 9px;
+        font-weight: 700;
+    }
+
+    .mg-version-evidence dd {
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        color: var(--mg-text);
+        font-size: 9px;
+        font-weight: 800;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    @@media (max-width: 1500px) {
+        .mg-overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .mg-governance-workspace { grid-template-columns: minmax(0, 1fr) 360px; }
+    }
+
+    @@media (max-width: 1180px) {
+        .mg-command-header { align-items: flex-start; flex-direction: column; }
+        .mg-command-actions { width: 100%; justify-content: flex-start; }
+        .mg-selected-command { grid-template-columns: 1fr; }
+        .mg-selected-command-summary { border-top: 1px solid var(--mg-border-soft); border-left: 0; }
+        .mg-governance-workspace { grid-template-columns: 1fr; }
+        .mg-workspace-rail {
+            position: static;
+            top: auto;
+            max-height: none;
+            overflow: visible;
+            padding-right: 0;
+        }
+    }
+
+    @@media (max-width: 900px) {
+        .mg-analysis-grid { grid-template-columns: 1fr; }
+        .mg-lifecycle-track {
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+        .mg-lifecycle-connector {
+            width: 2px;
+            height: 24px;
+            margin: 0 auto;
+        }
+        .mg-registry-header { align-items: flex-start; flex-direction: column; }
+        .mg-registry-filters { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+    }
+
+    @@media (max-width: 680px) {
+        .mg-command-center { padding: 12px; }
+        .mg-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .mg-selected-command-summary { grid-template-columns: 1fr; }
+        .mg-selected-command-summary > div { border-right: 0; border-bottom: 1px solid var(--mg-border-soft); }
+        .mg-selected-command-summary > div:last-child { border-bottom: 0; }
+        .mg-metric-band { grid-template-columns: 1fr; }
+        .mg-metric-band > div { border-right: 0; border-bottom: 1px solid var(--mg-border-soft); }
+        .mg-metric-band > div:last-child { border-bottom: 0; }
+        .mg-registry-filters .mg-control:first-child,
+        .mg-registry-filters .mg-control:nth-child(2) { width: 100%; }
+        .mg-decision-actions { grid-template-columns: 1fr; }
+    }
+
+    @@media (min-width: 641px) {
+    .top-row[b-f64xr4cdcw], article[b-f64xr4cdcw] {
+        padding-left: 8px !important;
+        padding-right: 1px !important;
+    }
+}
+
+.content {
+    flex: 1;
+        overflow: auto !important;
+    padding: 0;
+    background: #f7f8fa;
+}
+    .resource-themed-grid .e-grid .e-headercell {
+        background: var(--sh-table-bg-color, #7c3aed) !important;
+        color: var(--sh-fore-color, #ffffff) !important;
+        font-weight: 800 !important;
+        padding: 4px 8px !important;
+        height: 30px !important;
+        line-height: 20px !important;
+        border-color: #d9dee8 !important;
+    }
+
+    .resource-themed-grid .e-grid .e-headercelldiv {
+        font-weight: 800 !important;
+        color: #ffffff !important;
+    }
+
+    .resource-themed-grid .e-grid .e-rowcell,
+    .resource-themed-grid .e-grid .e-emptyrow {
+        padding: 0 8px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        line-height: 16px !important;
+    }
+
+    .resource-themed-grid .e-grid .e-row:hover .e-rowcell {
+        background: #f8fafc !important;
+    }
+
+    .e-grid {
+        border-style: none solid solid;
+        border-width: 1px;
+        border-radius: 1px;
+        display: block;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        font-size: 14px;
+        height: auto;
+        position: relative;
+        padding: 14px !important;
+    }
+</style>

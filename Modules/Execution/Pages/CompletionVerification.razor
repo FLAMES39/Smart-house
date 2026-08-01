@@ -1,0 +1,129 @@
+@page "/execution/verification"
+
+@using Microsoft.AspNetCore.Components.Web
+@using SmartHouse.Modules.Execution.Application.Models
+@using SmartHouse.Modules.Execution.Components.Common
+@using SmartHouse.Modules.Execution.Models
+@using SmartHouse.Modules.Execution.Pages
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Grids
+
+@inherits CompletionVerificationBase
+
+<PageTitle>Completion Verification</PageTitle>
+
+<div class="stage12-page">
+    <header class="stage12-page-header">
+        <div>
+            <h1>Completion Verification</h1>
+            <p>
+                Review completion submissions through the configured
+                approval workflow.
+            </p>
+        </div>
+
+        <SfButton IsPrimary="true"
+                  Disabled="@Busy"
+                  OnClick="ReloadAsync">
+            Refresh
+        </SfButton>
+    </header>
+
+    <WorkspaceStateView State="LoadState"
+                        Error="Error"
+                        OnRetry="ReloadAsync"
+                        EmptyTitle="No pending verification" />
+
+    @if (LoadState == WorkspaceLoadState.Ready)
+    {
+        <div class="stage12-toolbar">
+            <SfButton Disabled="@(!CanApprove)"
+                      OnClick="ApproveSelectedAsync">
+                Approve
+            </SfButton>
+
+            <SfButton Disabled="@(!CanApprove)"
+                      OnClick="ReturnSelectedAsync">
+                Return for rework
+            </SfButton>
+        </div>
+
+        <SfGrid TValue="TaskCompletionVerificationQueueItem"
+                DataSource="Items"
+                AllowSorting="true"
+                AllowFiltering="true"
+                AllowPaging="true"
+                Height="560">
+
+            <GridEvents TValue="TaskCompletionVerificationQueueItem"
+                        RowSelected="OnRowSelected">
+            </GridEvents>
+
+            <GridPageSettings PageSize="25">
+            </GridPageSettings>
+
+            <GridColumns>
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .TaskId)"
+                            HeaderText="Task"
+                            Width="90">
+                </GridColumn>
+
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .TaskName)"
+                            HeaderText="Task name"
+                            Width="240">
+                </GridColumn>
+
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .ProjectCode)"
+                            HeaderText="Project"
+                            Width="120">
+                </GridColumn>
+
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .Priority)"
+                            HeaderText="Priority"
+                            Width="110">
+                </GridColumn>
+
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .Progress)"
+                            HeaderText="Progress"
+                            Format="N2"
+                            Width="105">
+                </GridColumn>
+
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .SubmittedByUserId)"
+                            HeaderText="Submitted by"
+                            Width="150">
+                </GridColumn>
+
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .SubmittedAtUtc)"
+                            HeaderText="Submitted"
+                            Type="ColumnType.DateTime"
+                            Format="g"
+                            Width="165">
+                </GridColumn>
+
+                <GridColumn Field="@nameof(
+                                      TaskCompletionVerificationQueueItem
+                                          .ExecutionVersion)"
+                            HeaderText="Version"
+                            Width="95">
+                </GridColumn>
+            </GridColumns>
+        </SfGrid>
+
+        <ExecutionValidationIssues Issues="Issues" />
+    }
+</div>

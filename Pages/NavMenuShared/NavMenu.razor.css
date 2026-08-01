@@ -18,7 +18,8 @@
 
 .top-row {
     height: 3.5rem;
-    background-color: #6fc967;
+    background-color: #4f46e5 !important;
+    margin-left: 1rem;
 }
 
 .navbar-brand {
@@ -79,7 +80,12 @@
         line-height: 3rem;
         width: 100%;
     }
-
+.app-sidebar .mud-nav-link, .app-sidebar .mud-nav-group .mud-nav-link, .app-sidebar .mud-nav-group button {
+    height: 37px !important;
+    font-size: 0.96rem;
+    font-weight: 500;
+    color: #4b5563 !important;
+}
     .nav-item ::deep a.active {
        // background-color: #cbdeb4;
         color: #000000;

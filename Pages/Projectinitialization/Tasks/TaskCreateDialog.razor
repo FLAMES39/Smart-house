@@ -1,0 +1,641 @@
+﻿@using SmartHouse.Pages.Projectinitialization.Tasks.Interfaces
+@using Syncfusion.Blazor.Notifications
+@using Syncfusion.Blazor.Popups
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.DropDowns
+@using Syncfusion.Blazor.Calendars
+@using Syncfusion.Blazor.DataForm
+@using SmartHouse.Pages.Projectinitialization.Tasks
+@using SmartHouse.Pages.Shared.Models
+
+@inject ITaskManagementService TaskService
+<SfDialog Width="69rem"
+          Height="auto"
+          IsModal="true"
+          Visible="@Visible"
+          VisibleChanged="HandleVisibleChanged"
+          CssClass="pm-create-dialog">
+
+    <DialogTemplates>
+        <Header>
+            <div class="pm-dialog-header">
+                <div class="pm-dialog-icon">
+                    <span class="e-icons e-check-box"></span>
+                </div>
+
+                <div>
+                    <div class="pm-dialog-title">Create Task</div>
+                    <div class="pm-dialog-subtitle">
+                        Create a structured task inside the active project schedule.
+                    </div>
+                </div>
+            </div>
+        </Header>
+
+        <Content>
+            <SfToast @ref="_toast"
+                     Timeout="4000"
+                     ShowCloseButton="true">
+                <ToastPosition X="Right" Y="Top"></ToastPosition>
+            </SfToast>
+            <div class="pm-task-shell">
+                <div class="pm-task-summary">
+                    <div class="pm-summary-title">Task Setup</div>
+                    <div class="pm-summary-text">
+                        Define task dates, cost, priority and schedule relationship.
+                    </div>
+
+                    <div class="pm-summary-card">
+                        <div class="pm-summary-icon">T</div>
+                        <div>
+                            <strong>Timeline</strong>
+                            <small>Baseline start and end date</small>
+                        </div>
+                    </div>
+
+                    <div class="pm-summary-card">
+                        <div class="pm-summary-icon">P</div>
+                        <div>
+                            <strong>Planning</strong>
+                            <small>Cost, duration and priority</small>
+                        </div>
+                    </div>
+
+                    <div class="pm-summary-card">
+                        <div class="pm-summary-icon">D</div>
+                        <div>
+                            <strong>Dependency</strong>
+                            <small>Parent task and predecessor</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pm-task-form">
+                    <SfDataForm Model="@_model"
+                                ColumnCount="3"
+                                ColumnSpacing="20px"
+                                ButtonsAlignment="FormButtonsAlignment.Right"
+                                OnValidSubmit="SaveAsync">
+
+                        <FormValidator>
+                            <DataAnnotationsValidator />
+                        </FormValidator>
+
+                        <FormItems>
+                            <FormGroup   ColumnCount="3" ColumnSpacing="20px">
+                                <FormItem Field="@nameof(_model.ID)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Task ID</label>
+                                        <SfTextBox @bind-Value="_model.ID" Enabled="false" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.Name)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Task Name</label>
+                                        <SfTextBox Placeholder="Enter Task Name" @bind-Value="_model.Name" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.ParentID)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Parent Task</label>
+                                        <SfDropDownList TValue="string"
+                                                        TItem="TaskIDModel"
+                                                        Placeholder="Parent Task"
+                                                        AllowFiltering="true"
+                                                        DataSource="@_taskList"
+                                                        @bind-Value="_model.ParentID">
+                                            <DropDownListFieldSettings Text="Name" Value="ID" />
+                                        </SfDropDownList>
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.predecessor)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Predecessor</label>
+                                        <SfDropDownList TValue="string"
+                                                        TItem="TaskIDModel"
+                                                        Placeholder="Predecessor"
+                                                        AllowFiltering="true"
+                                                        Enabled="true"
+                                                        DataSource="@_taskList"
+                                                        @bind-Value="_model.predecessor">
+                                            <DropDownListFieldSettings Text="Name" Value="IDWithFS" />
+                                        </SfDropDownList>
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.BaselineStartDate)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Baseline Start Date</label>
+                                        <SfDatePicker TValue="DateTime ?"
+                                                      Format="dd-MM-yyyy"
+                                                      Placeholder="Baseline Start Date"
+                                                      @bind-Value="_model.BaselineStartDate">
+                                            <DatePickerEvents TValue="DateTime ?" ValueChange="ValidateBaselineDates" />
+                                        </SfDatePicker>
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.BaselineEndDate)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Baseline End Date</label>
+                                        <SfDatePicker TValue="DateTime ?"
+                                                      Format="dd-MM-yyyy"
+                                                      Placeholder="Baseline End Date"
+                                                      @bind-Value="_model.BaselineEndDate">
+                                            <DatePickerEvents TValue="DateTime ?" ValueChange="ValidateBaselineDates" />
+                                        </SfDatePicker>
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.BaselineCost)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Baseline Cost</label>
+                                        <SfNumericTextBox Format="C2"
+                                                          Placeholder="Baseline Cost"
+                                                          @bind-Value="_model.BaselineCost" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.BaselineDuration)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Baseline Duration Days</label>
+                                        <SfNumericTextBox Min="0"
+                                                          Placeholder="Duration"
+                                                          @bind-Value="_model.BaselineDuration" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.Priority)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Task Priority</label>
+                                        <SfDropDownList TItem="string"
+                                                        TValue="string"
+                                                        Placeholder="Select Priority"
+                                                        DataSource="@_priorities"
+                                                        @bind-Value="_model.Priority" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.Status)" ColumnSpan="1">
+                                    <Template>
+                                        <label class="pm-field-label">Task Status</label>
+                                        <SfDropDownList TItem="string"
+                                                        TValue="string"
+                                                        Placeholder="Select Status"
+                                                        DataSource="@_statuses"
+                                                        @bind-Value="_model.Status" />
+                                    </Template>
+                                </FormItem>
+
+                                <FormItem Field="@nameof(_model.Notes)" ColumnSpan="3">
+                                    <Template>
+                                        <label class="pm-field-label">Notes</label>
+                                        <SfTextArea Placeholder="Enter Notes"
+                                                    RowCount="3"
+                                                    @bind-Value="_model.Notes" />
+                                    </Template>
+                                </FormItem>
+                            </FormGroup>
+                        </FormItems>
+
+                        <FormButtons>
+                            <SfButton Content="Cancel"
+                                      CssClass="pm-secondary-button"
+                                      OnClick="CloseAsync" />
+
+                            <SfButton Content="Submit"
+                                      CssClass="pm-primary-button"
+                                      IsPrimary="true" />
+                        </FormButtons>
+                    </SfDataForm>
+                </div>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+
+<style>
+    .pm-create-dialog .e-dlg-header-content {
+        padding: 0 !important;
+    }
+
+    .pm-create-dialog .e-dlg-content {
+        padding: 0 !important;
+        background: #f8fafc;
+    }
+    .e-data-form .e-button-left, .e-data-form .e-button-right, .e-data-form .e-button-center, .e-data-form .e-button-stretch {
+        margin-top: 24px;
+        display: -ms-flexbox;
+        display: flex;
+        gap: 10px;
+        width: 47.8rem;
+    }
+
+    .pm-dialog-header {
+        min-height: 92px;
+        padding: 18px 24px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        border-bottom: 1px solid #e5e7eb;
+        background: radial-gradient(circle at 90% -20%, color-mix(in srgb, var(--sh-table-bg-color) 16%, transparent), transparent 28%), linear-gradient(135deg, #ffffff 0%, color-mix(in srgb, var(--sh-table-bg-color) 7%, #ffffff) 100%);
+    }
+
+    .pm-dialog-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 14px 28px color-mix(in srgb, var(--sh-table-bg-color) 25%, transparent);
+    }
+
+        .pm-dialog-icon .e-icons {
+            font-size: 24px;
+        }
+
+    .pm-dialog-title {
+        font-size: 22px;
+        font-weight: 950;
+        color: #0f172a;
+        letter-spacing: -0.3px;
+    }
+
+    .pm-dialog-subtitle {
+        margin-top: 4px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .pm-dialog-body,
+    .pm-task-shell {
+        padding: 20px;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 18px;
+    }
+
+    .pm-dialog-side-panel,
+    .pm-task-summary {
+        min-height: 460px;
+        border-radius: 18px;
+        padding: 18px;
+        background: radial-gradient(circle at 20% 10%, color-mix(in srgb, var(--sh-table-bg-color) 14%, transparent), transparent 32%), linear-gradient(180deg, #ffffff 0%, #fbfbff 100%);
+        border: 1px solid color-mix(in srgb, var(--sh-table-bg-color) 12%, #e5e7eb);
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+    }
+
+    .pm-side-title,
+    .pm-summary-title {
+        font-size: 16px;
+        font-weight: 950;
+        color: #0f172a;
+    }
+
+    .pm-side-text,
+    .pm-summary-text {
+        margin-top: 6px;
+        margin-bottom: 18px;
+        font-size: 12px;
+        line-height: 1.5;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .pm-side-step,
+    .pm-summary-card {
+        min-height: 72px;
+        padding: 13px;
+        border-radius: 15px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+
+        .pm-side-step.active,
+        .pm-side-step.done {
+            border-color: color-mix(in srgb, var(--sh-table-bg-color) 35%, #e5e7eb);
+            background: color-mix(in srgb, var(--sh-table-bg-color) 8%, #ffffff);
+        }
+
+    .pm-side-step-index {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff);
+        color: var(--sh-table-bg-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 950;
+    }
+
+    .pm-side-step.active .pm-side-step-index,
+    .pm-side-step.done .pm-side-step-index {
+        background: var(--sh-table-bg-color);
+        color: var(--sh-fore-color);
+    }
+
+    .pm-side-step strong,
+    .pm-summary-card strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 950;
+        color: #0f172a;
+    }
+
+    .pm-side-step span,
+    .pm-summary-card small {
+        display: block;
+        margin-top: 3px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .pm-summary-card .e-icons {
+        width: 34px;
+        height: 34px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff);
+        color: var(--sh-table-bg-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pm-dialog-main-panel,
+    .pm-task-form {
+        border-radius: 18px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.04);
+        overflow: hidden;
+    }
+
+    .pm-stepper {
+        padding: 18px 22px 4px 22px;
+        border-bottom: 1px solid #eef2f7;
+    }
+
+    .pm-field-label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #334155;
+    }
+
+    .pm-create-dialog .e-form-group {
+        padding: 18px 22px 4px 22px !important;
+    }
+
+    .pm-create-dialog .e-form-label {
+        font-size: 15px !important;
+        font-weight: 950 !important;
+        color: #0f172a !important;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 10px;
+    }
+
+    .pm-create-dialog .e-field {
+        margin-bottom: 14px !important;
+    }
+
+    .pm-create-dialog .e-input-group,
+    .pm-create-dialog .e-control-wrapper {
+        min-height: 38px;
+        border-radius: 9px !important;
+    }
+
+    .pm-create-dialog textarea.e-input {
+        min-height: 80px !important;
+    }
+
+    .pm-create-dialog .e-form-button {
+        padding: 16px 22px !important;
+        border-top: 1px solid #e5e7eb;
+        background: #ffffff;
+    }
+
+    .pm-primary-button {
+        min-width: 140px;
+        height: 40px;
+        border-radius: 999px !important;
+        background: var(--sh-table-bg-color) !important;
+        border-color: var(--sh-table-bg-color) !important;
+        color: var(--sh-fore-color) !important;
+        font-weight: 900 !important;
+        box-shadow: 0 10px 20px color-mix(in srgb, var(--sh-table-bg-color) 24%, transparent);
+    }
+
+    .pm-secondary-button {
+        min-width: 120px;
+        height: 40px;
+        border-radius: 999px !important;
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #475569 !important;
+        font-weight: 900 !important;
+    }
+
+    .pm-disabled-button {
+        min-width: 140px;
+        height: 40px;
+        border-radius: 999px !important;
+        background: #e5e7eb !important;
+        border-color: #e5e7eb !important;
+        color: #94a3b8 !important;
+        font-weight: 900 !important;
+    }
+
+
+    .pm-summary-card {
+        min-height: 72px;
+        padding: 13px;
+        border-radius: 15px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 12px;
+        overflow: hidden;
+    }
+
+    .pm-summary-icon {
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--sh-table-bg-color) 12%, #ffffff);
+        color: var(--sh-table-bg-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 950;
+    }
+
+    .pm-summary-card strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 950;
+        color: #0f172a;
+    }
+
+    .pm-summary-card small {
+        display: block;
+        margin-top: 3px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+    }
+
+    .pm-create-dialog .e-data-form, .pm-create-dialog .e-form-layout, .pm-create-dialog .e-form, .pm-create-dialog .e-form-group, .pm-create-dialog .e-form-group-content {
+        width: 44rem !important;
+        /* max-width: 100% !important; */
+    }
+
+    @@media (max-width: 1100px) {
+        .pm-dialog-body,
+        .pm-task-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .pm-dialog-side-panel,
+        .pm-task-summary {
+            min-height: auto;
+        }
+    }
+</style>
+
+
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private readonly List<string> _priorities = new() { "Low", "Medium", "High", "Critical" };
+    private readonly List<string> _statuses = new() { "Not Started" };
+
+    protected SfToast? _toast;
+
+    private NewtaskModel _model = new();
+    private List<TaskIDModel> _taskList = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && string.IsNullOrWhiteSpace(_model.ID))
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _taskList = (await TaskService.GetParentTaskOptionsAsync()).ToList();
+
+        _model = new NewtaskModel
+        {
+            ID = await TaskService.GetNextTaskIdAsync(),
+            Status = "Not Started",
+            Priority = string.Empty,
+            ParentID = string.Empty,
+            predecessor = string.Empty,
+            Tasktype = "Non-Fixed"
+        };
+    }
+
+    private async Task ValidateBaselineDates(ChangedEventArgs<DateTime?> args)
+    {
+        if (!_model.BaselineStartDate.HasValue || !_model.BaselineEndDate.HasValue)
+            return;
+
+        if (_model.BaselineStartDate.Value.Date > _model.BaselineEndDate.Value.Date)
+        {
+            _model.BaselineEndDate = null;
+            _model.BaselineDuration = 0;
+
+            await ShowToastAsync(
+                "Invalid Dates",
+                "Baseline start date cannot be later than baseline end date.",
+                "e-toast-danger");
+
+            return;
+        }
+
+        _model.BaselineDuration =
+            (_model.BaselineEndDate.Value.Date - _model.BaselineStartDate.Value.Date).Days + 1;
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var taskId = await TaskService.CreateTaskAsync(_model);
+
+            await ShowToastAsync(
+                "Created",
+                $"Task {taskId} created successfully.",
+                "e-toast-success");
+
+            await OnSaved.InvokeAsync();
+
+            await Task.Delay(500);
+
+            _model = new NewtaskModel();
+            await VisibleChanged.InvokeAsync(false);
+        }
+        catch (Exception ex)
+        {
+            await ShowToastAsync(
+                "Creation Failed",
+                ex.Message,
+                "e-toast-danger");
+        }
+    }
+
+    private async Task ShowToastAsync(string title, string content, string cssClass)
+    {
+        if (_toast is null)
+            return;
+
+        await _toast.ShowAsync(new ToastModel
+        {
+            Title = title,
+            Content = content,
+            CssClass = cssClass,
+            Icon = cssClass.Contains("success", StringComparison.OrdinalIgnoreCase)
+                ? "e-success toast-icons"
+                : cssClass.Contains("warning", StringComparison.OrdinalIgnoreCase)
+                    ? "e-warning toast-icons"
+                    : "e-error toast-icons"
+        });
+    }
+
+    private async Task CloseAsync()
+    {
+        _model = new NewtaskModel();
+        await VisibleChanged.InvokeAsync(false);
+    }
+
+    private async Task HandleVisibleChanged(bool value)
+    {
+        if (!value)
+            _model = new NewtaskModel();
+
+        await VisibleChanged.InvokeAsync(value);
+    }
+}
